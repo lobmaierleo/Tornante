@@ -1,0 +1,28 @@
+name: Release
+on:
+  push: { tags: ["v*"] }
+permissions: { contents: write }
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown,aarch64-apple-darwin,x86_64-apple-darwin && rustup default stable
+      - name: Tag and app version match
+        run: test "v$(node -p "require('./app/mac/tauri.conf.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm ci && npm run build
+        working-directory: app/ui
+      - run: ../ui/node_modules/.bin/tauri build --target universal-apple-darwin
+        working-directory: app/mac
+      - name: Pack and publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          app=app/target/universal-apple-darwin/release/bundle/macos/Tornante.app
+          codesign --verify --deep --strict "$app"
+          lipo -archs "$app/Contents/MacOS/tornante"
+          zip="Tornante-${GITHUB_REF_NAME#v}-mac.zip"
+          ditto -c -k --keepParent "$app" "$zip"
+          shasum -a 256 "$zip" | tee "$zip.sha256"
+          gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --title "Tornante ${GITHUB_REF_NAME#v}" --notes-file .github/release.md

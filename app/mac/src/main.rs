@@ -1,0 +1,274 @@
+//! Mac-App. Der Kern lebt in einem eigenen Faden mit Uhr und SQLite; er läuft weiter, wenn das Fenster
+//! verdeckt ist. Die Oberfläche ruft ihn über `aufruf` und bekommt jede neue Ansicht als Ereignis.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod bluetooth;
+mod speicher;
+
+use bluetooth::Auftrag;
+use kern::app::App;
+use serde_json::{json, Value};
+use speicher::Speicher;
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::Arc;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, State};
+use tauri_plugin_dialog::DialogExt;
+use tokio::sync::{mpsc::UnboundedSender, oneshot};
+
+const TAKT: Duration = Duration::from_millis(250);
+
+enum Nachricht {
+    Aufruf(String, Option<oneshot::Sender<String>>),
+    Starte(i32, oneshot::Sender<Result<(), String>>),
+    Stuecke(String, oneshot::Sender<Result<Vec<String>, String>>),
+    /// Widerstand zurücknehmen; antwortet, sobald der Trainer frei ist.
+    Ende(Sender<()>),
+}
+struct Kern(Sender<Nachricht>);
+
+#[tauri::command]
+async fn aufruf(kern: State<'_, Kern>, eingabe: String) -> Result<String, String> {
+    let (s, r) = oneshot::channel();
+    kern.0.send(Nachricht::Aufruf(eingabe, Some(s))).map_err(|e| e.to_string())?;
+    r.await.map_err(|e| e.to_string())
+}
+#[tauri::command]
+async fn starte(kern: State<'_, Kern>, zone_min: i32) -> Result<(), String> {
+    let (s, r) = oneshot::channel();
+    kern.0.send(Nachricht::Starte(zone_min, s)).map_err(|e| e.to_string())?;
+    r.await.map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn stuecke(kern: State<'_, Kern>, id: String) -> Result<Vec<String>, String> {
+    let (s, r) = oneshot::channel();
+    kern.0.send(Nachricht::Stuecke(id, s)).map_err(|e| e.to_string())?;
+    r.await.map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn speichere_datei(app: AppHandle, name: String, daten: Vec<u8>) -> Result<bool, String> {
+    #[cfg(feature = "selbsttest")]
+    if let Ok(ordner) = std::env::var("INDOOR_FIT") {
+        return std::fs::write(std::path::Path::new(&ordner).join(name), daten).map(|_| true).map_err(|e| e.to_string());
+    }
+    let (s, r) = oneshot::channel();
+    let (titel, endung) = if name.ends_with(".zwo") { ("ZWO-Workout", "zwo") } else { ("FIT-Datei", "fit") };
+    app.dialog().file().set_file_name(name).add_filter(titel, &[endung]).save_file(move |p| {
+        let _ = s.send(p);
+    });
+    let Some(ziel) = r.await.map_err(|e| e.to_string())? else { return Ok(false) };
+    std::fs::write(ziel.into_path().map_err(|e| e.to_string())?, daten).map(|_| true).map_err(|e| e.to_string())
+}
+
+struct Laeufer {
+    app: App,
+    griff: AppHandle,
+    speicher: Option<Speicher>,
+    bt: UnboundedSender<Auftrag>,
+    beginn: Instant,
+    /// Hält Bildschirm und App während der Fahrt wach.
+    #[cfg(target_os = "macos")]
+    wach: Option<objc2::rc::Retained<objc2::runtime::ProtocolObject<dyn objc2::runtime::NSObjectProtocol>>>,
+    #[cfg(feature = "selbsttest")]
+    uhr: (Instant, f64, bool),
+}
+
+impl Laeufer {
+    fn neu(griff: AppHandle, bt: UnboundedSender<Auftrag>) -> Self {
+        Laeufer {
+            app: App::default(),
+            griff,
+            speicher: None,
+            bt,
+            beginn: Instant::now(),
+            #[cfg(target_os = "macos")]
+            wach: None,
+            #[cfg(feature = "selbsttest")]
+            uhr: (Instant::now(), 0.0, false),
+        }
+    }
+    #[cfg(not(feature = "selbsttest"))]
+    fn jetzt(&mut self) -> f64 {
+        self.beginn.elapsed().as_secs_f64() * 1000.0
+    }
+    /// Im Selbsttest läuft die Demo mit INDOOR_TEMPO schneller.
+    #[cfg(feature = "selbsttest")]
+    fn jetzt(&mut self) -> f64 {
+        let _ = self.beginn;
+        let tempo = std::env::var("INDOOR_TEMPO").ok().and_then(|t| t.parse().ok()).filter(|_| self.uhr.2).unwrap_or(1.0);
+        self.uhr.1 += self.uhr.0.elapsed().as_secs_f64() * 1000.0 * tempo;
+        self.uhr.0 = Instant::now();
+        self.uhr.1
+    }
+    /// Ruft den Kern, führt die Wirkungen aus und liefert Ansicht, Antwort und Fehler für die Oberfläche.
+    fn rufe(&mut self, eingabe: &str) -> Value {
+        let unix = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64() * 1000.0);
+        let jetzt = self.jetzt();
+        let mut r: Value = serde_json::from_str(&self.app.aufruf(eingabe, jetzt, unix)).unwrap_or_default();
+        #[cfg(feature = "selbsttest")]
+        if let Some(d) = r["ansicht"]["demo"].as_bool() {
+            self.uhr.2 = d;
+        }
+        if let Value::Array(w) = r["wirkungen"].take() {
+            w.into_iter().for_each(|w| self.wirke(w));
+        }
+        r
+    }
+    fn wirke(&mut self, w: Value) {
+        let id = || w["id"].as_str().unwrap_or_default().to_string();
+        let an = w["an"].as_bool().unwrap_or_default();
+        // Die Prüffassung fasst nie echtes Bluetooth an, auch nicht für bekannte Geräte aus alten Daten.
+        #[cfg(feature = "selbsttest")]
+        if matches!(w["art"].as_str(), Some("verbinde" | "trenne" | "schreibe" | "suche")) {
+            return;
+        }
+        match w["art"].as_str().unwrap_or_default() {
+            "verbinde" => drop(self.bt.send(Auftrag::Verbinde(id()))),
+            "trenne" => drop(self.bt.send(Auftrag::Trenne(id()))),
+            "schreibe" => drop(self.bt.send(Auftrag::Schreibe { id: id(), merkmal: w["merkmal"].as_u64().unwrap_or_default() as u16, daten: serde_json::from_value(w["daten"].clone()).unwrap_or_default() })),
+            "suche" => drop(self.bt.send(Auftrag::Suche(an))),
+            "ton" => drop(self.griff.emit("ton", &w["ton"])),
+            "wach_bleiben" => self.bleibe_wach(an),
+            "speichere" => {
+                let e = serde_json::from_value::<Vec<_>>(w["eintraege"].clone()).unwrap_or_default();
+                if !self.speicher.as_mut().is_some_and(|s| s.speichere(&e).is_ok()) {
+                    let _ = self.griff.emit("fehler", "Speichern fehlgeschlagen. Ist noch Platz auf der Festplatte?");
+                }
+            }
+            _ => {}
+        }
+    }
+    #[cfg(target_os = "macos")]
+    fn bleibe_wach(&mut self, an: bool) {
+        use objc2_foundation::{NSActivityOptions, NSProcessInfo, NSString};
+        let p = NSProcessInfo::processInfo();
+        if let Some(w) = self.wach.take() {
+            // SAFETY: Das Objekt stammt aus dem passenden beginActivity und wird genau einmal beendet.
+            unsafe { p.endActivity(&w) };
+        }
+        if an {
+            let o = NSActivityOptions::UserInitiated | NSActivityOptions::IdleDisplaySleepDisabled | NSActivityOptions::LatencyCritical;
+            self.wach = Some(p.beginActivityWithOptions_reason(o, &NSString::from_str("Training läuft")));
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    fn bleibe_wach(&mut self, _: bool) {}
+
+    fn starte(&mut self, zone_min: i32) -> Result<(), String> {
+        #[cfg(feature = "selbsttest")]
+        let ordner = std::env::var("INDOOR_DATEN").map(std::path::PathBuf::from).map_err(|e| e.to_string())?;
+        #[cfg(not(feature = "selbsttest"))]
+        let ordner = self.griff.path().app_data_dir().map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&ordner).map_err(|e| e.to_string())?;
+        let s = Speicher::oeffne(&ordner.join("indoor-cycling.sqlite")).map_err(|_| "Der Datenspeicher lässt sich nicht öffnen.")?;
+        let mut e = vec![];
+        for t in ["einstellungen", "geraete", "workouts", "einheiten", "stand"] {
+            e.extend(s.lade(t, "").map_err(|e| e.to_string())?);
+        }
+        let offen: Vec<_> = e.iter().filter(|z| z.0 == "stand").map(|z| format!("{}/", z.1)).collect();
+        for id in offen {
+            e.extend(s.lade("punkte", &id).map_err(|e| e.to_string())?);
+        }
+        self.speicher = Some(s);
+        let r = self.rufe(&json!({ "art": "start", "bluetooth": true, "zone_min": zone_min, "eintraege": e }).to_string());
+        self.zeige(&r);
+        Ok(())
+    }
+    fn zeige(&self, r: &Value) {
+        if !r["ansicht"].is_null() {
+            let _ = self.griff.emit("ansicht", r["ansicht"].to_string());
+        }
+    }
+    fn laufe(mut self, nachrichten: Receiver<Nachricht>) {
+        let mut naechster = Instant::now() + TAKT;
+        let mut ende: Option<(Sender<()>, Instant)> = None;
+        loop {
+            match nachrichten.recv_timeout(naechster.saturating_duration_since(Instant::now())) {
+                Ok(Nachricht::Aufruf(e, antwort)) => {
+                    let r = self.rufe(&e);
+                    match antwort {
+                        Some(a) => drop(a.send(r.to_string())),
+                        // Vom Gerät, etwa eine Verbindung oder ein Druck auf eine Lenkertaste: gleich zeigen
+                        None => self.zeige(&r),
+                    }
+                }
+                Ok(Nachricht::Starte(z, antwort)) => {
+                    // Neu geladene Oberfläche: Der Kern läuft weiter, nur die Ansicht wird neu gebraucht.
+                    let _ = antwort.send(if self.speicher.is_some() { Ok(()) } else { self.starte(z) });
+                }
+                Ok(Nachricht::Stuecke(id, antwort)) => {
+                    let r = self.speicher.as_ref().map(|s| s.lade("punkte", &format!("{id}/"))).transpose();
+                    let _ = antwort.send(r.map(|z| z.unwrap_or_default().into_iter().map(|z| z.2).collect()).map_err(|e| e.to_string()));
+                }
+                Ok(Nachricht::Ende(fertig)) => {
+                    self.rufe(r#"{"art":"pause"}"#);
+                    ende = Some((fertig, Instant::now() + Duration::from_secs(3)));
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+            if Instant::now() >= naechster {
+                naechster = Instant::now() + TAKT;
+                if self.speicher.is_some() {
+                    let r = self.rufe(r#"{"art":"takt"}"#);
+                    self.zeige(&r);
+                    if let Some((f, bis)) = &ende {
+                        if r["ansicht"]["steuerung_offen"] != true || Instant::now() > *bis {
+                            #[cfg(feature = "selbsttest")]
+                            println!("BEENDET Steuerung offen: {}", r["ansicht"]["steuerung_offen"]);
+                            let _ = f.send(());
+                            return;
+                        }
+                    }
+                } else if let Some((f, _)) = &ende {
+                    let _ = f.send(());
+                    return;
+                }
+            }
+        }
+    }
+}
+
+#[cfg(feature = "selbsttest")]
+#[tauri::command]
+fn selbsttest_melde(app: AppHandle, text: String) {
+    println!("{text}");
+    if text == "ENDE" {
+        app.exit(0);
+    }
+}
+
+fn main() {
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let (kern, nachrichten) = channel();
+            let (bt, auftraege) = tokio::sync::mpsc::unbounded_channel();
+            let an_kern = kern.clone();
+            tauri::async_runtime::spawn(bluetooth::laufe(auftraege, Arc::new(move |e: Value| drop(an_kern.send(Nachricht::Aufruf(e.to_string(), None))))));
+            let griff = app.handle().clone();
+            std::thread::Builder::new().name("kern".into()).spawn(move || Laeufer::neu(griff, bt).laufe(nachrichten))?;
+            app.manage(Kern(kern));
+            #[cfg(feature = "selbsttest")]
+            if let Ok(skript) = std::env::var("INDOOR_SELBSTTEST").and_then(|p| std::fs::read_to_string(p).map_err(|_| std::env::VarError::NotPresent)) {
+                let fenster = app.get_webview_window("main").ok_or("Fenster fehlt")?;
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(2));
+                    let _ = fenster.eval(skript);
+                });
+            }
+            Ok(())
+        });
+    #[cfg(feature = "selbsttest")]
+    let app = app.invoke_handler(tauri::generate_handler![aufruf, starte, stuecke, speichere_datei, selbsttest_melde]);
+    #[cfg(not(feature = "selbsttest"))]
+    let app = app.invoke_handler(tauri::generate_handler![aufruf, starte, stuecke, speichere_datei]);
+    app.build(tauri::generate_context!()).expect("Start der App fehlgeschlagen").run(|griff, e| {
+        if let RunEvent::Exit = e {
+            let (s, r) = channel();
+            if griff.state::<Kern>().0.send(Nachricht::Ende(s)).is_ok() {
+                let _ = r.recv_timeout(Duration::from_secs(4));
+            }
+        }
+    });
+}

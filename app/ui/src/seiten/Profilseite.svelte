@@ -1,0 +1,92 @@
+<script lang="ts">
+  import { onDestroy } from 'svelte';
+  import type { Profil } from '../typen';
+  import { NAMEN } from '../zonen';
+  import { melde, plattform, tu, z } from '../zustand.svelte';
+
+  const LB = 2.2046226218;
+  let p = $state<Profil>(structuredClone(z.a!.profil));
+  const gewicht = $derived(Math.round(p.gewicht_kg * (p.imperial ? LB : 1) * 10) / 10);
+  const watt = (prozent: number) => Math.round(((p.ftp || 0) * prozent) / 100);
+  let geaendert = false;
+
+  async function sichere() {
+    geaendert = false;
+    // Das Thema kann inzwischen oben umgeschaltet worden sein.
+    const r = await tu('profil', { profil: $state.snapshot(p) });
+    if (r.fehler) p = structuredClone(z.a!.profil);
+    else melde('Gespeichert.');
+  }
+  $effect(() => { const t = z.a!.profil.thema; p.thema = t; });
+  onDestroy(() => { if (geaendert) void sichere(); });
+  const TASTEN = [['Leertaste', 'Pause und Weiter'], ['→', 'Überspringen, frei: neue Runde'], ['+ und −', 'Intensität, Watt, Steigung oder Widerstand'], ['H und R', 'Hoch- und runterschalten, auch Bild ↑ und Bild ↓'], ['M', 'Betriebsart'], ['W', 'Mehr Werte'], ['G', 'Geräte'], ['Esc', 'Beenden'], ['1, 2, 3', 'Start, Workouts, Verlauf'], ['Eingabe', 'auf der Startseite: Losfahren']];
+</script>
+
+<main oninput={() => (geaendert = true)} onchange={sichere}>
+  <h1>Profil</h1>
+  <div class="spalten">
+    <section>
+      <h2>Über dich</h2>
+      <label>FTP in Watt<input class="feld" type="number" min="50" max="600" inputmode="numeric" bind:value={p.ftp} /><small>Die Leistung, die du etwa eine Stunde halten kannst. Alle Ziele rechnen damit.</small></label>
+      <label>Gewicht in {p.imperial ? 'lb' : 'kg'}<input class="feld" type="number" step="0.1" value={gewicht} oninput={(e) => (p.gewicht_kg = e.currentTarget.valueAsNumber / (p.imperial ? LB : 1))} /></label>
+      <h2>Einstellungen</h2>
+      <label>Einheiten<select class="feld" bind:value={p.imperial}><option value={false}>Kilometer und Kilogramm</option><option value={true}>Meilen und Pfund</option></select></label>
+      <label>Darstellung<select class="feld" bind:value={p.thema}><option value="system">Wie das System</option><option value="hell">Hell</option><option value="dunkel">Dunkel</option></select></label>
+      <label class="haken"><input type="checkbox" bind:checked={p.toene} />Signalton vor dem Intervallwechsel</label>
+      <fieldset><legend>Beim Fahren anzeigen, wenn ein Sensor es misst</legend>
+        <label class="haken"><input type="checkbox" value="kerntemperatur" bind:group={p.extras} />Körperkerntemperatur</label>
+        <label class="haken"><input type="checkbox" value="hauttemperatur" bind:group={p.extras} />Hauttemperatur</label>
+      </fieldset>
+      <label>Radumfang in mm<input class="feld" type="number" min="500" max="3500" bind:value={p.radumfang_mm} /><small>Nur für Geschwindigkeitssensoren am Rad.</small></label>
+    </section>
+    <section>
+      <h2>Leistungszonen</h2>
+      <table>
+        <thead><tr><th>Zone</th><th>bis % der FTP</th><th>Watt</th></tr></thead>
+        <tbody>
+          {#each NAMEN as name, i}
+            <tr><td><i style:background="var(--z{i + 1})"></i>{i + 1} {name}</td>
+              <td>{#if i < 6}<input class="feld" type="number" aria-label="Obergrenze Zone {i + 1} in Prozent" min="20" max="400" bind:value={p.zonen[i]} />{:else}darüber{/if}</td>
+              <td>{i === 0 ? `bis ${watt(p.zonen[0])}` : i === 6 ? `ab ${watt(p.zonen[5]) + 1}` : `${watt(p.zonen[i - 1]) + 1} bis ${watt(p.zonen[i])}`}</td></tr>
+          {/each}
+        </tbody>
+      </table>
+      <h2>Tasten</h2>
+      <dl>{#each TASTEN as [t, was]}<dt><kbd>{t}</kbd></dt><dd>{was}</dd>{/each}</dl>
+    </section>
+  </div>
+  <div class="zeile unten"><button class="platte" onclick={() => (z.geraeteOffen = true)}>Geräte und Quellen</button>{#if z.a!.geraete.some((g) => g.click)}<button class="platte" onclick={() => (z.anleitung = true)}>Anleitung zum Zwift Click</button>{/if}</div>
+  <p class="ueber">Tornante {__VERSION__}, freie Software unter der AGPL-3.0.
+    {#if plattform.art === 'browser'}<a href="https://github.com/lobmaierleo/tornante" target="_blank" rel="noreferrer">Quellcode</a> und <a href="./lizenzen.txt" target="_blank">Lizenzen</a>{:else}Quellcode: github.com/lobmaierleo/tornante{/if}</p>
+</main>
+
+<style>
+  main { width: 100%; }
+  h2 { font-size: 23px; font-weight: 600; margin: 34px 0 16px; }
+  section > h2:first-child { margin-top: 0; }
+  .spalten { display: grid; grid-template-columns: 1fr 1.2fr; gap: 20px; margin-top: 26px; align-items: start; }
+  section { background: var(--karte); border-radius: 14px; padding: 28px 32px 14px; }
+  label { display: block; font-size: 17px; color: var(--tinte2); margin-bottom: 18px; }
+  label .feld { margin-top: 6px; }
+  fieldset { border: 0; padding: 0; margin-bottom: 18px; }
+  legend { font-size: 17px; color: var(--tinte2); padding: 0; }
+  fieldset .haken { margin: 0; }
+  small { display: block; font-size: 16px; margin-top: 6px; }
+  .haken { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--tinte); font-weight: 600; }
+  .haken input { width: 24px; height: 24px; }
+  table { width: 100%; border-collapse: collapse; font-size: 18px; }
+  th { text-align: left; font-weight: 500; font-size: 17px; color: var(--tinte2); padding-bottom: 8px; }
+  td { padding: 5px 0; height: 56px; font-weight: 600; }
+  td i { display: inline-block; width: 12px; height: 34px; margin-right: 14px; vertical-align: middle; }
+  td:last-child, th:last-child { text-align: right; }
+  td .feld { width: 96px; min-height: 46px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 14px 20px; align-items: center; margin: 0 0 18px; font-size: 17px; }
+  dt, dd { margin: 0; }
+  kbd { font: 600 16px var(--schrift); background: var(--platte); border-radius: 7px; padding: 6px 11px; display: inline-block; line-height: 1.2; }
+  dd { color: var(--tinte2); }
+  .unten { margin: 20px 0; }
+  .ueber { font-size: 16px; color: var(--tinte2); user-select: text; }
+  .ueber a { color: inherit; }
+  @media (max-width: 900px) { .spalten { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { section { padding-inline: 16px; } td { font-size: 16px; } td i { margin-right: 8px; } td .feld { width: 76px; } }
+</style>

@@ -1,0 +1,186 @@
+<script lang="ts">
+  import { fest, minuten, spanne, titelgroesse } from '../format';
+  import { entsperre } from '../toene';
+  import type { Sammlung, Workout } from '../typen';
+  import { exportiereZwo, melde, tu, z } from '../zustand.svelte';
+  import Dialog from '../teile/Dialog.svelte';
+  import Gruppendialog from '../teile/Gruppendialog.svelte';
+  import Profil from '../teile/Profil.svelte';
+  import Symbol from '../teile/Symbol.svelte';
+  import Zonen from '../teile/Zonen.svelte';
+  import { zonenzeit } from '../zonen';
+
+  const DAUERN = [['Jede Dauer', 0, null], ['Bis 45 min', 0, 45], ['46 bis 75 min', 46, 75], ['Über 75 min', 76, null]] as const;
+  let suche = $state(''), gruppe = $state<string | null>(null), dauer = $state(0), wahl = $state(z.workout ?? z.a?.vorschlag?.id ?? '');
+  let liste = $state.raw<Workout[] | null>(null), stand = $state(0), loeschen = $state.raw<Workout | null>(null), datei: HTMLInputElement;
+  let dialog = $state.raw<{ gruppe: Sammlung | null; vorab?: string[] } | null>(null);
+  const gruppen = $derived(z.a!.gruppen), leer = $derived(!z.a!.vorschlag);
+  const w = $derived(liste?.find((x) => x.id === wahl) ?? liste?.[0]);
+
+  let lauf = 0;
+  $effect(() => {
+    void stand;
+    const nr = ++lauf, [, von_min, bis_min] = DAUERN[dauer];
+    void tu('bibliothek', { suche, gruppe, von_min, bis_min }).then((r) => nr === lauf && r.antwort && (liste = r.antwort));
+  });
+  function zuruecksetzen() { suche = ''; gruppe = null; dauer = 0; }
+  function gruppeFertig(name?: string | null) {
+    // Aus der Detailansicht angelegt: Die Liste bleibt, wie sie ist.
+    if (name !== undefined && !dialog!.vorab) gruppe = name;
+    dialog = null;
+    stand++;
+  }
+  async function ordne(g: Sammlung, id: string) {
+    const workouts = g.workouts.includes(id) ? g.workouts.filter((x) => x !== id) : [...g.workouts, id];
+    if (!(await tu('gruppe_speichern', { alt: g.name, name: g.name, workouts })).fehler) stand++;
+  }
+  async function importiere(dateien: FileList | null) {
+    for (const d of dateien ?? []) {
+      const r = await tu('importiere', { dateiname: d.name, text: await d.text() });
+      if (r.fehler) continue;
+      const { id, name, schon_da, uebersprungen } = r.antwort;
+      zuruecksetzen();
+      wahl = id;
+      melde(schon_da ? `„${name}“ ist schon in der Bibliothek.` : `„${name}“ importiert.${uebersprungen.length ? ` Nicht unterstützt und ausgelassen: ${[...new Set(uebersprungen)].join(', ')}.` : ''}`);
+    }
+    datei.value = '';
+    stand++;
+  }
+  function bearbeite(id: string | null, kopie = false) {
+    z.workout = id;
+    z.editor = { id, kopie };
+    z.seite = 'editor';
+  }
+  async function loesche() {
+    const x = loeschen!, alle = liste ?? [], i = alle.findIndex((y) => y.id === x.id);
+    loeschen = null;
+    if ((await tu('workout_loeschen', { id: x.id })).fehler) return;
+    if (w?.id === x.id) wahl = (alle[i + 1] ?? alle[i - 1])?.id ?? '';
+    stand++;
+    melde(`„${x.name}“ gelöscht.`);
+  }
+  function pfeil(e: KeyboardEvent) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const alle = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('.reihe')], i = alle.indexOf(document.activeElement as HTMLButtonElement);
+    const n = alle[i + (e.key === 'ArrowDown' ? 1 : -1)];
+    if (n) { e.preventDefault(); n.focus(); n.click(); }
+  }
+</script>
+
+<svelte:window ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); void importiere(e.dataTransfer?.files ?? null); }} />
+
+<div class="zeile zwischen fest"><h1>Workouts</h1><div class="zeile">{#if !leer}<button class="platte" onclick={() => bearbeite(null)}><Symbol name="plus" />Neues Workout</button>{/if}<button class="platte" onclick={() => datei.click()}><Symbol name="import" />ZWO importieren</button></div>
+  <input bind:this={datei} type="file" accept=".zwo,.xml" multiple hidden onchange={() => importiere(datei.files)} /></div>
+{#if leer}
+  <main class="karte leer">
+    <h2>Noch keine Workouts</h2>
+    <p class="unter">Bau dir dein erstes selbst oder zieh eine ZWO-Datei in dieses Fenster.</p>
+    <button class="haupt" onclick={() => bearbeite(null)}><Symbol name="plus" />Workout bauen</button>
+  </main>
+{:else}
+<div class="zeile filter">
+  <label class="platte suche"><Symbol name="suche" /><input type="search" placeholder="Workout suchen" aria-label="Workout suchen" bind:value={suche} /></label>
+  {#if gruppen.length}
+    <div class="platte gruppen" role="group" aria-label="Gruppe">
+      <button aria-pressed={gruppe === null} onclick={() => (gruppe = null)}>Alle</button>
+      {#each gruppen as g (g.name)}<button aria-pressed={gruppe === g.name} onclick={() => (gruppe = g.name)}><span>{g.name}</span></button>{/each}
+    </div>
+  {/if}
+  <label class="platte zeit"><select aria-label="Dauer" bind:value={dauer}>{#each DAUERN as [name], i}<option value={i}>{name}</option>{/each}</select></label>
+  {#if gruppe !== null}<button class="platte" onclick={() => (dialog = { gruppe: gruppen.find((g) => g.name === gruppe) ?? null })}>Gruppe ändern</button>{/if}
+  <button class="leise" onclick={() => (dialog = { gruppe: null })}><Symbol name="plus" />Neue Gruppe</button>
+</div>
+<main class="teil">
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <ul class="liste karte" onkeydown={pfeil}>
+    {#each liste ?? [] as x (x.id)}
+      <li><button class="reihe" aria-pressed={x === w} onclick={() => (wahl = x.id)}><span class="name">{fest(x.name)}<small>{gruppen.filter((g) => g.workouts.includes(x.id)).map((g) => g.name).join(', ')}</small></span><Profil bloecke={x.bloecke} mini /><b>{minuten(x.dauer_s)} min</b></button><button class="rund leise" aria-label="„{x.name}“ löschen" title="Löschen" onclick={() => (loeschen = x)}><Symbol name="muell" /></button></li>
+    {/each}
+  </ul>
+  <section class="karte" aria-live="polite">
+    {#if w}
+      <h2 style:font-size={titelgroesse(w.name, '50vw - 100px', 30, 50)}>{fest(w.name)}</h2>
+      <p class="unter">{minuten(w.dauer_s)} min{w.hoechst_w ? `${w.steigung ? '' : `, Ø ${w.mittel_w} W`}, höchstens ${w.hoechst_w} W` : ''}{w.steigung ? `, Steigung ${spanne(w.steigung)}` : ''}</p>
+      <div class="bild"><Profil bloecke={w.bloecke} hoehe="100%" /></div>
+      <Zonen sekunden={zonenzeit(w.bloecke, z.a!.profil.zonen)} titel="Geplante Zeit je Zone" />
+      {#if w.beschreibung}<p class="schritte">{w.beschreibung}</p>{/if}
+      <div class="marken" role="group" aria-label="In Gruppen">
+        {#each gruppen as g (g.name)}<button aria-pressed={g.workouts.includes(w.id)} onclick={() => ordne(g, w.id)}>{#if g.workouts.includes(w.id)}<Symbol name="haken" />{/if}<span>{g.name}</span></button>{/each}
+        <button class="leise" onclick={() => (dialog = { gruppe: null, vorab: [w.id] })}><Symbol name="plus" />In neue Gruppe</button>
+      </div>
+      <div class="zeile"><button class="haupt" onclick={() => { entsperre(); void tu('losfahren', { workout: w.id }); }}><Symbol name="start" voll />Losfahren</button>
+        <button class="platte" onclick={() => bearbeite(w.id)}>Ändern</button>
+        <button class="platte" onclick={() => bearbeite(w.id, true)}>Kopieren</button></div>
+      <div class="zeile klein"><button class="leise" onclick={() => exportiereZwo(w.id)}><Symbol name="export" />Als ZWO exportieren</button>
+        <button class="leise" onclick={() => (loeschen = w)}><Symbol name="muell" />Löschen</button></div>
+    {:else if liste && gruppe !== null && !suche && !dauer}
+      <h2>Hier ist noch nichts</h2>
+      <p class="unter">Leg Workouts in die Gruppe „{gruppe}“.</p>
+      <button class="platte weg" onclick={() => (dialog = { gruppe: gruppen.find((g) => g.name === gruppe) ?? null })}>Workouts auswählen</button>
+    {:else if liste}
+      <h2>Kein Workout gefunden</h2>
+      <p class="unter">Mit diesen Filtern gibt es keine Treffer.</p>
+      <button class="platte weg" onclick={zuruecksetzen}>Filter zurücksetzen</button>
+    {/if}
+  </section>
+</main>
+{/if}
+{#if dialog}<Gruppendialog {...dialog} zu={gruppeFertig} />{/if}
+{#if loeschen}
+  <Dialog titel="Workout löschen?" zu={() => (loeschen = null)}>
+    <p>„{loeschen.name}“ verschwindet aus der Bibliothek. Gefahrene Einheiten bleiben erhalten. Das lässt sich nicht rückgängig machen.</p>
+    <div class="zeile weg"><button class="platte" onclick={() => (loeschen = null)}>Behalten</button><button class="warnung" onclick={loesche}>Löschen</button></div>
+  </Dialog>
+{/if}
+
+<style>
+  .fest, .filter { flex: none; }
+  .suche { flex: 1; max-width: 340px; display: flex; align-items: center; gap: 10px; padding: 0 18px; }
+  .suche:focus-within { outline: 3px solid var(--tinte); outline-offset: 3px; }
+  .suche input:focus-visible { outline: 0; }
+  input[type='search'], select { font: 600 18px var(--schrift); color: var(--tinte); background-color: transparent; border: 0; min-height: 56px; width: 100%; border-radius: 10px; }
+  input[type='search'] { -webkit-appearance: none; appearance: none; }
+  input::placeholder { color: var(--tinte2); opacity: 1; }
+  .zeit { padding: 0 0 0 18px; }
+  .filter { flex-wrap: wrap; }
+  .gruppen { padding: 5px; display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; }
+  .gruppen button { min-height: 46px; padding: 0 16px; border-radius: 7px; }
+  .gruppen [aria-pressed='true'] { background: var(--tinte); color: var(--gegen); }
+  .gruppen span, .marken span { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  .marken { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 20px; }
+  .marken button { min-height: 44px; padding: 0 14px; font-size: 17px; gap: 8px; box-shadow: inset 0 0 0 1px var(--linie); }
+  .marken .leise { box-shadow: none; }
+  .marken [aria-pressed='true'] { background: var(--platte); }
+  .leer { padding: 48px; margin-top: 8px; }
+  .leer .unter { margin: 14px 0 32px; }
+  .teil { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; }
+  .liste { overflow: auto; }
+  .reihe { grid-template-columns: 1fr 150px 70px; padding: 12px 24px; border-radius: 0; }
+  li { display: flex; align-items: center; }
+  li:not(:last-child) { box-shadow: inset 0 -1px var(--linie); }
+  /* Die Farbe trägt die ganze Zeile, damit der Papierkorb dazugehört. */
+  li .reihe[aria-pressed] { background: none; }
+  li:has([aria-pressed='true']) { background: var(--platte); }
+  @media (hover: hover) { li:has([aria-pressed='false']):hover { background: var(--druck); } }
+  @media (prefers-reduced-motion: no-preference) { li { transition: background-color .15s; } }
+  li .rund { flex: none; margin-right: 8px; }
+  .reihe:focus-visible { outline-offset: -4px; }
+  .reihe b { font-weight: 600; text-align: right; }
+  .reihe .name { white-space: normal; overflow-wrap: anywhere; font-size: 19px; }
+  section { overflow: auto; padding: 28px 32px 20px; display: flex; flex-direction: column; }
+  section > :global(*) { flex: none; }
+  h2 { font-weight: 650; font-stretch: 112%; letter-spacing: -0.03em; line-height: 1.08; overflow-wrap: anywhere; text-wrap: balance; }
+  section .bild { flex: 1 0 130px; max-height: 260px; margin: 24px 0 18px; }
+  .schritte { color: var(--tinte2); font-size: 18px; line-height: 1.5; margin: 18px 0 0; }
+  section .platte { min-height: 68px; }
+  .klein { margin: 6px 0 0 -24px; }
+  .weg { margin-top: 28px; align-self: flex-start; }
+  @media (max-width: 1080px) {
+    .teil { grid-template-columns: 1fr; }
+    section { order: -1; }
+    section .bild { flex: none; height: 180px; }
+    .suche { max-width: none; flex-basis: 100%; }
+    .klein { margin-left: -18px; }
+  }
+  @media (max-width: 560px) { section { padding: 22px 18px; } .reihe { grid-template-columns: 1fr 70px; padding-inline: 18px; } .reihe :global(.profil) { display: none; } }
+</style>

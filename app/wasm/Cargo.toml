@@ -1,0 +1,13 @@
+[package]
+name = "kern-wasm"
+description = "Kern als WebAssembly mit einer Schnittstelle aus drei Funktionen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+kern = { path = "../kern" }

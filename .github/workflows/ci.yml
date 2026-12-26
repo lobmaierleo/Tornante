@@ -1,0 +1,38 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  kern:
+    name: Core, native vs. WebAssembly
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: app }
+      - run: cargo test --locked -p kern
+      - run: node pruefung/abgleich.mjs
+  mac:
+    name: Complete ride in Chrome, Mac shell
+    runs-on: macos-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/ui/package-lock.json }
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: app }
+      - run: npm ci && npm run check && npm run build
+        working-directory: app/ui
+      - run: cargo test --locked -p tornante
+      - run: node pruefung/browser.mjs "$RUNNER_TEMP/bilder"
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with: { name: bilder, path: "${{ runner.temp }}/bilder/*.png" }

@@ -1,0 +1,27 @@
+name: Device report / Gerätebericht
+description: Tell us how your trainer, sensor or controller behaves / Wie verhält sich dein Gerät?
+labels: [device]
+body:
+  - type: input
+    id: device
+    attributes: { label: Device and firmware / Gerät und Firmware, placeholder: "Zwift Click v2, 1.1.0" }
+    validations: { required: true }
+  - type: dropdown
+    id: platform
+    attributes: { label: Platform / Plattform, options: [Mac app, Chrome, Edge, Other] }
+    validations: { required: true }
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works? / Was funktioniert?
+      options:
+        - label: Connects / Verbinden
+        - label: Shows plausible values / Plausible Werte
+        - label: ERG
+        - label: Gradient / Steigung
+        - label: Resistance / Widerstand
+        - label: Shifting / Schalten
+        - label: Resistance is released on pause / Widerstand löst bei Pause
+  - type: textarea
+    id: notes
+    attributes: { label: What did you notice? / Was ist dir aufgefallen? }

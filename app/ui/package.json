@@ -1,0 +1,25 @@
+{
+  "name": "tornante-ui",
+  "private": true,
+  "version": "1.2.0",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "kern": "cd .. && cargo build -q --release -p kern-wasm --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/kern_wasm.wasm ui/public/kern.wasm",
+    "dev": "npm run kern && vite",
+    "build": "npm run kern && vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --fail-on-warnings"
+  },
+  "devDependencies": {
+    "@fontsource-variable/archivo": "^6.0.0",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/web-bluetooth": "^0.0.22",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "Tornante",
+  "short_name": "Tornante",
+  "description": "Strukturiertes Training auf dem Rollentrainer",
+  "lang": "de",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F3F7F7",
+  "theme_color": "#F3F7F7",
+  "categories": ["fitness", "sports"],
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskierbar.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

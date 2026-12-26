@@ -1,0 +1,92 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { uhr } from './format';
+  import { entsperre } from './toene';
+  import { tu, z } from './zustand.svelte';
+  import Dialog from './teile/Dialog.svelte';
+  import ClickAnleitung from './teile/ClickAnleitung.svelte';
+  import Geraete from './teile/Geraete.svelte';
+  import Kopfleiste from './teile/Kopfleiste.svelte';
+  import Pass from './teile/Pass.svelte';
+  import Symbol from './teile/Symbol.svelte';
+  import Editor from './seiten/Editor.svelte';
+  import Einheit from './seiten/Einheit.svelte';
+  import Fahrt from './seiten/Fahrt.svelte';
+  import Profilseite from './seiten/Profilseite.svelte';
+  import Start from './seiten/Start.svelte';
+  import Verlauf from './seiten/Verlauf.svelte';
+  import Workouts from './seiten/Workouts.svelte';
+
+  const nacht = matchMedia('(prefers-color-scheme: dark)');
+  let systemDunkel = $state(nacht.matches);
+  nacht.onchange = (e) => (systemDunkel = e.matches);
+  const thema = $derived(z.a?.profil.thema ?? 'system');
+  const dunkel = $derived(thema === 'system' ? systemDunkel : thema === 'dunkel');
+  $effect(() => { document.documentElement.dataset.thema = dunkel ? 'dunkel' : 'hell'; });
+  // Als abgeleiteter Wert, sonst liefe der Effekt bei jeder neuen Ansicht und nicht nur beim Wechsel.
+  const ort = $derived(z.a?.fahrt ? 'fahrt' : z.seite);
+  $effect(() => {
+    void ort;
+    // Eine Meldung, die den Wechsel selbst ankündigt („gespeichert“), bleibt stehen.
+    untrack(() => { if (z.toast && Date.now() - z.toast.seit > 300) z.toast = null; });
+    scrollTo(0, 0);
+  });
+
+  // Erste Verbindung mit einem Zwift Click: erklären, sobald der Gerätedialog zu ist (dort fehlt oft noch der zweite Teil).
+  const erklaere = $derived(!!z.a?.click?.neu && !z.geraeteOffen && !z.a.offen);
+  $effect(() => { if (erklaere) { z.anleitung = true; void tu('click_erklaert'); } });
+
+  function taste(e: KeyboardEvent) {
+    if (!z.a || e.metaKey || e.ctrlKey || e.altKey || e.repeat || document.querySelector('dialog[open]')) return;
+    const ziel = e.target as HTMLElement;
+    if (ziel.matches?.('input,select,textarea')) return;
+    if (e.key.toLowerCase() === 'g') z.geraeteOffen = true;
+    if (z.a.fahrt || z.seite === 'editor') return; // Ein Tastendruck soll keinen Entwurf verwerfen.
+    const seite = ({ 1: 'start', 2: 'workouts', 3: 'verlauf' } as const)[e.key];
+    if (seite) z.seite = seite;
+    if (e.key === 'Enter' && z.seite === 'start' && !(ziel instanceof HTMLButtonElement) && z.a.vorschlag) {
+      entsperre();
+      void tu('losfahren', { workout: z.a.vorschlag.id });
+    }
+  }
+</script>
+
+<svelte:window onkeydown={taste} />
+
+<Pass {ort} {dunkel} />
+{#if z.startfehler}
+  <div class="seite"><main class="fehler"><h1>Start nicht möglich</h1><p class="unter">{z.startfehler}</p><button class="platte" onclick={() => location.reload()}>Erneut versuchen</button></main></div>
+{:else if z.a}
+  {#if z.a.fahrt}
+    <div class="seite"><Fahrt /></div>
+  {:else}
+    <div class={['seite', { ruhig: ['workouts', 'verlauf', 'profil', 'editor'].includes(z.seite), lang: z.seite !== 'start' && z.seite !== 'workouts' }]}>
+      {#if z.seite !== 'einheit' && z.seite !== 'editor'}<Kopfleiste {dunkel} />{/if}
+      {#if z.seite === 'start'}<Start />
+      {:else if z.seite === 'workouts'}<Workouts />
+      {:else if z.seite === 'verlauf'}<Verlauf />
+      {:else if z.seite === 'profil'}<Profilseite />
+      {:else if z.seite === 'editor'}<Editor />
+      {:else if z.einheit}<Einheit id={z.einheit} />{/if}
+    </div>
+  {/if}
+  {#if z.geraeteOffen}<Geraete />{/if}
+  {#if z.anleitung}<ClickAnleitung />{/if}
+  {#if z.a.offen}
+    <Dialog titel="Eine Fahrt ist noch offen" pflicht>
+      <p>„{z.a.offen.name}“ wurde nach {uhr(z.a.offen.dauer_s)} unterbrochen. Alles bis dahin ist gesichert.</p>
+      <div class="zeile" style="margin-top:28px"><button class="haupt" onclick={() => { entsperre(); void tu('fortsetzen'); }}><Symbol name="start" voll />Fortsetzen</button>
+        <button class="platte" onclick={async () => { await tu('sichern'); if (z.a?.zuletzt) { z.einheit = z.a.zuletzt; z.seite = 'einheit'; } }}>Speichern</button></div>
+    </Dialog>
+  {/if}
+{/if}
+<div class={['toast', { oben: z.a?.fahrt }]} role="status">{#if z.toast}<p>{#if z.toast.fehler}<Symbol name="warnung" class="warnung" />{/if}{z.toast.text}</p>{/if}</div>
+
+<style>
+  .lang { height: auto; min-height: 100vh; gap: 26px; }
+  .fehler { margin: auto; text-align: center; }
+  .fehler .unter { justify-content: center; margin-bottom: 28px; }
+  .toast { position: fixed; top: 104px; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; z-index: 5; }
+  .toast.oben { top: 24px; }
+  .toast p { display: flex; gap: 10px; align-items: center; max-width: min(640px, 90vw); background: var(--voll); border: 1px solid var(--linie); border-radius: 10px; padding: 16px 24px; font-size: 18px; font-weight: 600; }
+</style>

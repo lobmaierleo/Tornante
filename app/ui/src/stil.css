@@ -1,0 +1,54 @@
+/* Gestaltung „Südtiroler Pass“, freigegebener Entwurf in design-v4/. Regel: Kräftige Farbe bedeutet immer eine Leistungszone.
+   Flächen, Knöpfe und Schrift bleiben neutral, der Pass im Hintergrund (teile/Pass.svelte) gedämpft. */
+:root{color-scheme:light;--himmel:#F3F7F7;--schleier:#F3F7F7;--tinte:#1A1C1E;--tinte2:#34433F;--gegen:#F3F7F7;--linie:#1a1c1e24;--platte:#FBFBFB;--druck:#E4EBE6;--karte:#e6eee9e6;--voll:#EDF3EF;--blass:#DCE6DF;--rot:#A81C28;
+--z1:#8D99A5;--z2:#3F8CF0;--z3:#26B27F;--z4:#F0B71F;--z5:#F28030;--z6:#E23F4E;--z7:#A566E6;--berg:#B79F78;--auf:#101314;
+--schrift:'Archivo Variable',system-ui,sans-serif}
+:root[data-thema=dunkel]{color-scheme:dark;--himmel:#0F171B;--schleier:#0F171B;--tinte:#F2F2F0;--tinte2:#C6D0CD;--gegen:#18191B;--linie:#ffffff24;--platte:#33413F;--druck:#42524F;--karte:#182220e0;--voll:#1B2624;--blass:#182220;--rot:#FF9C9F}
+*{box-sizing:border-box;margin:0}
+html{background:var(--himmel)}
+body{font-family:var(--schrift);font-weight:500;color:var(--tinte);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+#app{display:contents}
+.seite{position:relative;height:100vh;min-height:680px;padding:30px 48px;display:flex;flex-direction:column;justify-content:space-between}
+button,.btn{font:600 18px var(--schrift);color:var(--tinte);border:0;background:none;border-radius:10px;min-height:56px;padding:0 24px;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
+button,.btn,.zeile>span,.wert b{white-space:nowrap}
+:is(button,a,input,select,summary):focus-visible{outline:3px solid var(--tinte);outline-offset:3px}
+.platte{background:var(--platte);border-radius:10px}
+.karte{background:var(--karte);border-radius:14px}
+.haupt{background:var(--tinte);color:var(--gegen);min-height:68px;padding:0 40px;font-size:21px}
+.leise{color:var(--tinte2)}
+.zeile{display:flex;align-items:center;gap:12px}
+.zwischen{justify-content:space-between}
+h1{font-size:62px;font-weight:650;font-stretch:112%;letter-spacing:-.035em;line-height:1.02}
+.unter{font-size:21px;color:var(--tinte2);margin-top:12px;display:flex;align-items:center;gap:8px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wert b{display:block;font-weight:600;font-stretch:106%;letter-spacing:-.03em;line-height:1}
+.wert span{color:var(--tinte2)}
+.rund{width:56px;padding:0}
+/* Listen */
+.liste{list-style:none;padding:0}
+.reihe{width:100%;display:grid;align-items:center;justify-content:stretch;text-align:left;gap:24px;padding:12px 20px;min-height:76px}
+.reihe small{display:block;font-size:16px;font-weight:500;color:var(--tinte2);margin-top:3px}
+.reihe[aria-pressed=true]{background:var(--platte)}
+@media(hover:hover){.platte:is(button):not(:disabled):hover,.reihe:not([aria-pressed=true]):hover{background:var(--druck)}.haupt:not(:disabled):hover{background:color-mix(in srgb,var(--tinte) 86%,var(--gegen))}button.leise:hover{color:var(--tinte)}}
+button:disabled{opacity:.45;cursor:default}
+.ruhig{justify-content:flex-start;gap:26px}
+.nurvorlesen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.feld{font:600 18px var(--schrift);color:var(--tinte);background-color:var(--platte);border:1px solid var(--linie);border-radius:10px;min-height:52px;padding:0 16px;width:100%}
+/* Eigener Pfeil statt Systemknopf: WebKit (Mac-App) ignoriert dort sonst Höhe und Rundung. */
+select,select.feld{appearance:none;-webkit-appearance:none;padding-right:44px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-size:7px 7px;background-position:right 25px center,right 18px center;background-repeat:no-repeat}
+option{color:#1A1C1E;background:#fff}
+input[type=checkbox]{accent-color:var(--tinte)}
+dialog{color:var(--tinte);background:var(--voll);border:1px solid var(--linie);border-radius:14px;padding:32px;margin:auto;width:min(680px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto}
+dialog::backdrop{background:#0a1210a6}
+dialog h2{font-size:32px;font-weight:650;font-stretch:108%;letter-spacing:-.025em;margin-bottom:10px}
+dialog p{font-size:18px;line-height:1.5}
+.warnung{color:var(--rot)}
+@media(max-width:1080px){
+.seite{padding:24px;height:auto;min-height:100vh;gap:28px}
+h1{font-size:clamp(38px,8vw,62px)}
+button,.btn{padding:0 18px}
+.zeile{flex-wrap:wrap}
+.rund{padding:0}
+}
+@media(prefers-reduced-motion:no-preference){.platte,.reihe,button{transition:background-color .15s}dialog[open]{animation:auf .18s ease-out}@keyframes auf{from{opacity:0;transform:translateY(12px)}}}
+@media(prefers-contrast:more){:root,:root[data-thema]{--linie:currentColor;--tinte2:var(--tinte);--karte:var(--voll)}}

@@ -1,0 +1,186 @@
+<script lang="ts">
+  import { ARTEN, ganz, grad, minuten, MODI, prozent, stellwert, STELLNAME, strecke, tempo, uhr } from '../format';
+  import { entsperre } from '../toene';
+  import type { Modus } from '../typen';
+  import { tu, z } from '../zustand.svelte';
+  import Dialog from '../teile/Dialog.svelte';
+  import Profil from '../teile/Profil.svelte';
+  import Symbol from '../teile/Symbol.svelte';
+
+  const a = $derived(z.a!), f = $derived(a.fahrt!), imperial = $derived(a.profil.imperial);
+  let mehr = $state(false), menue = $state(false), endet = $state(false), wurzel: HTMLDivElement;
+  const GRUND = { nutzer: 'Pausiert', trainer_getrennt: 'Pausiert: Trainer getrennt', steuerfehler: 'Pausiert: Trainer reagiert nicht', unterbrochen: 'Pausiert', wiederhergestellt: 'Bereit zum Weiterfahren' };
+  const fehlt = $derived(f.ziel_w != null && a.werte.leistung != null ? Math.abs(Math.round(f.ziel_w - a.werte.leistung)) : 0);
+
+  const pause = () => { entsperre(); void tu(f.pausiert ? 'weiter' : 'pause'); };
+  const ueberspringe = () => void tu(f.workout ? 'ueberspringen' : 'runde');
+  const stelle = (stufen: number) => void tu('stelle', { stufen });
+  const schalte = (stufen: number) => void tu('schalte', { stufen });
+  // Zeigt die App große Schalttasten, braucht die Leiste unten keine zweiten.
+  const leiste = $derived(f.stellwert?.was === 'gang' ? null : f.stellwert);
+  const extras = $derived(([['kerntemperatur', 'Körperkern'], ['hauttemperatur', 'Haut']] as const).filter(([g]) => a.profil.extras.includes(g) && a.werte[g] != null));
+  const setze = (modus: Modus) => { menue = false; void tu('modus', { modus }); };
+
+  $effect(() => { if (menue) wurzel.querySelector<HTMLButtonElement>('[role=menuitemradio][aria-checked=true]')?.focus(); });
+
+  function taste(e: KeyboardEvent) {
+    if (e.metaKey || e.ctrlKey || e.altKey || endet || z.geraeteOffen) return;
+    if (e.key === 'Escape' && menue) { menue = false; return; }
+    const auf_knopf = e.target instanceof HTMLButtonElement;
+    const tun: Record<string, () => void> = {
+      ArrowRight: ueberspringe, '+': () => stelle(1), '=': () => stelle(1), ArrowUp: () => stelle(1), '-': () => stelle(-1), ArrowDown: () => stelle(-1),
+      h: () => schalte(1), PageUp: () => schalte(1), r: () => schalte(-1), PageDown: () => schalte(-1),
+      m: () => (menue = !menue), w: () => (mehr = !mehr), Escape: () => (endet = true),
+    };
+    // Auf einem angewählten Knopf löst die Leertaste diesen Knopf aus.
+    if (e.key === ' ' && !auf_knopf) tun[' '] = pause;
+    if (menue && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      const alle = [...wurzel.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]')], i = alle.indexOf(document.activeElement as HTMLButtonElement);
+      alle[(i + (e.key === 'ArrowDown' ? 1 : -1) + alle.length) % alle.length]?.focus();
+      return e.preventDefault();
+    }
+    const t = tun[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (t && !(e.repeat && (e.key === ' ' || e.key === 'ArrowRight'))) { e.preventDefault(); t(); }
+  }
+</script>
+
+<svelte:window onkeydown={taste} onclick={(e) => menue && !(e.target as HTMLElement).closest('.wahl') && (menue = false)} />
+
+<div class="zeile zwischen kopf">
+  <span aria-live="polite">{f.pausiert ? GRUND[f.pausiert] : f.titel}</span>
+  <span>{f.rest_s != null ? `noch ${uhr(f.rest_s)}` : f.runde.nr > 1 ? uhr(f.runde.dauer_s) : ''}</span>
+</div>
+
+<div class={['mitte', { ruht: f.pausiert }]}>
+  {#if f.schaltung}
+    <button class="platte gang leichter" disabled={f.schaltung.gang <= 1} aria-label="Leichterer Gang" aria-keyshortcuts="R" onclick={() => schalte(-1)}>−</button>
+    <button class="platte gang schwerer" disabled={f.schaltung.gang >= f.schaltung.gaenge} aria-label="Schwererer Gang" aria-keyshortcuts="H" onclick={() => schalte(1)}>+</button>
+  {/if}
+  <div class="gross {f.abweichung ?? ''}">{ganz(a.werte.leistung)}<span>W</span></div>
+  <p class="zeile zielzeile">
+    {#if f.ziel_w != null}Ziel {f.ziel_w} W{:else if f.ziel_steigung != null}Steigung {prozent(f.ziel_steigung)} %{:else if f.stellwert && f.stellwert.was !== 'intensitaet' && f.stellwert.was !== 'gang'}{STELLNAME[f.stellwert.was]} {stellwert(f.stellwert)}{:else}Ohne Zielleistung{/if}
+    {#if f.abweichung === 'im_ziel'}<Symbol name="haken" class="haken" /> im Ziel
+    {:else if f.abweichung === 'zu_niedrig'}<span class="zeile tief"><Symbol name="hoch" /> {fehlt} W mehr</span>
+    {:else if f.abweichung === 'zu_hoch'}<span class="zeile hoch"><Symbol name="tief" /> {fehlt} W weniger</span>{/if}
+    {#if f.schaltung}<span class="leise" aria-live="polite">Gang {f.schaltung.gang}</span>{/if}
+    {#if f.ziel_tf}<span class="leise">{f.ziel_tf} rpm</span>{/if}
+  </p>
+  <div class="hinweise" role="status">
+    {#each f.hinweise as h (h)}<p><Symbol name="warnung" />{h}</p>{/each}
+    {#if a.meldung}<p><Symbol name="warnung" />{a.meldung}</p>{/if}
+    {#if f.hinweise.some((h) => h.includes('Geräte'))}<button class="link" onclick={() => (z.geraeteOffen = true)}>Geräte öffnen</button>{/if}
+    {#if f.text}<p class="text">{f.text}</p>{/if}
+  </div>
+</div>
+
+<div>
+  <div class="zeile werte">
+    <div class="wert"><b>{ganz(a.werte.trittfrequenz)}<small>rpm</small></b><span>Trittfrequenz</span></div>
+    <div class="wert"><b>{ganz(a.werte.puls)}<small>bpm</small></b><span>Puls</span></div>
+    <div class="wert"><b>{uhr(f.zeit_s)}</b><span>Fahrzeit</span></div>
+    {#each extras as [g, titel]}<div class="wert"><b>{grad(a.werte[g])}<small>°C</small></b><span>{titel}</span></div>{/each}
+  </div>
+  <div class="mehrzeile">
+    <button class="link leise" aria-expanded={mehr} aria-keyshortcuts="W" onclick={() => (mehr = !mehr)}>{mehr ? 'Weniger Werte' : 'Mehr Werte'}</button>
+    {#if mehr}
+      <dl>
+        <div><dt>Ø Leistung</dt><dd>{ganz(f.gesamt.leistung)} W</dd></div>
+        <div><dt>Ø {f.workout ? 'Abschnitt' : 'Runde'}</dt><dd>{ganz(f.runde.leistung)} W</dd></div>
+        <div><dt>Zone</dt><dd>{f.zone ?? '–'}</dd></div>
+        <div><dt>W/kg</dt><dd>{f.watt_pro_kg == null ? '–' : f.watt_pro_kg.toFixed(1).replace('.', ',')}</dd></div>
+        <div><dt>Arbeit</dt><dd>{Math.round(f.gesamt.arbeit_kj)} kJ</dd></div>
+        <div><dt>Tempo</dt><dd>{tempo(a.werte.tempo, imperial)}</dd></div>
+        <div><dt>Strecke</dt><dd>{strecke(f.gesamt.distanz_m, imperial)}</dd></div>
+        {#if f.danach}<div><dt>Danach</dt><dd>{ARTEN[f.danach.art]} {uhr(f.danach.dauer_s)}{f.danach.watt != null ? `, ${f.danach.watt} W` : ''}{f.danach.steigung != null ? `, ${prozent(f.danach.steigung)} %` : ''}</dd></div>{/if}
+      </dl>
+    {/if}
+  </div>
+</div>
+
+{#if f.workout}
+  <Profil bloecke={f.workout.bloecke} hoehe="clamp(104px,19.3vh,230px)" position={f.position_s} spur={f.spur} ftp={f.ftp} label="Workout-Profil, {minuten(f.position_s ?? 0)} von {minuten(f.workout.dauer_s)} Minuten" />
+{/if}
+
+<div class="zeile zwischen steuer" bind:this={wurzel}>
+  <div class="zeile">
+    {#if leiste}
+      <button class="platte stufe" aria-label="{STELLNAME[leiste.was]} senken" aria-keyshortcuts="-" onclick={() => stelle(-1)}>−</button>
+      <span class="stand" aria-label="{STELLNAME[leiste.was]} {stellwert(leiste)}">{stellwert(leiste)}</span>
+      <button class="platte stufe" aria-label="{STELLNAME[leiste.was]} erhöhen" aria-keyshortcuts="+" onclick={() => stelle(1)}>+</button>
+    {/if}
+    <div class="wahl">
+      <button class="platte" aria-haspopup="menu" aria-expanded={menue} aria-keyshortcuts="M" onclick={() => (menue = !menue)}><span class="nurvorlesen">Betriebsart</span>{MODI[f.modus][0]} <Symbol name="runter" /></button>
+      {#if menue}
+        <div class="menue" role="menu" aria-label="Betriebsart">
+          {#each f.modi as m}
+            <button role="menuitemradio" aria-checked={m === f.modus} onclick={() => setze(m)}><Symbol name={m === f.modus ? 'haken' : 'leer'} class={m === f.modus ? 'haken' : 'unsichtbar'} /><span>{MODI[m][0]}<small>{MODI[m][1]}</small></span></button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+    <button class="haupt pause" aria-keyshortcuts="Space" onclick={pause}><Symbol name={f.pausiert ? 'start' : 'pause'} voll={!!f.pausiert} dick={!f.pausiert} />{f.pausiert ? 'Weiter' : 'Pause'}</button>
+    <button class="platte" aria-label={f.workout ? 'Überspringen' : 'Neue Runde'} aria-keyshortcuts="ArrowRight" onclick={ueberspringe}><Symbol name={f.workout ? 'weiter' : 'runde'} /><span class="lang">{f.workout ? 'Überspringen' : 'Runde'}</span></button>
+  </div>
+  <button class="leise" aria-keyshortcuts="Escape" onclick={() => (endet = true)}>Beenden</button>
+</div>
+
+{#if endet}
+  <Dialog titel="Fahrt beenden?" zu={() => (endet = false)}>
+    <p>Die Aufzeichnung wird gespeichert und der Widerstand zurückgenommen.</p>
+    <div class="zeile" style="margin-top:28px"><button class="haupt" onclick={() => { endet = false; void tu('beenden'); }}>Beenden</button><button class="platte" onclick={() => (endet = false)}>Weiterfahren</button></div>
+  </Dialog>
+{/if}
+
+<style>
+  button { min-height: 60px; font-size: 20px; }
+  .kopf { font-size: 40px; font-weight: 600; font-stretch: 106%; letter-spacing: -0.02em; line-height: 1.1; }
+  .mitte { text-align: center; position: relative; }
+  .gang { position: absolute; top: clamp(20px, 6vh, 60px); width: 120px; height: 120px; padding: 0; font-size: 52px; border-radius: 14px; }
+  .leichter { left: 0; }
+  .schwerer { right: 0; }
+  .ruht .gross { opacity: 0.5; }
+  .gross { font-size: clamp(160px, 26.8vh, 300px); font-weight: 650; font-stretch: 112%; line-height: 0.82; letter-spacing: -0.045em; }
+  .gross span { font-size: 44px; font-weight: 500; color: var(--tinte2); letter-spacing: 0; margin-left: 14px; }
+  .hoch, .tief { gap: 6px; }
+  .zielzeile { justify-content: center; font-size: 27px; font-weight: 600; margin-top: 30px; }
+  .hinweise { min-height: 30px; margin-top: 8px; font-size: 20px; }
+  .hinweise p { display: flex; justify-content: center; align-items: center; gap: 10px; line-height: 1.5; }
+  .hinweise .text { font-weight: 600; font-size: 24px; }
+  .werte { justify-content: center; gap: clamp(48px, 7.6vw, 130px); }
+  .wert { text-align: center; }
+  .wert b { font-size: 66px; }
+  .wert small { font-size: 26px; font-weight: 500; letter-spacing: 0; margin-left: 7px; }
+  .wert span { font-size: 20px; font-weight: 600; color: var(--tinte); display: block; margin-top: 8px; }
+  .mehrzeile { text-align: center; margin-top: 2px; }
+  .link { min-height: 44px; font-size: 17px; }
+  .hinweise .link { text-decoration: underline; text-underline-offset: 5px; }
+  dl { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 36px; font-size: 20px; }
+  dt { color: var(--tinte2); font-size: 16px; }
+  dd { font-weight: 600; }
+  .steuer { width: 100%; }
+  .steuer > .zeile { gap: 10px; }
+  .stufe { width: 60px; padding: 0; font-size: 28px; }
+  .stand { font-size: 20px; font-weight: 600; min-width: 86px; text-align: center; }
+  .pause { padding: 0 40px; }
+  .wahl { position: relative; }
+  .menue { position: absolute; bottom: calc(100% + 12px); left: 0; padding: 8px; min-width: 330px; background: var(--voll); border: 1px solid var(--linie); border-radius: 14px; z-index: 2; }
+  .menue button { width: 100%; justify-content: flex-start; text-align: left; padding: 6px 16px; }
+  .menue button:hover { background: var(--druck); }
+  .menue small { display: block; font-size: 16px; font-weight: 500; color: var(--tinte2); }
+  .menue :global(.unsichtbar) { visibility: hidden; }
+  @media (max-width: 1080px) {
+    .wert b { font-size: clamp(36px, 8vw, 66px); }
+    .wert small { font-size: 18px; }
+    .werte { gap: 12px clamp(20px, 6vw, 110px); }
+    .kopf { font-size: clamp(24px, 5vw, 40px); }
+    .steuer, .steuer .zeile { flex-wrap: nowrap; gap: 6px; }
+    .steuer button { padding: 0 14px; }
+  }
+  @media (max-width: 820px) { .lang { display: none; } .steuer button { font-size: 18px; } }
+  @media (max-width: 620px) {
+    .gross { font-size: 34vw; }
+    .gang { position: static; width: 44%; height: 72px; margin: 0 2% 20px; font-size: 36px; }
+    .steuer, .steuer .zeile { flex-wrap: wrap; justify-content: center; }
+    .menue { min-width: 270px; }
+  }
+</style>

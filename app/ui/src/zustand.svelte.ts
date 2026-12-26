@@ -1,0 +1,83 @@
+import { browser } from './plattform/browser';
+import { mac } from './plattform/mac';
+import { dateiname } from './format';
+import { spiele } from './toene';
+import type { Ansicht, Ergebnis } from './typen';
+
+export type Seite = 'start' | 'workouts' | 'verlauf' | 'profil' | 'einheit' | 'editor';
+
+class Zustand {
+  a = $state.raw<Ansicht | null>(null);
+  seite = $state<Seite>('start');
+  einheit = $state<string | null>(null);
+  /** Was der Editor öffnet; `id: null` heißt neu. */
+  editor = $state<{ id: string | null; kopie: boolean }>({ id: null, kopie: false });
+  workout = $state<string | null>(null);
+  /** Editor zeigt % der FTP statt Watt; gilt bis zum Beenden der App. */
+  prozent = $state(false);
+  startfehler = $state<string | null>(null);
+  toast = $state<{ text: string; fehler: boolean; seit: number } | null>(null);
+  geraeteOffen = $state(false);
+  /** Anleitung zum Zwift Click */
+  anleitung = $state(false);
+}
+export const z = new Zustand();
+export const plattform = window.__TAURI__ ? mac(window.__TAURI__) : browser();
+
+let ausblenden: ReturnType<typeof setTimeout>;
+export function melde(text: string, fehler = false) {
+  z.toast = { text, fehler, seit: Date.now() };
+  clearTimeout(ausblenden);
+  ausblenden = setTimeout(() => (z.toast = null), fehler ? 9000 : 5000);
+}
+
+function zeige(a: Ansicht) {
+  const vorher = z.a;
+  z.a = a;
+  // Fahrt zu Ende: direkt zur Zusammenfassung
+  if (vorher?.fahrt && !a.fahrt) {
+    if (a.zuletzt) {
+      z.einheit = a.zuletzt;
+      z.seite = 'einheit';
+    } else {
+      z.seite = 'start';
+      melde('Die Fahrt war zu kurz zum Speichern.');
+    }
+  }
+  if (a.fahrt && !vorher?.fahrt) z.geraeteOffen = false;
+}
+
+/** Schickt eine Eingabe an den Kern und zeigt Fehler an. */
+export async function tu(art: string, daten: object = {}): Promise<Ergebnis> {
+  const r = await plattform.rufe({ art, ...daten });
+  if (r.fehler) melde(r.fehler, true);
+  return r;
+}
+
+export async function starte() {
+  try {
+    await plattform.starte({ ansicht: zeige, ton: spiele, fehler: (t) => melde(t, true) });
+  } catch (e) {
+    z.startfehler = e instanceof Error ? e.message : String(e);
+  }
+}
+
+export async function exportiereZwo(id: string) {
+  const r = await tu('workout_export', { id });
+  if (r.fehler) return;
+  try {
+    if (await plattform.speichereDatei(`${dateiname(r.antwort.name)}.zwo`, new TextEncoder().encode(r.antwort.text))) melde('ZWO-Datei gespeichert.');
+  } catch {
+    melde('Die Datei ließ sich nicht speichern.', true);
+  }
+}
+
+export async function exportiereFit(id: string, name: string) {
+  const r = await tu('fit', { id, stuecke: await plattform.stuecke(id) });
+  if (r.fehler) return;
+  try {
+    if (await plattform.speichereDatei(name, new Uint8Array(r.antwort.bytes))) melde('FIT-Datei gespeichert.');
+  } catch {
+    melde('Die Datei ließ sich nicht speichern.', true);
+  }
+}

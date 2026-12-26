@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = ["kern", "wasm", "mac"]
+default-members = ["kern"]
+
+[workspace.package]
+version = "1.2.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

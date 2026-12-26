@@ -1,0 +1,72 @@
+// Gegenstück zu den JSON-Strukturen in kern/src/app.rs
+export type Groesse = 'leistung' | 'trittfrequenz' | 'puls' | 'tempo' | 'kerntemperatur' | 'hauttemperatur';
+export type Modus = 'erg' | 'steigung' | 'widerstand' | 'ohne';
+export type Blockart = 'einfahren' | 'intervall' | 'pause' | 'fahren' | 'ausfahren' | 'frei';
+export interface Block { dauer: number; art: Blockart; leistung: [number, number] | null; steigung?: [number, number] | null; trittfrequenz?: number | null; texte?: [number, string][] }
+export interface Workout {
+  id: string; name: string; beschreibung: string; importiert: boolean; eigen: boolean;
+  dauer_s: number; mittel_w: number; hoechst_w: number; intervall_w: number | null; steigung: [number, number] | null; bloecke: Block[];
+}
+/** Im Editor; `k` hält die Zeilen beim Verschieben auseinander und bleibt in der Oberfläche. */
+export interface Gruppe { k: number; mal: number; bloecke: (Block & { k: number })[] }
+export interface Entwurf { id: string | null; name: string; beschreibung: string; watt: boolean; gruppen: Gruppe[] }
+/** Vom Nutzer benannte Gruppe von Workouts (Kennungen). */
+export interface Sammlung { name: string; workouts: string[] }
+export interface Kennzahlen {
+  dauer_s: number; vergangen_s: number; leistung: number | null; leistung_max: number | null; puls: number | null; puls_max: number | null;
+  trittfrequenz: number | null; trittfrequenz_max: number | null; distanz_m: number; tempo_max: number | null; arbeit_kj: number;
+  kern: number | null; kern_max: number | null; rr: number;
+}
+export interface Profil {
+  eingerichtet: boolean; ftp: number; gewicht_kg: number; zonen: number[]; imperial: boolean; toene: boolean;
+  thema: 'system' | 'hell' | 'dunkel'; radumfang_mm: number; extras: Groesse[]; click_erklaert: boolean;
+}
+export interface Geraet {
+  id: string; name: string; zustand: 'getrennt' | 'verbindet' | 'verbunden'; gewollt: boolean; auswahl_noetig: boolean;
+  trainer: boolean; click: boolean; dienste: number[]; puls: number | null; leistung: number | null;
+}
+export type Knopf = 'plus' | 'minus' | 'a' | 'b' | 'y' | 'z' | 'links' | 'hoch' | 'rechts' | 'runter';
+/** Verbundener Zwift Click; `neu`: Die Anleitung wurde noch nicht gezeigt. */
+export interface Click {
+  neu: boolean; zweiteilig: boolean; gedrueckt: Knopf[]; zaehler: Partial<Record<Knopf, number>>;
+  teile: { id: string; seite: 'links' | 'rechts' | null; bereit: boolean; gesperrt: boolean; batterie: number | null }[];
+}
+export interface Stellwert { was: 'intensitaet' | 'leistung' | 'steigung' | 'widerstand' | 'gang'; wert: number }
+export interface Fahrt {
+  name: string; workout: Workout | null; ftp: number; pausiert: null | 'nutzer' | 'trainer_getrennt' | 'steuerfehler' | 'unterbrochen' | 'wiederhergestellt';
+  zeit_s: number; titel: string; rest_s: number | null; block: number | null; position_s: number | null; spur: [number, number][] | null;
+  danach: { art: Blockart; dauer_s: number; watt: number | null; steigung: number | null } | null; text: string | null; ziel_tf: number | null; ziel_w: number | null;
+  ziel_steigung: number | null; schaltung: { gang: number; gaenge: number; neutral: number } | null;
+  abweichung: null | 'im_ziel' | 'zu_hoch' | 'zu_niedrig'; modus: Modus; modi: Modus[]; stellwert: Stellwert | null;
+  steuert: boolean; trainer_da: boolean; runde: { nr: number; dauer_s: number; leistung: number | null }; gesamt: Kennzahlen;
+  zone: number | null; watt_pro_kg: number | null; hinweise: string[];
+}
+export interface Ansicht {
+  bluetooth: boolean; demo: boolean; profil: Profil; geraete: Geraet[]; gefunden: { id: string; name: string; dienste: number[]; click: boolean }[]; click: Click | null; gruppen: Sammlung[]; sucht: boolean;
+  quellen: Record<Groesse, { wahl: string | null; aktiv: string | null; auswahl: string[] }>;
+  werte: Record<Groesse, number | null>; vorschlag: Workout | null; offen: { name: string; start: number; dauer_s: number } | null;
+  fahrt: Fahrt | null; zuletzt: string | null; meldung: string | null;
+}
+export interface Einheit {
+  id: string; start: number; zone_min: number; name: string; ftp: number; werte: Kennzahlen; umriss: number[]; demo: boolean;
+  workout: { bloecke: Block[] } | null;
+}
+export interface Auswertung {
+  einheit: Einheit; werte: Kennzahlen; zonen: number[]; runden: { ab_s: number; werte: Kennzahlen }[];
+  kurve: { punkte: [number, number | null, number | null][]; ziele: [number, number, number, number][] };
+}
+export type Ton = 'vorwarnung' | 'wechsel' | 'ende';
+export interface Ergebnis { ansicht: Ansicht | null; antwort: any; fehler: string | null }
+
+/** Was sich zwischen Browser und Mac-App unterscheidet. */
+export interface Plattform {
+  art: 'browser' | 'mac';
+  /** Lädt den Speicher und startet den Kern. */
+  starte(empfang: { ansicht(a: Ansicht): void; ton(t: Ton): void; fehler(t: string): void }): Promise<void>;
+  rufe(eingabe: object): Promise<Ergebnis>;
+  stuecke(id: string): Promise<string[]>;
+  /** Geräteauswahl des Browsers; auf dem Mac sucht die App selbst. */
+  waehleGeraet?(): Promise<void>;
+  /** Liefert false, wenn der Nutzer abbricht. */
+  speichereDatei(name: string, daten: Uint8Array): Promise<boolean>;
+}

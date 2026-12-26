@@ -1,0 +1,30 @@
+[package]
+name = "tornante"
+description = "Mac-App: Fenster, Bluetooth, Uhr und Speicher für den Kern"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+kern = { path = "../kern" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tokio = { version = "1", features = ["sync", "time", "macros", "rt"] }
+futures = "0.3"
+btleplug = "0.13"
+uuid = "1"
+rusqlite = { version = "0.37", features = ["bundled"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSProcessInfo", "NSString"] }
+
+[features]
+# Nur für pruefung/mac.sh: führt ein Skript im Fenster aus und beschleunigt die Demo. Nie ausliefern.
+selbsttest = []

@@ -1,0 +1,16 @@
+name: Bug / Fehler
+description: Something is broken / Etwas funktioniert nicht
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, and what did you expect? / Was ist passiert, was hast du erwartet? }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: Steps to reproduce / Schritte }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version and platform / Version und Plattform, description: "Profil, at the bottom / ganz unten", placeholder: "1.2.0, macOS 26, Mac app" }
+    validations: { required: true }

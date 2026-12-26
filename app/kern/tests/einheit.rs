@@ -1,0 +1,680 @@
+//! Komplette Einheiten über die JSON-Schnittstelle, mit simulierten Geräten und nachgebautem Speicher.
+
+use kern::app::App;
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+
+const UNIX: f64 = 1_798_300_000_000.0;
+
+#[derive(Default)]
+struct Stand {
+    app: App,
+    ms: f64,
+    speicher: BTreeMap<(String, String), String>,
+    toene: Vec<String>,
+    wirkungen: Vec<Value>,
+}
+impl Stand {
+    fn neu() -> Self {
+        let mut s = Stand::default();
+        s.starte();
+        s
+    }
+    fn starte(&mut self) {
+        self.app = App::default();
+        let e: Vec<_> = self.speicher.iter().map(|((t, s), w)| json!([t, s, w])).collect();
+        self.ok(json!({ "art": "start", "bluetooth": true, "zone_min": 60, "eintraege": e }));
+    }
+    fn roh(&mut self, e: Value) -> Value {
+        let r: Value = serde_json::from_str(&self.app.aufruf(&e.to_string(), self.ms, UNIX + self.ms)).unwrap();
+        for w in r["wirkungen"].as_array().unwrap() {
+            match w["art"].as_str().unwrap() {
+                "speichere" => {
+                    for x in w["eintraege"].as_array().unwrap() {
+                        let k = (x[0].as_str().unwrap().to_string(), x[1].as_str().unwrap().to_string());
+                        match x[2].as_str() {
+                            Some(v) => self.speicher.insert(k, v.into()),
+                            None => self.speicher.remove(&k),
+                        };
+                    }
+                }
+                "ton" => self.toene.push(w["ton"].as_str().unwrap().into()),
+                _ => self.wirkungen.push(w.clone()),
+            }
+        }
+        r
+    }
+    fn ok(&mut self, e: Value) -> Value {
+        let r = self.roh(e.clone());
+        assert_eq!(r["fehler"], Value::Null, "{e}");
+        r
+    }
+    fn tu(&mut self, art: &str) -> Value {
+        self.ok(json!({ "art": art }))
+    }
+    /// Lässt Zeit vergehen und liefert die letzte Ansicht.
+    fn warte(&mut self, s: f64) -> Value {
+        let mut r = Value::Null;
+        for _ in 0..(s * 4.0) as u32 {
+            self.ms += 250.0;
+            r = self.tu("takt");
+        }
+        r["ansicht"].clone()
+    }
+    fn stuecke(&self, id: &str) -> Vec<String> {
+        self.speicher.iter().filter(|((t, s), _)| t == "punkte" && s.starts_with(&format!("{id}/"))).map(|(_, w)| w.clone()).collect()
+    }
+    fn mit_id(&mut self, art: &str, id: &str) -> Value {
+        let s = self.stuecke(id);
+        self.ok(json!({ "art": art, "id": id, "stuecke": s }))["antwort"].clone()
+    }
+    fn befehle(&mut self) -> Vec<Vec<u8>> {
+        std::mem::take(&mut self.app.simulation().unwrap().protokoll)
+    }
+}
+/// Speicher mit den Beispielen; die App selbst bringt keine Workouts mit.
+fn mit_workouts() -> Stand {
+    let mut s = Stand::default();
+    for w in serde_json::from_str::<Vec<Value>>(include_str!("daten/workouts.json")).unwrap() {
+        s.speicher.insert(("workouts".into(), w["id"].as_str().unwrap().into()), w.to_string());
+    }
+    s.starte();
+    s
+}
+fn demo() -> Stand {
+    let mut s = mit_workouts();
+    s.ok(json!({ "art": "demo", "an": true }));
+    s.warte(3.0);
+    s
+}
+fn los(s: &mut Stand, w: &str) {
+    s.ok(json!({ "art": "losfahren", "workout": w }));
+}
+
+#[test]
+fn ganze_einheit() {
+    let mut s = demo();
+    assert!(s.befehle().is_empty(), "vor dem Losfahren wird nichts gesteuert");
+    los(&mut s, "lockere-beine-20");
+    let a = s.warte(30.0);
+    let f = &a["fahrt"];
+    assert_eq!((f["titel"].as_str().unwrap(), f["zeit_s"].as_f64().unwrap(), f["rest_s"].as_f64().unwrap()), ("Einfahren", 30.0, 210.0));
+    assert_eq!(f["steuert"], true);
+    assert_eq!(a["quellen"]["leistung"]["aktiv"], "demo:pedale");
+    assert_eq!(a["werte"]["trittfrequenz"], 88.0);
+    let b = s.befehle();
+    assert_eq!(b[..2], [vec![0], vec![7]]);
+    assert!(b[2..].iter().all(|b| b[0] == 5));
+
+    // Pause: Widerstand zurück, Zeit steht
+    s.tu("pause");
+    let a = s.warte(20.0);
+    assert_eq!((&a["fahrt"]["pausiert"], a["fahrt"]["zeit_s"].as_f64().unwrap()), (&json!("nutzer"), 30.0));
+    assert_eq!(s.befehle(), [vec![5, 50, 0], vec![1]]);
+    s.tu("weiter");
+    s.warte(10.0);
+    assert_eq!(s.befehle()[..2], [vec![0], vec![7]]);
+
+    // Intensität und Überspringen
+    s.ok(json!({ "art": "stelle", "stufen": 2 }));
+    s.tu("ueberspringen");
+    let a = s.warte(20.0);
+    assert_eq!(a["fahrt"]["titel"], "Gleichmäßig");
+    assert_eq!(a["fahrt"]["ziel_w"], 110.0, "200 W FTP · 50 % · 110 %");
+    assert_eq!(a["fahrt"]["abweichung"], "im_ziel");
+
+    // Pulsgurt fällt aus: Fahrt läuft, Wert fehlt, Hinweis steht da, Verbindung kommt wieder
+    s.ok(json!({ "art": "demo_ausfall", "geraet": "demo:puls", "sekunden": 12 }));
+    let a = s.warte(4.0);
+    assert_eq!((&a["werte"]["puls"], &a["fahrt"]["pausiert"]), (&Value::Null, &Value::Null));
+    assert!(a["fahrt"]["hinweise"][0].as_str().unwrap().starts_with("Demo-Pulsgurt getrennt"));
+    let a = s.warte(20.0);
+    assert!(a["werte"]["puls"].is_number() && a["fahrt"]["hinweise"].as_array().unwrap().is_empty());
+
+    // Bis zum Ende: automatisch gespeichert
+    s.tu("ueberspringen");
+    s.toene.clear();
+    let a = s.warte(245.0);
+    assert_eq!(a["fahrt"], Value::Null);
+    assert_eq!(s.toene.last().unwrap(), "ende");
+    let id = a["zuletzt"].as_str().unwrap().to_string();
+    assert_eq!(s.befehle().last().unwrap(), &vec![1], "am Ende zurückgesetzt");
+    let w = s.mit_id("auswertung", &id);
+    assert_eq!((w["werte"]["dauer_s"].as_u64(), w["werte"]["vergangen_s"].as_u64()), (Some(30 + 10 + 44 + 240), Some(344)));
+    assert_eq!(w["runden"].as_array().unwrap().len(), 3);
+    assert!(!s.speicher.keys().any(|k| k.0 == "stand"));
+
+    // FIT für die unabhängige Prüfung ablegen
+    let fit: Vec<u8> = serde_json::from_value(s.mit_id("fit", &id)["bytes"].clone()).unwrap();
+    if let Ok(ziel) = std::env::var("FIT_ZIEL") {
+        std::fs::write(ziel, &fit).unwrap();
+    }
+    assert_eq!(&fit[8..12], b".FIT");
+
+    s.ok(json!({ "art": "verwerfen", "id": id }));
+    assert!(!s.speicher.keys().any(|k| k.0 == "punkte" || k.0 == "einheiten"));
+}
+
+#[test]
+fn trainerabbruch_pausiert_und_wartet_auf_weiter() {
+    let mut s = demo();
+    los(&mut s, "schwelle-3x10");
+    s.warte(60.0);
+    s.ok(json!({ "art": "demo_ausfall", "geraet": "demo:trainer", "sekunden": 8 }));
+    let a = s.warte(3.0);
+    assert_eq!((&a["fahrt"]["pausiert"], a["fahrt"]["zeit_s"].as_f64().unwrap()), (&json!("trainer_getrennt"), 60.0));
+    s.befehle();
+    let a = s.warte(20.0);
+    assert_eq!((&a["fahrt"]["trainer_da"], &a["fahrt"]["pausiert"]), (&json!(true), &json!("trainer_getrennt")));
+    assert!(s.befehle().is_empty(), "wieder verbunden, aber noch nicht gesteuert");
+    s.tu("weiter");
+    let a = s.warte(5.0);
+    assert_eq!((&a["fahrt"]["steuert"], a["fahrt"]["zeit_s"].as_f64().unwrap()), (&json!(true), 65.0));
+}
+
+#[test]
+fn absturz_und_fortsetzen() {
+    let mut s = demo();
+    los(&mut s, "schwelle-3x10");
+    s.warte(125.0);
+    s.tu("ueberspringen");
+    s.warte(70.5);
+    s.ms += 600_000.0;
+    s.starte(); // Absturz: neue App, nur der Speicher bleibt
+    let a = s.tu("takt")["ansicht"].clone();
+    assert_eq!((a["offen"]["name"].as_str(), a["offen"]["dauer_s"].as_u64()), (Some("Schwelle 3 × 10"), Some(195)));
+    assert_ne!(s.roh(json!({ "art": "frei_fahren" }))["fehler"], Value::Null);
+    let a = s.tu("fortsetzen")["ansicht"].clone();
+    assert_eq!((a["fahrt"]["pausiert"].as_str(), a["fahrt"]["titel"].as_str()), (Some("wiederhergestellt"), Some("Intervall 1 von 3")));
+    s.warte(5.0);
+    assert!(s.befehle().is_empty());
+    s.tu("weiter");
+    let a = s.warte(10.0);
+    assert_eq!((a["fahrt"]["zeit_s"].as_f64(), a["fahrt"]["rest_s"].as_f64()), (Some(205.0), Some(520.0)));
+    let a = s.tu("beenden")["ansicht"].clone();
+    let w = s.mit_id("auswertung", a["zuletzt"].as_str().unwrap());
+    assert_eq!(w["werte"]["dauer_s"], 205);
+    assert!(w["werte"]["vergangen_s"].as_u64().unwrap() > 800);
+}
+
+#[test]
+fn absturz_und_speichern() {
+    let mut s = demo();
+    s.tu("frei_fahren");
+    s.warte(61.0);
+    s.starte();
+    s.tu("sichern");
+    s.starte();
+    let v = s.tu("verlauf")["antwort"].clone();
+    assert_eq!((v[0]["werte"]["dauer_s"].as_u64(), v[0]["demo"].as_bool()), (Some(61), Some(true)));
+    assert_eq!(s.tu("takt")["ansicht"]["offen"], Value::Null);
+}
+
+#[test]
+fn freie_fahrt_mit_runden_und_betriebsarten() {
+    let mut s = demo();
+    let a = s.tu("frei_fahren")["ansicht"].clone();
+    assert_eq!((&a["fahrt"]["modus"], &a["fahrt"]["modi"]), (&json!("steigung"), &json!(["erg", "steigung", "widerstand", "ohne"])));
+    s.ok(json!({ "art": "stelle", "stufen": 4 }));
+    s.warte(5.0);
+    assert_eq!(s.befehle().last().unwrap()[..5], [0x11, 0, 0, 200, 0]);
+    s.tu("runde");
+    s.ok(json!({ "art": "modus", "modus": "widerstand" }));
+    s.warte(5.0);
+    assert_eq!(s.befehle(), [vec![4, 20]]);
+    s.ok(json!({ "art": "modus", "modus": "erg" }));
+    s.ok(json!({ "art": "stelle", "stufen": 100 }));
+    s.ok(json!({ "art": "stelle", "stufen": 100 }));
+    let a = s.warte(2.0);
+    assert_eq!(s.befehle(), [vec![5, 0x58, 2]], "nie über 600 W");
+    assert!(a["fahrt"]["hinweise"][0].as_str().unwrap().contains("600 W"));
+    let a = s.tu("beenden")["ansicht"].clone();
+    let w = s.mit_id("auswertung", a["zuletzt"].as_str().unwrap());
+    assert_eq!(w["runden"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn einbruch_der_trittfrequenz_senkt_das_ziel() {
+    let mut s = demo();
+    los(&mut s, "schwelle-3x10");
+    s.tu("ueberspringen");
+    let a = s.warte(20.0);
+    assert_eq!(a["fahrt"]["ziel_w"], 200.0);
+    s.ok(json!({ "art": "demo_schwach", "sekunden": 6 }));
+    let a = s.warte(6.0);
+    assert_eq!(a["fahrt"]["ziel_w"], 120.0);
+    let mitte = s.warte(6.0)["fahrt"]["ziel_w"].as_f64().unwrap();
+    assert!(mitte > 120.0 && mitte < 200.0, "{mitte}");
+    let a = s.warte(12.0);
+    assert_eq!((a["fahrt"]["ziel_w"].as_f64(), a["fahrt"]["hinweise"].as_array().unwrap().len()), (Some(200.0), 0));
+}
+
+#[test]
+fn stummer_trainer_pausiert_mit_hinweis() {
+    let mut s = demo();
+    s.app.simulation().unwrap().stumm = true;
+    los(&mut s, "schwelle-3x10");
+    let a = s.warte(10.0);
+    assert_eq!(a["fahrt"]["pausiert"], "steuerfehler");
+}
+
+#[test]
+fn ruhezustand_wird_zur_pause() {
+    let mut s = demo();
+    los(&mut s, "schwelle-3x10");
+    s.warte(10.0);
+    s.ms += 3_600_000.0;
+    let a = s.tu("takt")["ansicht"].clone();
+    assert_eq!((a["fahrt"]["pausiert"].as_str(), a["fahrt"]["zeit_s"].as_f64()), (Some("unterbrochen"), Some(10.0)));
+}
+
+#[test]
+fn echte_geraete_steuerung_erst_nach_start() {
+    let mut s = mit_workouts();
+    s.ok(json!({ "art": "suche", "an": true }));
+    s.ok(json!({ "art": "gefunden", "id": "AA", "name": "VANRYSEL-HT", "dienste": [0x1826] }));
+    s.ok(json!({ "art": "geraet_verbinden", "id": "AA" }));
+    assert_eq!(s.wirkungen.last().unwrap(), &json!({ "art": "verbinde", "id": "AA" }));
+    s.ok(json!({ "art": "verbunden", "id": "AA", "name": "VANRYSEL-HT", "dienste": [0x1826] }));
+    for (m, d) in [(0x2ACC, vec![0u8, 0, 0, 0, 0x0C, 0x20, 0, 0]), (0x2AD8, vec![50, 0, 0x58, 2, 1, 0])] {
+        s.ok(json!({ "art": "daten", "id": "AA", "merkmal": m, "daten": d }));
+    }
+    s.warte(30.0);
+    let schreibt = |s: &Stand| s.wirkungen.iter().filter(|w| w["art"] == "schreibe").count();
+    assert_eq!(schreibt(&s), 0);
+    assert!(s.speicher.contains_key(&("geraete".into(), "AA".into())));
+    los(&mut s, "schwelle-3x10");
+    s.warte(1.0);
+    assert_eq!(schreibt(&s), 1);
+    // Abbruch: Pause, dann neue Versuche mit wachsendem Abstand
+    s.ok(json!({ "art": "getrennt", "id": "AA" }));
+    s.wirkungen.clear();
+    for _ in 0..5 {
+        s.warte(9.0);
+        s.ok(json!({ "art": "fehlgeschlagen", "id": "AA" }));
+    }
+    assert_eq!(s.wirkungen.iter().filter(|w| w["art"] == "verbinde").count(), 5);
+    assert_eq!(schreibt(&s), 0);
+    // Nach dem Neustart verbindet sich die App von selbst
+    s.wirkungen.clear();
+    s.starte();
+    assert_eq!(s.wirkungen, [json!({ "art": "verbinde", "id": "AA" })]);
+}
+
+#[test]
+fn trennen_und_vergessen_nimmt_erst_widerstand_zurueck() {
+    let mut s = demo();
+    los(&mut s, "schwelle-3x10");
+    s.warte(5.0);
+    s.befehle();
+    s.ok(json!({ "art": "geraet_trennen", "id": "demo:trainer" }));
+    let a = s.warte(3.0);
+    assert_eq!(s.befehle(), [vec![5, 50, 0], vec![1]]);
+    assert_eq!((&a["fahrt"]["trainer_da"], &a["geraete"][0]["zustand"]), (&json!(false), &json!("getrennt")));
+}
+
+#[test]
+fn import_profil_und_filter() {
+    let mut s = Stand::neu();
+    let zwo = r#"<workout_file><name>Mein Test</name><workout><SteadyState Duration="1800" Power="0.6"/></workout></workout_file>"#;
+    let i = json!({ "art": "importiere", "dateiname": "x.zwo", "text": zwo });
+    assert_eq!(s.ok(i.clone())["antwort"]["schon_da"], false);
+    assert_eq!(s.ok(i)["antwort"]["schon_da"], true);
+    s.starte();
+    let v = s.ok(json!({ "art": "bibliothek", "suche": "mein" }))["antwort"].clone();
+    assert_eq!((v.as_array().unwrap().len(), v[0]["mittel_w"].as_u64()), (1, Some(120)));
+    for (von, bis, n) in [(0, 30, 1), (31, 45, 0), (30, 30, 1)] {
+        let v = s.ok(json!({ "art": "bibliothek", "von_min": von, "bis_min": bis }))["antwort"].clone();
+        assert_eq!(v.as_array().unwrap().len(), n);
+    }
+    let mut p = s.tu("takt")["ansicht"]["profil"].clone();
+    p["ftp"] = json!(250);
+    s.ok(json!({ "art": "profil", "profil": p }));
+    p["ftp"] = json!(5);
+    assert_ne!(s.roh(json!({ "art": "profil", "profil": p }))["fehler"], Value::Null);
+    s.starte();
+    assert_eq!(s.tu("takt")["ansicht"]["profil"]["ftp"], 250.0);
+    assert_ne!(s.roh(json!({ "art": "quatsch" }))["fehler"], Value::Null);
+}
+
+// ---- Version 1.1 ----
+
+const BERG: &str = r#"<workout_file><name>Berg</name><workout><SteadyState Duration="30" Power="0.8"/><FreeRide Duration="60" SlopeLow="2" SlopeHigh="6"/><SteadyState Duration="30" Power="0.6"/><FreeRide Duration="30"/></workout></workout_file>"#;
+fn mit_berg(trainer: &str) -> (Stand, String) {
+    let mut s = Stand::neu();
+    let id = s.ok(json!({ "art": "importiere", "dateiname": "b.zwo", "text": BERG }))["antwort"]["id"].as_str().unwrap().to_string();
+    s.ok(json!({ "art": "demo", "an": true, "trainer": trainer }));
+    s.warte(3.0);
+    (s, id)
+}
+fn auswertung(s: &mut Stand) -> (String, Value) {
+    let id = s.tu("takt")["ansicht"]["zuletzt"].as_str().unwrap().to_string();
+    let w = s.mit_id("auswertung", &id);
+    (id, w)
+}
+
+#[test]
+fn steigung_und_leistung_gemischt() {
+    let (mut s, id) = mit_berg("ftms");
+    los(&mut s, &id);
+    let a = s.warte(29.0);
+    assert_eq!((&a["fahrt"]["ziel_w"], &a["fahrt"]["ziel_steigung"], &a["fahrt"]["schaltung"]), (&json!(160.0), &Value::Null, &Value::Null));
+    assert_eq!(a["fahrt"]["danach"]["steigung"], 2.0);
+    s.befehle();
+    let a = s.warte(31.0);
+    assert_eq!((a["fahrt"]["titel"].as_str(), &a["fahrt"]["ziel_w"], a["fahrt"]["ziel_steigung"].as_f64()), (Some("Anstieg"), &Value::Null, Some(4.0)));
+    assert_eq!(a["fahrt"]["stellwert"], json!({ "was": "gang", "wert": 11 }));
+    let b = s.befehle();
+    assert!(b.iter().all(|b| b[0] == 0x11) && b.len() <= 41, "eine Rampe in Zehntelprozent: {}", b.len());
+    assert_eq!(b.last().unwrap()[3..5], 400i16.to_le_bytes());
+    // Ein höherer Gang stellt den Trainer steiler, nicht aber die angezeigte Steigung
+    s.ok(json!({ "art": "schalte", "stufen": 3 }));
+    let a = s.warte(1.0);
+    assert_eq!((a["fahrt"]["schaltung"]["gang"].as_u64(), a["fahrt"]["ziel_steigung"].as_f64()), (Some(14), Some(4.1)));
+    let hoch = s.befehle().last().unwrap()[3..5].to_vec();
+    assert!(i16::from_le_bytes([hoch[0], hoch[1]]) > 500);
+    // Danach wieder Zielleistung; Schalten verstellt dort die Intensität
+    s.tu("ueberspringen");
+    s.ok(json!({ "art": "schalte", "stufen": 1 }));
+    let a = s.warte(5.0);
+    assert_eq!((a["fahrt"]["ziel_w"].as_f64(), a["fahrt"]["stellwert"]["wert"].as_u64()), (Some(126.0), Some(105)));
+    s.warte(60.0);
+    assert_eq!(s.befehle().last().unwrap(), &vec![1]);
+    let (id, w) = auswertung(&mut s);
+    assert!(w["werte"]["rr"].as_u64().unwrap() > 100 && w["werte"]["kern"].as_f64().unwrap() > 36.5);
+    let punkte: Vec<Vec<Value>> = s.stuecke(&id).iter().flat_map(|p| serde_json::from_str::<Vec<Vec<Value>>>(p).unwrap()).collect();
+    assert_eq!((&punkte[10][6]["s"], &punkte[59][6]["s"]), (&Value::Null, &json!(40)));
+    let rr: Vec<u64> = punkte.iter().flat_map(|p| p[6]["r"].as_array().cloned().unwrap_or_default()).map(|r| r.as_u64().unwrap()).collect();
+    assert!(rr.iter().all(|r| (300..1200).contains(r)));
+    let fit: Vec<u8> = serde_json::from_value(s.mit_id("fit", &id)["bytes"].clone()).unwrap();
+    if let Ok(ziel) = std::env::var("FIT_ZIEL") {
+        std::fs::write(format!("{ziel}.berg.fit"), &fit).unwrap();
+        std::fs::write(format!("{ziel}.berg.json"), json!({ "rr": rr, "kern": punkte.iter().map(|p| p[6]["k"].clone()).collect::<Vec<_>>(), "steigung": punkte.iter().map(|p| p[6]["s"].clone()).collect::<Vec<_>>() }).to_string()).unwrap();
+    }
+}
+
+#[test]
+fn trainer_ohne_ftms() {
+    for (art, befehl) in [("tacx", 0x31u8), ("wahoo", 0x42)] {
+        let (mut s, id) = mit_berg(art);
+        assert!(s.befehle().is_empty());
+        let nr = |b: &Vec<u8>| if art == "tacx" { b[4] } else { b[0] };
+        los(&mut s, &id);
+        let a = s.warte(25.0);
+        assert_eq!((&a["fahrt"]["steuert"], &a["fahrt"]["abweichung"]), (&json!(true), &json!("im_ziel")), "{art}");
+        assert_eq!(nr(s.befehle().last().unwrap()), befehl);
+        assert!(a["geraete"][0]["leistung"].is_number() && a["werte"]["tempo"].as_f64().unwrap() > 15.0, "{art}: {}", a["werte"]);
+        s.warte(20.0);
+        let b = s.befehle();
+        assert_eq!(b.iter().map(nr).take(3).collect::<Vec<_>>(), if art == "tacx" { [0x37, 0x32, 0x33] } else { [0x43, 0x47, 0x46] });
+        s.tu("pause");
+        let a = s.warte(3.0);
+        let b = s.befehle();
+        assert_eq!((b.len(), nr(&b[0])), (1, if art == "tacx" { 0x30 } else { 0x40 }), "Pause nimmt den Widerstand zurück");
+        assert_eq!(a["steuerung_offen"], false);
+        // Zu hohe Ziele bleiben unter der festen Grenze
+        s.tu("beenden");
+        s.tu("frei_fahren");
+        s.ok(json!({ "art": "modus", "modus": "erg" }));
+        s.ok(json!({ "art": "stelle", "stufen": 100 }));
+        let a = s.warte(6.0);
+        assert_eq!(a["fahrt"]["ziel_w"], 400.0);
+        assert!(a["fahrt"]["hinweise"][0].as_str().unwrap().contains("400 W"));
+        // Kommt ein Befehl nicht an, pausiert die Fahrt und der Widerstand geht zurück
+        s.befehle();
+        s.ok(json!({ "art": "schreibfehler", "id": "demo:trainer" }));
+        let a = s.warte(2.0);
+        assert_eq!(a["fahrt"]["pausiert"], "steuerfehler");
+        assert_eq!(s.befehle().len(), 1);
+    }
+}
+
+#[test]
+fn echter_wahoo_und_ftms_vorrang() {
+    let mut s = Stand::neu();
+    let schreibt = |s: &Stand| s.wirkungen.iter().filter(|w| w["art"] == "schreibe").map(|w| w["merkmal"].as_u64().unwrap()).collect::<Vec<_>>();
+    s.ok(json!({ "art": "verbunden", "id": "K", "name": "KICKR", "dienste": [0x1818, 0xE011] }));
+    s.warte(10.0);
+    assert!(schreibt(&s).is_empty(), "verbinden steuert nicht");
+    s.tu("frei_fahren");
+    s.warte(3.0);
+    assert!(schreibt(&s).len() >= 3 && schreibt(&s).iter().all(|m| *m == 0xE011));
+    let mut s = Stand::neu();
+    s.ok(json!({ "art": "verbunden", "id": "K", "name": "KICKR", "dienste": [0x1826, 0x1818, 0xE011] }));
+    s.tu("frei_fahren");
+    s.warte(1.0);
+    assert_eq!(schreibt(&s), [0x2AD9]);
+}
+
+#[test]
+fn lenkertasten() {
+    let mut s = demo();
+    let druecke = |s: &mut Stand, t: &[u8]| {
+        s.ok(json!({ "art": "demo_tasten", "tasten": t }));
+        s.warte(0.5)
+    };
+    let a = druecke(&mut s, &[1]);
+    assert_eq!(a["fahrt"], Value::Null, "ohne Fahrt wirkungslos");
+    s.tu("frei_fahren");
+    s.ok(json!({ "art": "modus", "modus": "steigung" }));
+    let gang = |a: &Value| a["fahrt"]["schaltung"]["gang"].as_u64().unwrap();
+    assert_eq!(gang(&druecke(&mut s, &[1])), 12);
+    assert_eq!(gang(&druecke(&mut s, &[1, 0x30, 0x14])), 13, "mehrere Bedeutungen, eine Wirkung");
+    assert_eq!(gang(&druecke(&mut s, &[2])), 12);
+    assert_eq!(gang(&druecke(&mut s, &[1, 2])), 11, "beide zugleich: neutral");
+    for _ in 0..30 {
+        druecke(&mut s, &[1]);
+    }
+    assert_eq!(gang(&s.warte(1.0)), 21);
+    let steil = s.befehle().iter().filter(|b| b[0] == 0x11).map(|b| i16::from_le_bytes([b[3], b[4]])).max().unwrap();
+    assert!(steil > 300 && steil <= 2000);
+    assert_eq!(druecke(&mut s, &[0x33])["fahrt"]["pausiert"], "nutzer");
+    assert_eq!(druecke(&mut s, &[0x34])["fahrt"]["pausiert"], Value::Null);
+    assert_eq!(druecke(&mut s, &[0x35])["fahrt"]["runde"]["nr"], 2);
+    s.starte();
+    s.tu("fortsetzen");
+    assert_eq!(gang(&s.warte(3.0)), 21, "der Gang übersteht einen Absturz");
+}
+
+#[test]
+fn editor_speichert_und_exportiert() {
+    let mut s = Stand::neu();
+    let mut e = s.ok(json!({ "art": "workout_entwurf", "id": null }))["antwort"].clone();
+    e["name"] = json!("Mein <Berg>");
+    e["gruppen"][1]["bloecke"][0] = json!({ "dauer": 120, "art": "intervall", "leistung": null, "steigung": [3, 5], "trittfrequenz": 70 });
+    let i = s.ok(json!({ "art": "workout_pruefen", "entwurf": e }))["antwort"].clone();
+    assert_eq!((&i["dauer_s"], &i["steigung"]), (&json!(600 + 3 * 300 + 300), &json!([3.0, 5.0])));
+    let id = s.ok(json!({ "art": "workout_speichern", "entwurf": e }))["antwort"]["id"].as_str().unwrap().to_string();
+    s.starte();
+    let mut e = s.ok(json!({ "art": "workout_entwurf", "id": id }))["antwort"].clone();
+    assert_eq!((&e["id"], &e["gruppen"][1]["mal"]), (&json!(id), &json!(3)));
+    // Überschreiben, nicht verdoppeln
+    e["gruppen"][1]["mal"] = json!(4);
+    assert_eq!(s.ok(json!({ "art": "workout_speichern", "entwurf": e }))["antwort"]["id"], json!(id));
+    let v = s.ok(json!({ "art": "bibliothek", "suche": "mein" }))["antwort"].clone();
+    assert_eq!((v.as_array().unwrap().len(), &v[0]["eigen"], &v[0]["dauer_s"]), (1, &json!(true), &json!(2100)));
+    let x = s.ok(json!({ "art": "workout_export", "id": id }))["antwort"].clone();
+    assert!(x["text"].as_str().unwrap().contains("Mein &lt;Berg&gt;"));
+    let k = s.ok(json!({ "art": "workout_entwurf", "id": id, "kopie": true }))["antwort"].clone();
+    assert_eq!((&k["id"], k["name"].as_str()), (&Value::Null, Some("Mein <Berg> (Kopie)")));
+    e["name"] = json!(" ");
+    assert_ne!(s.roh(json!({ "art": "workout_speichern", "entwurf": e }))["fehler"], Value::Null);
+}
+
+#[test]
+fn watt_bleiben_bei_neuer_ftp() {
+    let mut s = Stand::neu();
+    let ftp = |s: &mut Stand, w: f64| {
+        let mut p = s.tu("takt")["ansicht"]["profil"].clone();
+        p["ftp"] = json!(w);
+        s.ok(json!({ "art": "profil", "profil": p }));
+    };
+    let hoechst = |s: &mut Stand, name: &str| s.ok(json!({ "art": "bibliothek", "suche": name }))["antwort"][0]["hoechst_w"].clone();
+    ftp(&mut s, 230.0);
+    let mut e = s.ok(json!({ "art": "workout_entwurf", "id": null }))["antwort"].clone();
+    assert_eq!(e["watt"], json!(true), "Watt ist der Standard");
+    for l in e["gruppen"].as_array().unwrap().iter().flat_map(|g| g["bloecke"].as_array().unwrap()).flat_map(|b| b["leistung"].as_array().unwrap()) {
+        let w = l.as_f64().unwrap() * 230.0;
+        assert!((w / 5.0 - (w / 5.0).round()).abs() < 1e-9, "glatte Watt: {w}");
+    }
+    e["gruppen"][1]["bloecke"][0]["leistung"] = json!([205.0 / 230.0, 205.0 / 230.0]);
+    e["name"] = json!("Fest");
+    let id = s.ok(json!({ "art": "workout_speichern", "entwurf": e }))["antwort"]["id"].clone();
+    e["name"] = json!("Mitwachsend");
+    e["watt"] = json!(false);
+    s.ok(json!({ "art": "workout_speichern", "entwurf": e }));
+    // Auch nach einem Neustart, einer stark gefallenen und einer gestiegenen FTP
+    for (neu, wachsend) in [(50.0, 45), (460.0, 410)] {
+        ftp(&mut s, neu);
+        s.starte();
+        assert_eq!((hoechst(&mut s, "fest"), hoechst(&mut s, "mitwachsend")), (json!(205), json!(wachsend)));
+        let mut k = s.ok(json!({ "art": "workout_entwurf", "id": id }))["antwort"].clone();
+        assert_eq!((k["watt"].clone(), (k["gruppen"][1]["bloecke"][0]["leistung"][0].as_f64().unwrap() * neu).round()), (json!(true), 205.0));
+        k["name"] = json!("Fest");
+        s.ok(json!({ "art": "workout_speichern", "entwurf": k }));
+    }
+    let a = s.ok(json!({ "art": "losfahren", "workout": id }))["ansicht"].clone();
+    assert_eq!(a["fahrt"]["workout"]["hoechst_w"], json!(205), "auch in der Fahrt");
+}
+
+#[test]
+fn daten_aus_version_1() {
+    let alt: Vec<(String, String, String)> = serde_json::from_str(include_str!("daten/v1.json")).unwrap();
+    let mut s = Stand::default();
+    s.speicher = alt.iter().map(|(t, k, w)| ((t.clone(), k.clone()), w.clone())).collect();
+    s.starte();
+    let a = s.tu("takt")["ansicht"].clone();
+    assert_eq!((a["profil"]["ftp"].as_f64(), a["profil"]["thema"].as_str(), a["profil"]["radumfang_mm"].as_u64()), (Some(251.0), Some("dunkel"), Some(2096)));
+    assert_eq!((a["geraete"].as_array().unwrap().len(), &a["quellen"]["puls"]["wahl"]), (2, &json!("echt-2")));
+    let w = s.ok(json!({ "art": "bibliothek", "suche": "alt importiert" }))["antwort"].clone();
+    assert_eq!((w.as_array().unwrap().len(), &w[0]["importiert"]), (1, &json!(true)));
+    let v = s.tu("verlauf")["antwort"].clone();
+    let id = v[0]["id"].as_str().unwrap().to_string();
+    let w = s.mit_id("auswertung", &id);
+    assert_eq!(w["werte"]["dauer_s"], v[0]["werte"]["dauer_s"]);
+    assert_eq!(&serde_json::from_value::<Vec<u8>>(s.mit_id("fit", &id)["bytes"].clone()).unwrap()[8..12], b".FIT");
+    let dauer = a["offen"]["dauer_s"].as_u64().unwrap();
+    let a = s.tu("fortsetzen")["ansicht"].clone();
+    assert_eq!((a["fahrt"]["zeit_s"].as_u64().or(a["fahrt"]["zeit_s"].as_f64().map(|z| z as u64)), a["fahrt"]["pausiert"].as_str()), (Some(dauer), Some("wiederhergestellt")));
+    s.tu("weiter");
+    s.warte(70.0);
+    s.tu("beenden");
+    assert_eq!(auswertung(&mut s).1["werte"]["dauer_s"].as_u64(), Some(dauer + 70), "alte und neue Punkte zusammen");
+}
+
+#[test]
+fn zwift_click_in_der_demo() {
+    let mut s = demo();
+    assert_eq!(s.warte(1.0)["click"], Value::Null, "verbindet sich erst auf Wunsch");
+    for id in ["demo:click-links", "demo:click-rechts"] {
+        s.ok(json!({ "art": "geraet_verbinden", "id": id }));
+    }
+    let a = s.warte(2.0);
+    assert_eq!((&a["click"]["zweiteilig"], &a["click"]["neu"]), (&json!(true), &json!(true)));
+    assert!(a["click"]["teile"].as_array().unwrap().iter().all(|t| t["bereit"] == true && t["batterie"] == 90));
+    assert_eq!(a["geraete"][5]["name"], "Demo-Click links");
+    assert_eq!(s.tu("click_erklaert")["ansicht"]["click"]["neu"], false);
+    let druecke = |s: &mut Stand, k: &str| {
+        s.ok(json!({ "art": "demo_click", "knopf": k }));
+        s.warte(1.0)
+    };
+    assert_eq!(druecke(&mut s, "plus")["click"]["zaehler"]["plus"], 1, "das Echo des linken Teils zählt nicht");
+    s.tu("frei_fahren");
+    s.ok(json!({ "art": "modus", "modus": "steigung" }));
+    let gang = |a: &Value| a["fahrt"]["schaltung"]["gang"].as_u64().unwrap();
+    assert_eq!(gang(&druecke(&mut s, "plus")), 12);
+    assert_eq!(gang(&druecke(&mut s, "plus")), 13);
+    assert_eq!(gang(&druecke(&mut s, "minus")), 12);
+    assert_eq!(gang(&druecke(&mut s, "b")), 11);
+    druecke(&mut s, "minus");
+    assert_eq!(gang(&druecke(&mut s, "y")), 11, "zurück in die Mitte");
+    assert_eq!(druecke(&mut s, "hoch")["fahrt"]["stellwert"]["wert"], 0.5);
+    assert_eq!(druecke(&mut s, "z")["fahrt"]["runde"]["nr"], 2);
+    assert_eq!(druecke(&mut s, "a")["fahrt"]["pausiert"], "nutzer");
+    assert_eq!(druecke(&mut s, "links")["fahrt"]["pausiert"], Value::Null);
+    s.ok(json!({ "art": "demo_click", "knopf": null, "gesperrt": true }));
+    let a = druecke(&mut s, "minus");
+    assert_eq!(gang(&a), 11, "gesperrt");
+    assert!(a["fahrt"]["hinweise"].to_string().contains("gesperrt"));
+    assert_eq!(gang(&druecke(&mut s, "b")), 10);
+    s.tu("beenden");
+    los(&mut s, "schwelle-3x10");
+    druecke(&mut s, "plus");
+    assert_eq!(druecke(&mut s, "plus")["fahrt"]["stellwert"], json!({ "was": "intensitaet", "wert": 110 }));
+    assert_eq!(druecke(&mut s, "y")["fahrt"]["stellwert"]["wert"], 100);
+    assert_eq!(druecke(&mut s, "z")["fahrt"]["block"], 1);
+}
+
+#[test]
+fn echter_click() {
+    let mut s = Stand::neu();
+    let schreibt = |s: &Stand| -> Vec<Value> { s.wirkungen.iter().filter(|w| w["art"] == "schreibe" && w["id"] == "C").cloned().collect() };
+    let daten = |s: &mut Stand, m: u16, b: &[u8]| s.ok(json!({ "art": "daten", "id": "C", "merkmal": m, "daten": b }));
+    // Älterer Click aus einem Teil
+    s.ok(json!({ "art": "verbunden", "id": "C", "name": "Zwift Click", "dienste": [0xE041, 0x180F] }));
+    s.warte(1.0);
+    assert_eq!((schreibt(&s)[0]["merkmal"].as_u64(), &schreibt(&s)[0]["daten"]), (Some(0xE043), &json!(b"RideOn")));
+    daten(&mut s, 0xE044, b"RideOn");
+    s.tu("frei_fahren");
+    s.ok(json!({ "art": "modus", "modus": "ohne" }));
+    let a = daten(&mut s, 0xE042, &[0x37, 8, 0, 16, 1]);
+    assert_eq!(a["ansicht"]["click"]["gedrueckt"], json!(["plus"]), "sofort sichtbar");
+    assert_eq!(daten(&mut s, 0xE042, &[0x37, 8, 0, 16, 1])["ansicht"], Value::Null, "Wiederholung ist kein Druck");
+    daten(&mut s, 0xE042, &[0x37, 8, 1, 16, 1]);
+    // Eingeschlafen: Während der Fahrt versucht es die App jede Sekunde wieder.
+    for _ in 0..30 {
+        s.ok(json!({ "art": "getrennt", "id": "C" }));
+        s.warte(1.25);
+        s.ok(json!({ "art": "fehlgeschlagen", "id": "C" }));
+    }
+    s.wirkungen.clear();
+    let a = s.warte(1.5);
+    assert!(a["fahrt"]["hinweise"].to_string().contains("Tastendruck weckt"));
+    assert!(s.wirkungen.iter().any(|w| w["art"] == "verbinde" && w["id"] == "C"));
+    // Zweiteiliger Click: Die Seite aus Werbung oder Seriennummer bleibt gespeichert.
+    s.tu("beenden");
+    s.ok(json!({ "art": "suche", "an": true }));
+    let a = s.ok(json!({ "art": "gefunden", "id": "R", "name": "Zwift Click", "dienste": [0xFC82], "zwift": [10, 1, 2] }));
+    assert_eq!(a["ansicht"]["gefunden"][0]["name"], "Zwift Click rechts");
+    s.ok(json!({ "art": "geraet_verbinden", "id": "R" }));
+    s.ok(json!({ "art": "verbunden", "id": "R", "name": "Zwift Click", "dienste": [0xFC82] }));
+    s.tu("click_erklaert");
+    s.starte();
+    let a = s.tu("takt")["ansicht"].clone();
+    assert!(a["geraete"].as_array().unwrap().iter().any(|g| g["name"] == "Zwift Click rechts"));
+    assert_eq!(a["profil"]["click_erklaert"], true);
+    // Ein Trainer mit Zwifts Dienst bleibt ein Trainer.
+    let a = s.ok(json!({ "art": "verbunden", "id": "T", "name": "Trainer", "dienste": [0x1826] }));
+    assert_eq!(a["ansicht"]["click"], Value::Null);
+    assert_eq!(kern::protokoll::zu_oeffnen(&[0x180F, 0xFC82, 0x1826]).iter().map(|d| d.nr).collect::<Vec<_>>(), [0x1826]);
+    assert_eq!(kern::protokoll::zu_oeffnen(&[0x180A, 0x180F, 0xFC82, 0xE041]).iter().map(|d| d.nr).collect::<Vec<_>>(), [0xFC82, 0x180F, 0x180A]);
+}
+
+#[test]
+fn eigene_gruppen_und_leere_bibliothek() {
+    let mut s = Stand::neu();
+    let a = s.tu("takt")["ansicht"].clone();
+    assert_eq!((&a["vorschlag"], &a["gruppen"]), (&Value::Null, &json!([])), "am Anfang ist alles leer");
+    assert_eq!(s.ok(json!({ "art": "bibliothek" }))["antwort"], json!([]));
+    s.tu("frei_fahren");
+    s.tu("beenden");
+
+    let mut s = mit_workouts();
+    let gruppe = |s: &mut Stand, alt: Value, name: &str, w: &[&str]| s.roh(json!({ "art": "gruppe_speichern", "alt": alt, "name": name, "workouts": w }));
+    let drin = |s: &mut Stand, g: &str| s.ok(json!({ "art": "bibliothek", "gruppe": g }))["antwort"].as_array().unwrap().len();
+    assert_eq!(gruppe(&mut s, Value::Null, "  Winter ", &["huegelland", "schwelle-3x10", "gibt-es-nicht"])["antwort"]["name"], "Winter");
+    gruppe(&mut s, Value::Null, "Kurz", &["schwelle-3x10"]);
+    assert_ne!(gruppe(&mut s, Value::Null, "winter", &[])["fehler"], Value::Null, "Namen sind eindeutig");
+    assert_ne!(gruppe(&mut s, json!("Kurz"), "WINTER", &[])["fehler"], Value::Null);
+    assert_ne!(gruppe(&mut s, Value::Null, "  ", &[])["fehler"], Value::Null);
+    assert_eq!((drin(&mut s, "Winter"), drin(&mut s, "Kurz")), (2, 1), "ein Workout darf in mehreren Gruppen sein");
+    // Umbenennen, auch nur Groß- und Kleinschreibung, behält den Platz
+    assert_eq!(gruppe(&mut s, json!("Winter"), "WINTER", &["huegelland", "schwelle-3x10"])["fehler"], Value::Null);
+    s.ok(json!({ "art": "workout_loeschen", "id": "schwelle-3x10" }));
+    s.starte();
+    assert_eq!(s.tu("takt")["ansicht"]["gruppen"], json!([{ "name": "WINTER", "workouts": ["huegelland"] }, { "name": "Kurz", "workouts": [] }]));
+    s.ok(json!({ "art": "gruppe_loeschen", "name": "WINTER" }));
+    s.starte();
+    assert_eq!(s.tu("takt")["ansicht"]["gruppen"].as_array().unwrap().len(), 1);
+    assert_eq!(s.ok(json!({ "art": "bibliothek", "suche": "hügelland" }))["antwort"].as_array().unwrap().len(), 1, "das Workout bleibt");
+}

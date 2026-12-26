@@ -1,0 +1,17 @@
+target/
+node_modules/
+dist/
+*.wasm
+.DS_Store
+gen/
+
+# Nur lokal: Arbeitsnotizen, frühe Entwürfe und der Vorversuch mit persönlichen Messdaten
+/.claude/
+/tasks/
+/design/
+/design-v3/
+/design-v4/
+/trainer-test/
+/docs/stand.md
+/docs/trainer-test.md
+/docs/funktionen-und-bedienkonzept.md
