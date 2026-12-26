@@ -7,6 +7,10 @@ export async function aktualisiere(): Promise<boolean> {
   try {
     const wartet = (await navigator.serviceWorker.getRegistration())?.waiting;
     if (wartet) {
+      // Erst alles laden lassen, auch Symbol und Manifest, die der Browser kurz nach `load` selbst holt. Eine Anfrage
+      // mitten im Wechsel startet den alten Worker neu, und die Übernahme bleibt stecken.
+      if (document.readyState !== 'complete') await new Promise((ok) => addEventListener('load', ok, { once: true }));
+      await new Promise((ok) => setTimeout(ok, 500));
       const fertig = new Promise<boolean>((ok) => {
         wartet.addEventListener('statechange', () => wartet.state === 'activated' && ok(true));
         setTimeout(() => ok(false), 3000);
