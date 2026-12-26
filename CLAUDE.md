@@ -1,0 +1,60 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Tornante ist eine Trainings-App für Smarttrainer (macOS und Browser). Code, Kommentare, Oberfläche und Doku sind auf Deutsch, `README.md` und `CONTRIBUTING.md` auf Englisch, `README.de.md` mitpflegen.
+
+## Befehle
+
+Alles in `app/` ausführen. Fehlt `cargo` im PATH: `. ~/.cargo/env`.
+
+| Zweck | Befehl |
+|---|---|
+| Oberfläche samt WASM-Kern bauen | `npm --prefix ui run build` |
+| Entwickeln, `localhost:5199` | `npm --prefix ui run dev` |
+| Gebaute Version, `localhost:5198` | `npm --prefix ui run preview` |
+| Typen prüfen, Warnungen sind Fehler | `npm --prefix ui run check` |
+| Alle Rust-Tests (macOS; sonst `-p kern`) | `cargo test --workspace --exclude kern-wasm` |
+| Ein Test | `cargo test -p kern <Name>`, Ablauftests mit `--test einheit <Name>` |
+| Kern nativ gegen WASM, Byte für Byte | `node pruefung/abgleich.mjs` |
+| Ganze Fahrt in Chrome, vorher bauen | `node pruefung/browser.mjs <Ordner>` |
+| Ganze Fahrt in der Mac-App | `pruefung/mac.sh <absoluter Ordner>` |
+| Mac-App bauen, nach der Oberfläche | `cd mac && ../ui/node_modules/.bin/tauri build` |
+| Lizenzliste und Lizenztexte erneuern | `python3 pruefung/lizenzen.py` |
+| README-Bilder neu aufnehmen (ffmpeg) | `node pruefung/bilder.mjs` |
+
+- `npm run dev` und `build` bauen den Kern einmal nach `ui/public/kern.wasm`. Nach Änderungen am Kern neu starten.
+- `?demo&tempo=20` startet mit simulierten Geräten, Beispiel-Workouts und eigenem Speicher.
+- Die Browser-Prüfung nicht neben einem Bau laufen lassen, sie hat feste Fristen.
+
+## Aufbau
+
+**Der Kern (`kern/`) entscheidet alles**, kennt aber weder Bluetooth noch Uhr, Speicher oder Oberfläche. Einziger Einstieg ist `App::aufruf` in `app.rs`: JSON-Eingabe (`{art: …}`) und Uhrzeit hinein, `ansicht` (kompletter Bildschirmstand), `wirkungen`, `antwort` und `fehler` heraus.
+
+**Wirkungen führt die Plattform aus** (verbinden, schreiben, speichern, Ton, wach bleiben):
+- Browser: `wasm/` (drei Funktionen, kein wasm-bindgen), `ui/src/plattform/browser.ts`, Web Bluetooth und IndexedDB.
+- Mac: `mac/src/main.rs` hält den Kern in einem eigenen Faden, unabhängig vom Fenster; `btleplug` und SQLite. `ui/src/plattform/mac.ts` reicht nur durch.
+- Eine neue Wirkung oder ein neuer Speicherzugriff muss auf beiden Seiten ankommen. Beide speichern dieselben Schlüssel-Wert-Tabellen.
+
+**Die Oberfläche (`ui/`)** zeigt `z.a` (die letzte Ansicht) und schickt Eingaben mit `tu(art, daten)` aus `zustand.svelte.ts`. Logik und Berechnungen gehören in den Kern. `typen.ts` spiegelt die Rust-Strukturen von Hand; beide zusammen ändern.
+
+**Simulierte Geräte** (`kern/src/simulation.rs`) sprechen dieselben Bytes wie echte. Demo, Kerntests und alle Prüfungen in `pruefung/` hängen daran. Sie beweisen nichts über echte Hardware.
+
+## Regeln
+
+- **Keinen Code anderer Trainings-Apps lesen oder übernehmen**, auch nicht Auuki. Protokollwissen nur aus Spezifikationen und Beschreibungen; jede Quelle in `docs/quellen.md` eintragen.
+- **Widerstand ist sicherheitskritisch.** Steuerbefehle laufen nur über `trainer.rs`. Pause, Ende, Fehler und Beenden müssen die Last lösen; dafür braucht jede Änderung einen Test.
+- **Zwifts Sperre am linken Click-Teil nicht umgehen**, nur erkennen und melden.
+- **Alte Daten bleiben lesbar.** `kern/tests/daten/v1.json` prüft das. Kennung `local.indoor-cycling`, `indoor-cycling.sqlite` und der IndexedDB-Name `indoor-cycling` stammen vom alten App-Namen und dürfen sich nicht ändern, sonst verlieren Nutzer ihre Daten.
+- **Pfade in der Oberfläche relativ halten** (`./…`), die Demo liegt in einem Unterordner.
+- **Gestaltung:** Kräftige Farbe heißt immer Leistungszone, alles andere bleibt neutral. Leistung zuerst in Watt, % der FTP nur auf Wunsch. Die Bibliothek startet leer.
+- **Neue Abhängigkeit:** danach `lizenzen.py` ausführen, die Texte liegen der App bei.
+- In der README nur Belegtes behaupten und an echten Geräten Ungetestetes so nennen.
+
+Gründe für das meiste davon stehen in `docs/entscheidungen.md`.
+
+## Veröffentlichen
+
+Jeder Push auf `main` ist öffentlich und erneuert die Demo auf GitHub Pages. Für eine Mac-Version die Nummer in `app/Cargo.toml`, `app/mac/tauri.conf.json` und `app/ui/package.json` erhöhen, `.github/release.md` anpassen und die Marke `vX.Y.Z` pushen; sie muss zu `tauri.conf.json` passen.
+
+`app/neue-version.sh` tauscht die lokal benutzte App gegen den Bau in `app/target/neu` (mit `CARGO_TARGET_DIR` dorthin bauen). Eine laufende App nie beenden.

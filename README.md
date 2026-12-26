@@ -32,25 +32,6 @@ The demo runs with simulated devices at 20× speed, so you need neither a traine
 
 **It is small.** The Mac download is under 10 MB. The browser version starts after loading about 0.5 MB.
 
-## How it compares
-
-Different tools for different rides. Tornante does one thing: structured training, quickly and without strings.
-
-| | **Tornante** | Zwift | ROUVY | TrainerRoad | Auuki |
-|---|---|---|---|---|---|
-| Price per month | **Free** | [$19.99][zwift] | [€19.99][rouvy] | [$21.99][tr] | [Free][auuki] |
-| Open source | **Yes, AGPL-3.0** | No | No | No | [Yes, AGPL-3.0][auuki] |
-| Rides without an account | **Yes** | No | No | No | Yes |
-| Runs in the browser | **Yes** | No | No | No | Yes |
-| Shifting with Zwift Click | **Yes** ¹ | Yes | [Yes][wahoo] | Not listed | Not listed |
-| Virtual world or filmed routes | No | Yes | Yes | No | No |
-| Training plans | No | Yes | Yes | Yes | No |
-| Automatic upload to Strava | Not yet, FIT export | Yes | Yes | Yes | [Yes][auuki] |
-
-<sub>As of 26 December 2026, from the linked pages and public documentation. Monthly prices without annual discount; they vary by region. ¹ Tested with simulated devices so far, see [Status](#status). Spotted a mistake? Please [open an issue](https://github.com/lobmaierleo/tornante/issues).</sub>
-
-**Choose something else if** you want to race other people (Zwift, or MyWhoosh for free), ride filmed roads (ROUVY), follow an adaptive plan (TrainerRoad), or need automatic uploads today (Auuki, a great open source project that inspired this one).
-
 ## A closer look
 
 ### Build workouts by dragging
@@ -135,10 +116,4 @@ To [Auuki](https://github.com/dvmarinoff/Auuki) for showing what a browser can d
 
 [AGPL-3.0](LICENSE). Use it, change it, share it. If you distribute a modified version or run one as a service, publish your source too.
 
-Tornante is an independent project, not affiliated with or endorsed by Zwift, ROUVY, TrainerRoad, MyWhoosh, Auuki, Garmin, Tacx, Wahoo, CORE or Strava. All names belong to their owners and are used only to describe compatibility and differences.
-
-[zwift]: https://support.zwift.com/en_us/pricing-faq-HygeG0ybH7
-[rouvy]: https://rouvy.com/pricing
-[tr]: https://www.trainerroad.com/pricing
-[auuki]: https://github.com/dvmarinoff/Auuki
-[wahoo]: https://support.wahoofitness.com/hc/en-us/articles/16865097915666-Virtual-shifting-with-Wahoo-smart-trainers
+Tornante is an independent project, not affiliated with or endorsed by Zwift, Auuki, Garmin, Tacx, Wahoo, CORE or Strava. All names belong to their owners and are used only to describe compatibility.

@@ -24,8 +24,6 @@ Die Demo läuft mit simulierten Geräten in 20-facher Geschwindigkeit. Du brauch
 - **Es gehört dir.** Kein Konto, kein Server, kein Tracking. Deine Fahrten bleiben auf deinem Gerät, bis du sie als FIT-Datei exportierst. Nach dem ersten Laden geht alles ohne Internet.
 - **Es ist klein.** Der Mac-Download hat unter 10 MB, die Browser-Version startet nach rund 0,5 MB.
 
-Den [Vergleich mit Zwift, ROUVY, TrainerRoad und Auuki](README.md#how-it-compares) samt Quellen findest du in der englischen Fassung. Kurz gesagt: Für Rennen, virtuelle Welten, Trainingspläne oder automatischen Upload sind andere besser. Für strukturiertes Training ohne Abo und Konto ist Tornante gemacht.
-
 <img src="docs/bilder/editor.webp" alt="Workout-Editor: Blöcke mit der Maus ziehen" width="100%">
 
 ## Loslegen
@@ -46,4 +44,4 @@ Der linke Teil des neueren Click sperrt sich nach kurzer Zeit, wenn Zwift ihn ni
 
 [Mitmachen und selbst bauen](CONTRIBUTING.md), [Entscheidungen](docs/entscheidungen.md), [Quellen der Protokolle](docs/quellen.md), [Abhängigkeiten](docs/abhaengigkeiten.md). Lizenz: [AGPL-3.0](LICENSE).
 
-Tornante ist ein unabhängiges Projekt und steht in keiner Verbindung zu den genannten Marken. Die Namen gehören ihren Inhabern und beschreiben nur Kompatibilität und Unterschiede.
+Tornante ist ein unabhängiges Projekt und steht in keiner Verbindung zu den genannten Marken. Die Namen gehören ihren Inhabern und beschreiben nur die Kompatibilität.
