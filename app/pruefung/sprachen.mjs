@@ -1,11 +1,11 @@
-// Geht die Demo in jeder Sprache durch: node pruefung/sprachen.mjs <Ausgabeordner>
+// Geht die Demo in jeder Sprache durch: node pruefung/sprachen.mjs <Ausgabeordner> [Sprachen, etwa fr es]
 // Vorher in ui/: npm run build. Jede Sprache läuft in einem eigenen Tab mit eigenem Speicher und passender Systemsprache.
 // Gesucht werden deutsche Reste und Texte, die in einer Sprache nicht in ihren Platz passen, auf Deutsch aber schon.
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { en } from '../ui/src/sprachen/en.ts';
-const aus = process.argv[2] ?? 'ausgabe', PORT = 9335, WEB = 5195;
+const aus = process.argv[2] ?? 'ausgabe', nur = process.argv.slice(3), PORT = 9335, WEB = 5195;
 const wurzel = new URL('../ui/dist', import.meta.url).pathname.replaceAll('%20', ' ');
 rmSync(`${aus}/sprachen-profil`, { recursive: true, force: true });
 mkdirSync(aus, { recursive: true });
@@ -35,7 +35,8 @@ const SCHAU = `(()=>{const w=[...document.querySelectorAll('dialog[open]')].pop(
     const r=e.getBoundingClientRect();
     if(r.right>innerWidth+1||r.left<-1)ragt.push('Rand: '+wo(e)+' „'+(e.textContent||'').trim().slice(0,50)+'“');
     else if(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&getComputedStyle(e).display!=='inline')ragt.push('Platz: '+wo(e)+' „'+(e.textContent||'').trim().slice(0,50)+'“');}
-  const d=w.tagName==='DIALOG'?w:document.scrollingElement;if(d.scrollWidth>d.clientWidth+1)ragt.push('Seite rollt seitwärts');
+  const d=w.tagName==='DIALOG'?w:document.scrollingElement;if(d.scrollWidth>d.clientWidth+1){const g=d.getBoundingClientRect().left+d.clientLeft+d.clientWidth-d.scrollLeft;
+    ragt.push('Seite rollt seitwärts, '+d.scrollWidth+' statt '+d.clientWidth+' px: '+[...d.querySelectorAll('*')].filter((e)=>e.getBoundingClientRect().right>g+1).slice(-3).map(wo).join(', '));}
   return{texte,ragt}})()`;
 const TASTEN = { Escape: 27, Enter: 13 };
 
@@ -68,6 +69,8 @@ async function geheDurch(code, system) {
   await groesse(1440, 900);
   await c('Page.navigate', { url: `http://localhost:${WEB}/?demo&tempo=20` });
   await da(`document.querySelector('main .haupt')`, 'Startseite');
+  // Feste Rollbalken wie unter Windows und mit Maus am Mac: Sie nehmen Platz weg, und überall wird dasselbe gemessen.
+  await js(`document.head.append(Object.assign(document.createElement('style'), { textContent: '::-webkit-scrollbar{width:15px;height:15px}::-webkit-scrollbar-thumb{background:#8888}' }))`);
   if ((await js('document.documentElement.lang')) !== code) throw new Error(`${code}: Systemsprache ${system} ergibt ${await js('document.documentElement.lang')}`);
   await schau('start');
   await taste('g'); await schau('geraete');
@@ -107,9 +110,9 @@ try {
     if (m.method === 'Runtime.exceptionThrown') fehler.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
   };
   const SYSTEM = { de: 'de-AT', en: 'en-US', fr: 'fr-FR', it: 'it-IT', es: 'es-ES' };
-  const alle = Object.fromEntries(await Promise.all(Object.entries(SYSTEM).map(async ([c, s]) => [c, await geheDurch(c, s)])));
-  const ort = (r) => r.replace(/ „.*/, '');
-  for (const code of ['en', 'fr', 'it', 'es']) {
+  const alle = Object.fromEntries(await Promise.all(Object.entries(SYSTEM).filter(([c]) => c === 'de' || !nur.length || nur.includes(c)).map(async ([c, s]) => [c, await geheDurch(c, s)])));
+  const ort = (r) => r.replace(/ „.*|, \d+ statt.*/, '');
+  for (const code of Object.keys(alle).filter((c) => c !== 'de')) {
     const { [code]: ziel } = await import(`../ui/src/sprachen/${code}.ts`), erlaubt = new Set(Object.values(ziel));
     const deutsch = new Set(Object.keys(en).map((k) => k.replace(/#.*/, '')).filter((k) => !erlaubt.has(k)));
     for (const [seite, { texte, ragt }] of Object.entries(alle[code])) {
