@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Geraet, Groesse, Musik } from '../typen';
-  import { melde, plattform, tu, z } from '../zustand.svelte';
+  import { MAC, melde, plattform, tu, z } from '../zustand.svelte';
+  import { RECHTS, ZEICHEN } from './click';
   import Dialog from './Dialog.svelte';
   import Symbol from './Symbol.svelte';
 
@@ -17,13 +18,13 @@
     g.zustand === 'verbunden' ? (g.gewollt ? 'verbunden' : 'wird getrennt …') : g.auswahl_noetig ? 'bitte neu auswählen' : g.gewollt && a.bluetooth || a.demo && g.gewollt ? 'wird gesucht …' : 'getrennt';
   const clicks = $derived(a.geraete.filter((g) => g.click));
   const batterie = (g: Geraet) => { const p = a.click?.teile.find((t) => t.id === g.id)?.batterie; return p == null ? '' : `, Batterie ${p} %${p <= 20 ? ', bald wechseln' : ''}`; };
-  const mac = plattform.art === 'mac';
+  const app = plattform.art === 'app';
   const musiklage = (m: Musik) =>
-    !m.verbunden ? 'nicht verbunden' : a.demo ? 'verbunden, in der Demo nur nachgebaut' : m.lage === 'fehlt' ? 'auf diesem Mac nicht installiert' : m.lage === 'aus' ? 'verbunden, Spotify ist nicht geöffnet' : m.lage === 'verweigert' ? 'Zugriff nicht erlaubt' : m.lage ? 'verbunden' : 'wartet auf Erlaubnis …';
+    !m.verbunden ? 'nicht verbunden' : a.demo ? 'verbunden, in der Demo nur nachgebaut' : m.lage === 'fehlt' ? 'auf diesem Rechner nicht installiert' : m.lage === 'aus' ? 'verbunden, Spotify ist nicht geöffnet' : m.lage === 'verweigert' ? 'Zugriff nicht erlaubt' : m.lage ? 'verbunden' : 'wartet auf Erlaubnis …';
 
-  // Auf dem Mac sucht die App selbst, solange dieser Dialog offen ist.
+  // Anders als der Browser sucht die App selbst, solange dieser Dialog offen ist.
   onMount(() => {
-    if (!mac) return;
+    if (!app) return;
     if (!z.a!.demo) void tu('suche', { an: true });
     return () => void tu('suche', { an: false });
   });
@@ -40,7 +41,7 @@
   const ohneFtms = $derived(a.geraete.some((g) => g.trainer && !g.dienste.includes(0x1826)));
   async function demo() {
     await tu('demo', { an: !a.demo });
-    if (mac && !z.a!.demo) void tu('suche', { an: true });
+    if (app && !z.a!.demo) void tu('suche', { an: true });
   }
 </script>
 
@@ -51,7 +52,7 @@
         <Symbol name={g.zustand === 'verbunden' ? 'haken' : 'leer'} class={g.zustand === 'verbunden' ? 'haken' : 'leise'} />
         <span class="wer">{g.name}<small>{art(g)}, {g.click && g.gewollt && g.zustand !== 'verbunden' && !g.auswahl_noetig ? 'schläft, Taste drücken' : lage(g)}{batterie(g)}</small></span>
         {#if g.auswahl_noetig && plattform.waehleGeraet}
-          <button class="klein akzent" onclick={waehle}>Auswählen</button>
+          <button class="klein akzent" data-maus onclick={waehle}>Auswählen</button>
         {:else if g.gewollt}
           <button class="klein" onclick={() => tu('geraet_trennen', { id: g.id })}>Trennen</button>
         {:else}
@@ -71,8 +72,8 @@
   {#if ohneFtms}<p class="hinweis">Dieser Trainer spricht kein FTMS und meldet keine Grenzen. Die App stellt deshalb höchstens 400 W und den halben Widerstand ein.</p>{/if}
   {#if !a.demo}
     {#if !a.bluetooth}
-      <p class="hinweis">{mac ? 'Bluetooth ist ausgeschaltet oder für diese App nicht erlaubt. Prüfe die Systemeinstellungen unter „Datenschutz & Sicherheit“, „Bluetooth“.' : 'Dieser Browser kann kein Bluetooth. Öffne die App in Chrome oder Edge oder nutze die Mac-App.'}</p>
-    {:else if mac}
+      <p class="hinweis">{app ? (MAC ? 'Bluetooth ist ausgeschaltet oder für diese App nicht erlaubt. Prüfe die Systemeinstellungen unter „Datenschutz & Sicherheit“, „Bluetooth“.' : 'Bluetooth ist ausgeschaltet oder fehlt. Prüfe die Windows-Einstellungen unter „Bluetooth und Geräte“.') : 'Dieser Browser kann kein Bluetooth. Öffne die App in Chrome oder Edge oder nutze die App für den Rechner.'}</p>
+    {:else if app}
       <h3>In der Nähe</h3>
       <ul class="liste" aria-live="polite">
         {#each a.gefunden as g (g.id)}
@@ -80,7 +81,7 @@
         {:else}<li class="leise">Suche läuft. Tritt kurz an, damit Trainer und Pedale aufwachen. Beim Zwift Click eine Taste drücken.</li>{/each}
       </ul>
     {:else}
-      <button class="platte breit" onclick={waehle}>Bluetooth-Gerät auswählen</button>
+      <button class="platte breit" data-maus onclick={waehle}>Bluetooth-Gerät auswählen</button>
       <p class="hinweis">Tritt kurz an, damit Trainer und Pedale aufwachen. Beim Zwift Click eine Taste drücken, seine zwei Teile sind zwei Geräte. Jedes Gerät wird einzeln ausgewählt.</p>
     {/if}
   {/if}
@@ -99,7 +100,7 @@
     {:else if a.musik.verbunden}
       <p class="hinweis">Der Player erscheint beim Fahren.{#if a.click}{' '}Drück am Click Y, dann steuern die Tasten für fünf Sekunden die Musik: A Play und Pause, Z nächster, B voriger Titel, + und − Lautstärke.{/if}</p>
     {:else}
-      <p class="hinweis">Steuert die Spotify-App auf diesem Mac, ohne Anmeldung. macOS fragt einmal, ob Tornante das darf.</p>
+      <p class="hinweis">Steuert die Spotify-App auf diesem Rechner, ohne Anmeldung.{#if MAC}{' '}macOS fragt einmal, ob Tornante das darf.{/if}</p>
     {/if}
   {/if}
 
@@ -128,7 +129,7 @@
       <button class="klein" onclick={() => tu('demo_stillstand', { sekunden: 20 })}>Nicht treten</button>
       <button class="klein" onclick={() => tu('demo_tasten', { tasten: [1] })}>Lenkertaste: hochschalten</button>
       <button class="klein" onclick={() => tu('demo_tasten', { tasten: [2] })}>Lenkertaste: runterschalten</button>
-      {#if a.click && a.musik?.verbunden && a.fahrt}<button class="klein" onclick={() => tu('demo_click', { knopf: 'y' })}>Click: Y für Musik</button><button class="klein" onclick={() => tu('demo_click', { knopf: 'z' })}>Click: Z</button>{/if}
+      {#if a.click && a.fahrt}{#each RECHTS as [k]}<button class="klein" onclick={() => tu('demo_click', { knopf: k })}>Click: {ZEICHEN[k]}</button>{/each}{/if}
       {#if a.click}<button class="klein" onclick={() => tu('demo_click', { knopf: null, gesperrt: !a.click?.teile.some((t) => t.gesperrt) })}>Linken Click {a.click.teile.some((t) => t.gesperrt) ? 'freigeben' : 'sperren'}</button>{/if}
     {/if}
   </div>

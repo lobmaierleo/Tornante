@@ -1,16 +1,19 @@
 #!/bin/bash
-# Komplette simulierte Einheit in der Mac-App, mit echtem Prozessabbruch: pruefung/mac.sh <Ausgabeordner>
+# Komplette simulierte Einheit in der App, mit echtem Prozessabbruch: pruefung/mac.sh <Ausgabeordner>
+# Läuft auf dem Mac und unter Windows in der Git-Bash.
 # Baut eine Prüffassung (Merkmal „selbsttest“) in ein eigenes Zielverzeichnis; die fertige App bleibt unberührt.
 set -euo pipefail
 aus="$1"; hier="$(cd "$(dirname "$0")/.." && pwd)"
-. ~/.cargo/env
+if [ -f ~/.cargo/env ]; then . ~/.cargo/env; fi
+art=(); programm=bundle/macos/Tornante.app/Contents/MacOS/tornante; python=python3
+case "$(uname -s)" in MINGW*|MSYS*) art=(--no-bundle); programm=tornante.exe; python=python; aus="$(cygpath -m "$aus")"; hier="$(cygpath -m "$hier")"; export PYTHONUTF8=1;; esac
 rm -rf "$aus/daten" "$aus/fit"; mkdir -p "$aus/daten" "$aus/fit"
 cd "$hier/mac"
-CARGO_TARGET_DIR="$hier/target/selbsttest" ../ui/node_modules/.bin/tauri build --debug --features selbsttest >"$aus/bau.log" 2>&1 || { tail -30 "$aus/bau.log"; exit 1; }
-app="$hier/target/selbsttest/debug/bundle/macos/Tornante.app/Contents/MacOS/tornante"
+CARGO_TARGET_DIR="$hier/target/selbsttest" ../ui/node_modules/.bin/tauri build --debug ${art[@]+"${art[@]}"} --features selbsttest >"$aus/bau.log" 2>&1 || { tail -30 "$aus/bau.log"; exit 1; }
+app="$hier/target/selbsttest/debug/$programm"
 export INDOOR_DATEN="$aus/daten" INDOOR_FIT="$aus/fit" INDOOR_TEMPO=20 INDOOR_SELBSTTEST="$hier/pruefung/mac.js"
 # Speicher füllen, mit dem Tabellenaufbau von Version 1: lege_an <Ordner> <JSON mit Einträgen oder Workouts>
-lege_an() { python3 - "$2" "$1/indoor-cycling.sqlite" <<'PY'
+lege_an() { "$python" - "$2" "$1/indoor-cycling.sqlite" <<'PY'
 import json, sqlite3, sys
 e = json.load(open(sys.argv[1]))
 if isinstance(e[0], dict):

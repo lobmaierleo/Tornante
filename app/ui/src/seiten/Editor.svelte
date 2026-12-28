@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { ARTEN, minuten, spanne, uhr } from '../format';
   import type { Block, Blockart, Entwurf, Gruppe, Workout } from '../typen';
-  import { melde, plattform, tu, z } from '../zustand.svelte';
+  import { MAC, melde, plattform, tu, z } from '../zustand.svelte';
   import Dialog from '../teile/Dialog.svelte';
   import Plan, { type Platz, type Vorlage } from '../teile/Plan.svelte';
   import Symbol from '../teile/Symbol.svelte';
@@ -241,7 +241,7 @@
 {#if e}
   <header>
     <input class="name" aria-label="Name des Workouts" maxlength="120" placeholder="Name des Workouts" bind:value={e.name} />
-    <div class="zeile"><button class="rund" aria-label="Rückgängig" title="Rückgängig (⌘ Z)" disabled={!verlauf.length} onclick={zurueck}><Symbol name="rueckgaengig" /></button><button class="leise" aria-keyshortcuts="Escape" onclick={abbrechen}>Abbrechen</button><button class="haupt" disabled={!!fehler} aria-keyshortcuts="Meta+S Control+S" onclick={sichere}>Speichern</button></div>
+    <div class="zeile"><button class="rund" aria-label="Rückgängig" title={MAC ? 'Rückgängig (⌘ Z)' : 'Rückgängig (Strg Z)'} disabled={!verlauf.length} onclick={zurueck}><Symbol name="rueckgaengig" /></button><button class="leise" aria-keyshortcuts="Escape" onclick={abbrechen}>Abbrechen</button><button class="haupt" disabled={!!fehler} aria-keyshortcuts="Meta+S Control+S" onclick={sichere}>Speichern</button></div>
   </header>
   <main>
     <p class="unter" role="status">

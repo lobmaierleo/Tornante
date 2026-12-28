@@ -4,6 +4,7 @@
   import { entsperre } from './toene';
   import { melde, tu, z } from './zustand.svelte';
   import Dialog from './teile/Dialog.svelte';
+  import Clickwahl from './teile/Clickwahl.svelte';
   import ClickAnleitung from './teile/ClickAnleitung.svelte';
   import Geraete from './teile/Geraete.svelte';
   import Kopfleiste from './teile/Kopfleiste.svelte';
@@ -79,6 +80,7 @@
   {/if}
   {#if z.geraeteOffen}<Geraete />{/if}
   {#if z.anleitung}<ClickAnleitung />{/if}
+  <Clickwahl />
   {#if z.a.meldung && !z.a.fahrt}
     <Dialog titel="Trainer prüfen" zu={() => tu('meldung_gelesen')}>
       <p>{z.a.meldung} Tritt vorsichtig an. Bleibt er schwer, zieh kurz seinen Netzstecker.</p>

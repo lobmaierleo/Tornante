@@ -591,7 +591,7 @@ fn zwift_click_in_der_demo() {
     assert_eq!(druecke(&mut s, "hoch")["fahrt"]["stellwert"]["wert"], 0.5);
     assert_eq!(druecke(&mut s, "z")["fahrt"]["runde"]["nr"], 2);
     assert_eq!(druecke(&mut s, "a")["fahrt"]["pausiert"], "nutzer");
-    assert_eq!(druecke(&mut s, "links")["fahrt"]["pausiert"], Value::Null);
+    assert_eq!(druecke(&mut s, "a")["fahrt"]["pausiert"], Value::Null);
     s.ok(json!({ "art": "demo_click", "knopf": null, "gesperrt": true }));
     let a = druecke(&mut s, "minus");
     assert_eq!(gang(&a), 11, "gesperrt");
@@ -856,6 +856,98 @@ fn offene_fahrt_verwerfen_und_suche() {
         let n = s.ok(json!({ "art": "bibliothek", "suche": t }))["antwort"].as_array().unwrap().len();
         assert!(n > 0, "{t}");
     }
+}
+
+#[test]
+fn zurueck_nach_dem_ueberspringen() {
+    let mut s = demo();
+    for id in ["demo:click-links", "demo:click-rechts"] {
+        s.ok(json!({ "art": "geraet_verbinden", "id": id }));
+    }
+    s.warte(2.0);
+    let druecke = |s: &mut Stand, k: &str| s.ok(json!({ "art": "demo_click", "knopf": k }));
+    los(&mut s, "schwelle-3x10");
+    assert_ne!(s.roh(json!({ "art": "zurueckspringen" }))["fehler"], Value::Null, "noch nichts übersprungen");
+    let vorher = s.warte(100.0)["fahrt"].clone();
+    assert_eq!(vorher["zurueck"], false);
+    druecke(&mut s, "z");
+    druecke(&mut s, "z");
+    let a = s.warte(40.0);
+    assert_eq!((&a["fahrt"]["block"], &a["fahrt"]["zurueck"]), (&json!(2), &json!(true)));
+    let punkte = a["fahrt"]["zeit_s"].as_f64().unwrap();
+    // Zweimal übersprungen, zweimal zurück: Es geht genau dort weiter, wo es aufgehört hat.
+    druecke(&mut s, "links");
+    assert_eq!(s.warte(1.0)["fahrt"]["block"], 1);
+    druecke(&mut s, "links");
+    let a = s.warte(2.0);
+    let ort = |a: &Value| a["position_s"].as_f64().unwrap();
+    assert_eq!((&a["fahrt"]["block"], &a["fahrt"]["zurueck"]), (&json!(0), &json!(false)));
+    assert!((ort(&a["fahrt"]) - ort(&vorher)).abs() < 4.0, "{} statt {}", ort(&a["fahrt"]), ort(&vorher));
+    assert!(a["fahrt"]["zeit_s"].as_f64().unwrap() > punkte, "die Fahrzeit läuft weiter");
+    // Im Plan steht nur, was zählt: Die Linie endet dort, wo man wieder ist.
+    let spur = a["fahrt"]["spur"].as_array().unwrap().clone();
+    assert!(spur.iter().all(|p| p[0].as_f64().unwrap() <= ort(&a["fahrt"]) + 6.0) && spur.windows(2).all(|p| p[0][0].as_u64() <= p[1][0].as_u64()), "{spur:?}");
+    // Auch nach einem Absturz geht es noch zurück.
+    druecke(&mut s, "z");
+    s.warte(3.0);
+    s.starte();
+    s.tu("fortsetzen");
+    assert_eq!(s.tu("zurueckspringen")["ansicht"]["fahrt"]["block"], 0);
+    // Überspringen im letzten Abschnitt hält an und fragt, statt die Fahrt zu beenden.
+    s.tu("weiter");
+    let n = s.tu("takt")["ansicht"]["fahrt"]["workout"]["bloecke"].as_array().unwrap().len();
+    for _ in 1..n {
+        s.tu("ueberspringen");
+    }
+    for id in ["demo:click-links", "demo:click-rechts"] {
+        s.ok(json!({ "art": "geraet_verbinden", "id": id }));
+    }
+    s.warte(3.0);
+    druecke(&mut s, "z");
+    let a = s.warte(1.0);
+    assert_eq!((&a["fahrt"]["pausiert"], &a["click"]["auswahl"], &a["fahrt"]["block"]), (&json!("nutzer"), &json!(true), &json!(n - 1)));
+    s.tu("beenden");
+}
+
+#[test]
+fn auswahl_mit_dem_click() {
+    let mut s = demo();
+    for id in ["demo:click-links", "demo:click-rechts"] {
+        s.ok(json!({ "art": "geraet_verbinden", "id": id }));
+    }
+    s.warte(2.0);
+    let druecke = |s: &mut Stand, k: &str| {
+        s.ok(json!({ "art": "demo_click", "knopf": k }));
+        s.warte(1.0)
+    };
+    let gang = |a: &Value| a["fahrt"]["schaltung"]["gang"].as_u64().unwrap();
+    s.tu("frei_fahren");
+    s.ok(json!({ "art": "modus", "modus": "steigung" }));
+    // Beim Fahren lässt sich die Auswahl nicht einschalten: Jede Taste wirkt aufs Rad.
+    s.ok(json!({ "art": "click_auswahl", "an": true }));
+    let a = druecke(&mut s, "plus");
+    assert_eq!((gang(&a), &a["click"]["auswahl"]), (12, &json!(false)));
+    druecke(&mut s, "a");
+    let a = druecke(&mut s, "z");
+    assert_eq!((&a["click"]["auswahl"], &a["fahrt"]["runde"]["nr"]), (&json!(true), &json!(1)), "Z in der Pause wählt aus");
+    for k in ["plus", "b", "y", "a", "z", "hoch"] {
+        let a = druecke(&mut s, k);
+        assert_eq!((gang(&a), &a["fahrt"]["pausiert"], &a["fahrt"]["stellwert"]["wert"]), (12, &json!("nutzer"), &json!(0.0)), "{k} wirkt nicht aufs Rad");
+    }
+    assert_eq!(a["click"]["zaehler"]["a"], 1);
+    s.ok(json!({ "art": "click_auswahl", "an": false }));
+    assert_eq!(gang(&druecke(&mut s, "plus")), 13);
+    // „Weiter“ und „Beenden“ schließen die Auswahl, sonst bliebe das Schalten tot.
+    druecke(&mut s, "z");
+    s.tu("weiter");
+    assert_eq!(gang(&druecke(&mut s, "plus")), 14);
+    // Im Stillstand wird aus dem Warten eine echte Pause: Ein Tritt fährt nicht mitten in der Auswahl los.
+    s.ok(json!({ "art": "demo_stillstand", "sekunden": 8 }));
+    assert_eq!(s.warte(5.0)["fahrt"]["pausiert"], "stillstand");
+    assert_eq!(druecke(&mut s, "z")["fahrt"]["pausiert"], "nutzer");
+    assert_eq!(s.warte(10.0)["fahrt"]["pausiert"], "nutzer");
+    s.tu("beenden");
+    assert_eq!(s.warte(1.0)["click"]["auswahl"], false);
 }
 
 #[test]

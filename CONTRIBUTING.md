@@ -26,7 +26,7 @@ Browser version, then open http://localhost:5198 in Chrome or Edge:
 cd app/ui && npm ci && npm run build && npm run preview
 ```
 
-Mac app (after building the browser version). It ends up in `app/target/release/bundle/macos/`:
+Mac or Windows app (after building the browser version). It ends up in `app/target/release/bundle/`. On Windows, use Git Bash and install the Visual Studio C++ build tools first:
 
 ```bash
 cd app/mac && ../ui/node_modules/.bin/tauri build
@@ -40,10 +40,10 @@ Run these in `app/`:
 
 | Command | Checks |
 |---|---|
-| `cargo test --workspace --exclude kern-wasm` | Core and Mac shell (macOS; use `-p kern` elsewhere) |
+| `cargo test --workspace --exclude kern-wasm` | Core and app shell (macOS and Windows; use `-p kern` elsewhere) |
 | `node pruefung/abgleich.mjs` | Native and WebAssembly cores answer identically |
 | `npm --prefix ui run check` | Types |
 | `node pruefung/browser.mjs /tmp/tornante` | A complete ride in Google Chrome on macOS, after `npm run build` |
-| `pruefung/mac.sh /tmp/tornante-mac` | The same in the Mac app, with a separate data folder |
+| `pruefung/mac.sh /tmp/tornante-mac` | The same in the Mac or Windows app, with a separate data folder |
 | `python3 pruefung/lizenzen.py` | Licenses of all dependencies |
 | `node pruefung/bilder.mjs` | Retakes the README pictures (needs ffmpeg) |

@@ -278,6 +278,19 @@ struct Stand {
     widerstand: f64,
     #[serde(default = "schaltung::neutral")]
     gang: u8,
+    #[serde(default)]
+    wege: Vec<Weg>,
+    #[serde(default)]
+    spruenge: Vec<Sprung>,
+}
+
+/// Wo im Workout der Nutzer übersprungen hat, damit er dorthin zurück kann.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+struct Sprung {
+    block: usize,
+    im_block_ms: f64,
+    /// So viele Wege gab es bis dahin; spätere verschwinden beim Zurückgehen aus dem Plan, nicht aus der Aufzeichnung.
+    wege: usize,
 }
 
 #[derive(Debug)]
@@ -303,6 +316,8 @@ struct Fahrt {
     /// Der Nutzer will trotz Stillstand fahren, etwa mit stummem Sensor. Gilt bis zum nächsten Tritt.
     ohne_tritt: bool,
     kopf_geaendert: bool,
+    wege: Vec<Weg>,
+    spruenge: Vec<Sprung>,
     /// Geräte, die in dieser Fahrt schon verbunden waren: Nur ihr Ausfall ist eine Meldung wert.
     benutzt: Vec<String>,
 }
@@ -319,6 +334,20 @@ impl Fahrt {
             steigung: self.steigung,
             widerstand: self.widerstand,
             gang: self.gang,
+            wege: self.wege.clone(),
+            spruenge: self.spruenge.clone(),
+        }
+    }
+    /// Neuer Abschnitt der Aufzeichnung ab jetzt, an der aktuellen Stelle im Plan.
+    fn neuer_abschnitt(&mut self) {
+        let punkte = self.punkte.len() as u32;
+        self.e.runden.push(punkte);
+        self.kopf_geaendert = true;
+        if let Some(a) = &self.ablauf {
+            if let Some(w) = self.wege.last_mut() {
+                w.bis = w.bis.or(Some(punkte));
+            }
+            self.wege.push(Weg { von: punkte, bis: None, plan_s: a.position_s().round() as u32 });
         }
     }
     /// Zielleistung ohne Schutz und ohne Trainergrenzen.
@@ -402,11 +431,14 @@ enum Eingabe {
     // Vom Nutzer
     MusikVerbinden { an: bool },
     Musik { wunsch: musik::Wunsch },
+    ClickAuswahl { an: bool },
     Losfahren { workout: String },
     FreiFahren,
     Pause,
     Weiter,
     Ueberspringen,
+    /// Zurück an die Stelle vor dem letzten Überspringen.
+    Zurueckspringen,
     Runde,
     Beenden,
     /// Intensität, Watt, Steigung oder Widerstand, je nach Modus: eine Stufe rauf oder runter.
@@ -490,6 +522,8 @@ pub struct App {
     click_zuletzt: Vec<(Knopf, String, f64)>,
     /// Wie oft jede Taste gedrückt wurde; die Anleitung sieht so auch sehr kurze Drücke.
     click_zaehler: Vec<(Knopf, u32)>,
+    /// Pause mit dem Click bedienen: Die Tasten wählen Knöpfe auf dem Bildschirm und wirken nicht aufs Rad.
+    click_auswahl: bool,
     musik_moeglich: bool,
     /// Vom Nutzer verbunden, getrennt für echt und Demo.
     musik_an: bool,
@@ -551,6 +585,7 @@ impl App {
                 self.frage_musik();
             }
             Eingabe::Musik { wunsch } => self.wuensche_musik(wunsch),
+            Eingabe::ClickAuswahl { an } => self.waehle_mit_click(an),
             Eingabe::Takt => {}
             Eingabe::Verbunden { id, name, dienste } => self.verbunden(Bekannt { id, name, dienste, seite: None }),
             Eingabe::Getrennt { id } => self.getrennt(&id),
@@ -580,6 +615,7 @@ impl App {
             }
             Eingabe::Weiter => self.weiter()?,
             Eingabe::Ueberspringen => self.ueberspringe()?,
+            Eingabe::Zurueckspringen => self.springe_zurueck()?,
             Eingabe::Runde => self.runde()?,
             Eingabe::Beenden => {
                 self.laufende()?;
@@ -1125,10 +1161,10 @@ impl App {
     }
     fn ueberspringe(&mut self) -> Result<(), String> {
         let f = self.laufende()?;
-        let punkte = f.punkte.len() as u32;
-        let s = f.ablauf.as_mut().ok_or("Beim freien Fahren gibt es nichts zu überspringen.")?.ueberspringe();
-        f.e.runden.push(punkte);
-        f.kopf_geaendert = true;
+        let a = f.ablauf.as_mut().ok_or("Beim freien Fahren gibt es nichts zu überspringen.")?;
+        f.spruenge.push(Sprung { block: a.block, im_block_ms: a.im_block_ms, wege: f.wege.len() });
+        let s = a.ueberspringe();
+        f.neuer_abschnitt();
         if s == Schritt::Ende {
             self.beende();
         } else {
@@ -1136,11 +1172,20 @@ impl App {
         }
         Ok(())
     }
+    /// Zurück an die Stelle vor dem letzten Überspringen. Die Zeit dazwischen bleibt aufgezeichnet.
+    fn springe_zurueck(&mut self) -> Result<(), String> {
+        let f = self.laufende()?;
+        let (Some(a), Some(s)) = (f.ablauf.as_mut(), f.spruenge.pop()) else { return Err("Du hast nichts übersprungen.".into()) };
+        (a.block, a.im_block_ms) = (s.block, s.im_block_ms);
+        f.wege.truncate(s.wege);
+        f.neuer_abschnitt();
+        self.sichere();
+        Ok(())
+    }
     fn runde(&mut self) -> Result<(), String> {
         let f = self.laufende()?;
         if f.ablauf.is_none() {
-            f.e.runden.push(f.punkte.len() as u32);
-            f.kopf_geaendert = true;
+            f.neuer_abschnitt();
             self.sichere();
         }
         Ok(())
@@ -1181,6 +1226,10 @@ impl App {
             }
             let gedrueckt = |k| self.geraete.iter().filter_map(|g| g.click.as_ref()).any(|c| c.gedrueckt.contains(&k));
             let beide = matches!(k, Knopf::Plus | Knopf::Minus) && gedrueckt(Knopf::Plus) && gedrueckt(Knopf::Minus);
+            if self.click_auswahl {
+                self.sofort = true;
+                continue;
+            }
             if self.fahrt.is_some() && self.musiktaste(k) {
                 continue;
             }
@@ -1191,7 +1240,18 @@ impl App {
                 Knopf::Minus | Knopf::B => taste::RUNTER,
                 Knopf::Hoch => taste::SCHWERER,
                 Knopf::Runter => taste::LEICHTER,
-                Knopf::A | Knopf::Links => taste::PAUSE,
+                Knopf::A => taste::PAUSE,
+                Knopf::Links => {
+                    let _ = self.springe_zurueck();
+                    self.sofort = true;
+                    continue;
+                }
+                // Wer auswählt, soll nicht durch einen Tritt mitten im Menü wieder losfahren.
+                Knopf::Z if f.pausiert.is_some() => {
+                    self.pausiere(Pausengrund::Nutzer);
+                    self.waehle_mit_click(true);
+                    continue;
+                }
                 Knopf::Z | Knopf::Rechts if f.ablauf.is_some() => taste::UEBERSPRINGEN,
                 Knopf::Z | Knopf::Rechts => taste::RUNDE,
                 Knopf::Y => {
@@ -1226,6 +1286,11 @@ impl App {
         self.musik.tasten(true, self.unix_ms);
         self.wuensche_musik(wunsch);
         true
+    }
+    /// Nur in der Pause, damit beim Fahren jede Taste sofort aufs Rad wirkt.
+    fn waehle_mit_click(&mut self, an: bool) {
+        self.click_auswahl = an && self.fahrt.as_ref().is_some_and(|f| f.pausiert.is_some());
+        self.sofort = true;
     }
     fn musik_verbunden(&self) -> bool {
         if self.demo.is_some() { self.musik_demo.is_some() } else { self.musik_moeglich && self.musik_an }
@@ -1287,7 +1352,14 @@ impl App {
         } else if hat(taste::LEICHTER) {
             self.stelle(-1)
         } else if hat(taste::UEBERSPRINGEN) {
-            self.ueberspringe()
+            // Der letzte Abschnitt ist das Ende der Fahrt, und das lässt sich nicht zurücknehmen: lieber fragen.
+            if f.ablauf.as_ref().is_some_and(Ablauf::im_letzten) {
+                self.pausiere(Pausengrund::Nutzer);
+                self.waehle_mit_click(self.geraete.iter().any(|g| g.click.is_some()));
+                Ok(())
+            } else {
+                self.ueberspringe()
+            }
         } else if hat(taste::PAUSE) && f.pausiert.is_none() {
             self.pausiere(Pausengrund::Nutzer);
             Ok(())
@@ -1372,6 +1444,8 @@ impl App {
             steht_ms: 0.0,
             ohne_tritt: false,
             kopf_geaendert: true,
+            wege: vec![Weg { von: 0, bis: None, plan_s: 0 }],
+            spruenge: vec![],
             benutzt: self.geraete.iter().filter(|g| g.zustand == Zustand::Verbunden).map(|g| g.b.id.clone()).collect(),
         });
         self.zuletzt = None;
@@ -1388,9 +1462,21 @@ impl App {
         if e.demo != self.demo.is_some() {
             self.schalte_demo(e.demo.then_some(Protokoll::Ftms))?;
         }
-        let stand = stand.unwrap_or(Stand { fahrzeit_ms: punkte.len() as f64 * 1000.0, block: 0, im_block_ms: 0.0, intensitaet: 100, modus: Modus::Erg, leistung_w: 120.0, steigung: 0.0, widerstand: 20.0, gang: schaltung::NEUTRAL });
+        let stand = stand.unwrap_or(Stand { fahrzeit_ms: punkte.len() as f64 * 1000.0, block: 0, im_block_ms: 0.0, intensitaet: 100, modus: Modus::Erg, leistung_w: 120.0, steigung: 0.0, widerstand: 20.0, gang: schaltung::NEUTRAL, wege: vec![], spruenge: vec![] });
         let fahrzeit_ms = punkte.len() as f64 * 1000.0;
         let ablauf = e.workout.clone().map(|w| Ablauf { block: stand.block.min(w.bloecke.len().saturating_sub(1)), im_block_ms: stand.im_block_ms, intensitaet: stand.intensitaet, workout: w });
+        // Fahrten aus Version 1.3 und älter kennen keine Wege; dort begann jeder Abschnitt des Plans genau eine Runde.
+        let wege = if stand.wege.is_empty() {
+            let mut ab = 0;
+            let bloecke = e.workout.iter().flat_map(|w| &w.bloecke);
+            e.runden.iter().zip(bloecke).enumerate().map(|(i, (von, b))| {
+                let plan_s = ab;
+                ab += b.dauer;
+                Weg { von: *von, bis: e.runden.get(i + 1).copied(), plan_s }
+            }).collect()
+        } else {
+            stand.wege
+        };
         // Zeit seit Beginn laut Uhr, mindestens aber bis hinter den letzten Punkt (Uhr kann verstellt sein).
         let vergangen = (self.unix_ms - e.start as f64 * 1000.0).max((punkte.last().map_or(0, |p| p.0) + 1) as f64 * 1000.0);
         self.fahrt = Some(Fahrt {
@@ -1411,6 +1497,8 @@ impl App {
             steht_ms: 0.0,
             ohne_tritt: false,
             kopf_geaendert: false,
+            wege,
+            spruenge: stand.spruenge,
             benutzt: vec![],
             e,
         });
@@ -1451,6 +1539,7 @@ impl App {
         Ok(())
     }
     fn fahre_weiter(&mut self) {
+        self.click_auswahl = false;
         let Some(f) = &mut self.fahrt else { return };
         f.pausiert = None;
         f.pausen_ms += self.jetzt - f.pause_seit;
@@ -1480,6 +1569,7 @@ impl App {
         self.wirkungen.push(Wirkung::Speichere { eintraege: v });
     }
     fn beende(&mut self) {
+        self.click_auswahl = false;
         if let Some((_, t)) = &mut self.trainer {
             t.gib_frei();
         }
@@ -1654,12 +1744,12 @@ impl App {
             ));
         }
         let mut ende = false;
-        for s in f.ablauf.as_mut().map(|a| a.weiter(ms)).unwrap_or_default() {
+        let schritte = f.ablauf.as_mut().map(|a| a.weiter(ms)).unwrap_or_default();
+        for s in schritte {
             let ton = match s {
                 Schritt::Vorwarnung => Ton::Vorwarnung,
                 Schritt::Wechsel => {
-                    f.e.runden.push(f.punkte.len() as u32);
-                    f.kopf_geaendert = true;
+                    f.neuer_abschnitt();
                     Ton::Wechsel
                 }
                 Schritt::Ende => {
@@ -1728,6 +1818,7 @@ impl App {
             "neu": self.fahrt.is_none() && !(if self.demo.is_some() { self.demo_erklaert } else { self.profil.click_erklaert }),
             "zweiteilig": da.iter().any(|(g, _)| click::ist_zweiteilig(&g.b.dienste)),
             "teile": da.iter().map(|(g, c)| json!({ "id": g.b.id, "seite": g.b.seite, "bereit": c.bereit, "gesperrt": c.gesperrt, "batterie": c.batterie })).collect::<Vec<_>>(),
+            "auswahl": self.click_auswahl,
             "gedrueckt": da.iter().flat_map(|(_, c)| &c.gedrueckt).collect::<Vec<_>>(),
             "zaehler": self.click_zaehler.iter().map(|(k, n)| (json!(k).as_str().unwrap_or_default().to_string(), json!(n))).collect::<serde_json::Map<_, _>>(),
         })
@@ -1781,9 +1872,10 @@ impl App {
             "zeit_s": (f.fahrzeit_ms / 1000.0).floor(),
             "titel": f.ablauf.as_ref().map_or_else(|| if f.e.runden.len() > 1 { format!("Runde {}", f.e.runden.len()) } else { "Freie Fahrt".into() }, |a| a.titel()),
             "rest_s": f.ablauf.as_ref().map(|a| (a.rest_ms() / 1000.0).ceil()),
+            "zurueck": !f.spruenge.is_empty(),
             "block": f.ablauf.as_ref().map(|a| a.block),
             "position_s": f.ablauf.as_ref().map(|a| a.position_s()),
-            "spur": f.ablauf.as_ref().map(|a| spur(&f.punkte, &f.e.runden, &a.workout.bloecke.iter().map(|b| b.dauer).collect::<Vec<_>>(), 400)),
+            "spur": f.ablauf.as_ref().map(|a| spur(&f.punkte, &f.wege, a.workout.bloecke.iter().map(|b| b.dauer).sum(), 400)),
             "danach": f.ablauf.as_ref().and_then(|a| a.workout.bloecke.get(a.block + 1)).map(|b| json!({ "art": b.art, "dauer_s": b.dauer, "steigung": b.steigung.map(|s| s[0]), "watt": b.leistung.map(|l| (l[0] * f.e.ftp * f.ablauf.as_ref().map_or(1.0, |a| a.intensitaet as f64 / 100.0)).round()) })),
             "text": f.ablauf.as_ref().and_then(|a| a.text()),
             "ziel_tf": f.ablauf.as_ref().and_then(|a| a.aktuell()).and_then(|b| b.trittfrequenz),

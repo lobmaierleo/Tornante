@@ -55,7 +55,7 @@ async function js(ausdruck) {
   if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'JS-Fehler');
   return r.result.result.value;
 }
-const text = () => js('document.body.innerText.replace(/\\s+/g," ")');
+const text = () => js('(document.body?.innerText??"").replace(/\\s+/g," ")');
 async function bis(muster, was, ms = 30_000) {
   const ende = Date.now() + ms;
   let t;
@@ -395,6 +395,85 @@ try {
   await js(`[...document.querySelectorAll('dialog[open] li')].filter(l=>l.innerText.includes('Demo-Click')).forEach(l=>[...l.querySelectorAll('button')].find(b=>b.innerText.startsWith('Trennen'))?.click())`);
   await klick('Schließen');
   ok('Spotify: Player in jedem Fenster, Click schaltet mit Y auf Musik und von selbst zurück');
+  // Mit verbundenem Click: Jeder Knopf zeigt seine Taste, Seiten und Dialoge gehen ganz ohne Maus.
+  const ohneTasten = async () => { for (let i = 0; i < 40; i++) { if (!await js("!!document.querySelector('.hilfe,.taste')")) return; await schlafe(100); } throw new Error(`Tasten ohne Click: ${(await text()).slice(0, 900)}`); };
+  await ohneTasten();
+  await taste('g');
+  await klick('Verbinden');
+  await bis(/verbinde ihn auch/, 'Erster Teil des Click');
+  await klick('Verbinden');
+  await bis(/Wählen A Drücken B Zurück/, 'Tastenhilfe im Dialog');
+  const click = async (k) => { if (!await js(`(()=>{const b=[...document.querySelectorAll('.hilfe button')].find(b=>b.innerText.trim()==='${k}');b?.click();return !!b})()`)) throw new Error(`Taste ${k} wird nicht angeboten. Marke: ${await marke()}, Hilfe: ${await js("document.querySelector('.hilfe')?.innerText.replace(/\\s+/g,' ')")}, ${(await text()).slice(0, 200)}`); await schlafe(350); };
+  const marke = () => js("(document.activeElement.getAttribute('aria-label')??document.activeElement.innerText).trim().split('\\n')[0]");
+  const steht = async (soll, wo) => { const m = await marke(); if (!m.startsWith(soll)) throw new Error(`${wo}: Marke auf „${m}“ statt „${soll}“`); };
+  await klick('Schließen');
+  await schlafe(400);
+  if (/Kette einmal gerade/.test(await text())) { await klick('Schließen'); await schlafe(300); }
+  await taste('1'); await schlafe(300);
+  await steht('Losfahren', 'Start');
+  await hellUndDunkel('wahl-start');
+  await click('Z'); await bis(/Workout suchen|Workouts/, 'Workouts mit Z');
+  await click('+');
+  const reihe = await marke();
+  await click('A'); await steht('Losfahren', 'Nach dem Wählen');
+  await click('B'); if (await marke() !== reihe) throw new Error(`B führt nicht zurück in die Liste: ${await marke()} statt ${reihe}`);
+  await hellUndDunkel('wahl-workouts');
+  await klick('Ändern');
+  await bis(/Speichern/, 'Editor');
+  await ohneTasten();
+  await klick('Abbrechen');
+  await bis(/Wählen A Drücken B Zurück/, 'Tastenhilfe nach dem Editor');
+  await schlafe(300);
+  if (await marke() !== reihe) throw new Error(`Nach dem Editor steht die Marke auf „${await marke()}“ statt in der Liste`);
+  await click('A'); await steht('Losfahren', 'Nach dem Editor'); await click('A');
+  await bis(/Pause/, 'Losfahren mit dem Click');
+  const zeichen = () => js("[...document.querySelectorAll('.taste')].map(t=>t.parentElement.innerText.replace(/\\s+/g,' ').trim()).join('|')");
+  let zeigt = await zeichen();
+  for (const z of ['Pause A', 'Beenden A Z', 'Betriebsart ERG A 2× Z', 'Mehr Werte A 3× Z', '− −', '+ +']) if (!zeigt.split('|').includes(z)) throw new Error(`Tastenzeichen „${z}“ fehlt: ${zeigt}`);
+  for (const [width, height] of [[1360, 612], [1024, 700], [720, 612], [375, 812], [1440, 900]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await schlafe(250);
+    await bild(`tasten-${width}`);
+  }
+  const drueck = async (k) => { await taste('g'); await klick(`Click: ${k}`); await klick('Schließen'); await schlafe(300); };
+  await drueck('A');
+  await bis(/Pausiert/, 'Pause mit A');
+  if (!(await zeichen()).includes('Beenden Z')) throw new Error(`Pause: ${await zeichen()}`);
+  await drueck('Z');
+  await steht('Beenden', 'Auswahl in der Pause');
+  await click('Z'); await steht('Betriebsart', 'Zweimal Z');
+  await click('A'); await bis(/Fester Widerstand/, 'Menü mit dem Click');
+  await click('B'); await steht('Betriebsart', 'Menü geschlossen');
+  await click('Z'); await steht('Mehr Werte', 'Dreimal Z');
+  await click('Z'); await steht('Beenden', 'Viermal Z beginnt von vorn');
+  await bild('wahl-pause');
+  await click('B');
+  if (await js("!!document.querySelector('.hilfe')")) throw new Error('B beendet die Auswahl nicht');
+  // Aus Versehen übersprungen: zurück an dieselbe Stelle
+  const rest = () => js("document.querySelector('.kopf').innerText.replace(/\\s+/g,' ')");
+  const vorSprung = await rest();
+  if (await js("!!document.querySelector('[data-zurueck]')")) throw new Error('„Zurück“ ohne Sprung');
+  await klick('Überspringen'); await klick('Überspringen');
+  await bis(/Zurück/, 'Knopf Zurück');
+  for (const width of [375, 720, 1440]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height: width === 1440 ? 900 : 700, deviceScaleFactor: 1, mobile: false });
+    await schlafe(250);
+    await bild(`zurueck-${width}`);
+    if (await js("document.documentElement.scrollWidth>innerWidth||[...document.querySelectorAll('.steuer button')].some(b=>{const r=b.getBoundingClientRect();return r.bottom>innerHeight||r.right>innerWidth})")) throw new Error(`Leiste passt bei ${width} nicht`);
+  }
+  await klick('Zurück vor'); await taste('ArrowLeft'); await schlafe(200);
+  if (await rest() !== vorSprung) throw new Error(`Zurück: „${await rest()}“ statt „${vorSprung}“`);
+  if (await js("!!document.querySelector('[data-zurueck]')")) throw new Error('„Zurück“ bleibt stehen');
+  await drueck('Z'); await click('A');
+  await bis(/Fahrt beenden\?/, 'Rückfrage'); await steht('Beenden', 'Rückfrage');
+  await click('A');
+  await bis(/gespeichert|zu kurz|Fertig/i, 'Beendet nur mit dem Click');
+  await schlafe(300); await click('A'); await schlafe(300);
+  await taste('1'); await taste('g');
+  await js(`[...document.querySelectorAll('dialog[open] li')].filter(l=>l.innerText.includes('Demo-Click')).forEach(l=>[...l.querySelectorAll('button')].find(b=>b.innerText.startsWith('Trennen'))?.click())`);
+  await klick('Schließen');
+  await ohneTasten();
+  ok('Zwift Click: Tastenzeichen, Seiten und Beenden ohne Maus, ohne Click unsichtbar');
   // Offene Fahrt verwerfen: Sie ist auch nach einem Neustart weg.
   await taste('1');
   await klick('Frei fahren');

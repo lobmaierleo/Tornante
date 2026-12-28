@@ -1,4 +1,4 @@
-//! Spotify auf diesem Mac: was gerade läuft, die Befehle dafür und die Musiktasten am Click.
+//! Spotify auf diesem Rechner: was gerade läuft, die Befehle dafür und die Musiktasten am Click.
 //! Rechnet mit der Uhrzeit statt mit der Fahrzeit, denn Musik läuft auch in der beschleunigten Demo normal schnell.
 
 use serde::{Deserialize, Serialize};
@@ -8,8 +8,10 @@ use serde_json::{json, Value};
 pub const TASTEN_MS: f64 = 5000.0;
 /// Nach einem Befehl braucht Spotify einen Moment, bis der neue Titel dasteht.
 const NACHFRAGE_MS: f64 = 400.0;
-/// Bilder nur von Spotifys eigenen Servern. Muss zur `csp` in `mac/tauri.conf.json` passen.
+/// Bilder nur von Spotifys eigenen Servern oder, unter Windows, aus der App selbst.
+/// Muss zur `csp` in `mac/tauri.conf.json` und `mac/tauri.windows.conf.json` passen.
 const BILDER: [&str; 2] = ["i.scdn.co", ".spotifycdn.com"];
+const EIGENE: &str = "http://huelle.localhost/";
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(tag = "was", rename_all = "snake_case")]
@@ -166,6 +168,9 @@ impl Musik {
     }
 }
 fn erlaubt(bild: &str) -> bool {
+    if bild.starts_with(EIGENE) {
+        return true;
+    }
     let Some(rest) = bild.strip_prefix("https://") else { return false };
     let server = rest.split('/').next().unwrap_or_default();
     BILDER.iter().any(|b| if b.starts_with('.') { server.ends_with(b) } else { server == *b })
@@ -249,6 +254,7 @@ mod tests {
     #[test]
     fn nur_bilder_von_spotify() {
         assert!(erlaubt("https://i.scdn.co/image/ab67") && erlaubt("https://image-cdn-ak.spotifycdn.com/image/ab"));
+        assert!(erlaubt("http://huelle.localhost/3") && !erlaubt("http://huelle.localhost.example.com/3"));
         assert!(!erlaubt("http://i.scdn.co/image/ab") && !erlaubt("https://i.scdn.co.example.com/x") && !erlaubt("https://example.com/i.scdn.co"));
     }
     #[test]

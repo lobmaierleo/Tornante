@@ -25,7 +25,7 @@
   }
   $effect(() => { const t = z.a!.profil.thema; p.thema = t; });
   onDestroy(() => { if (geaendert) void sichere(); });
-  const TASTEN = [['Leertaste', 'Pause und Weiter'], ['→', 'Überspringen, frei: neue Runde'], ['+ und −', 'Intensität, Watt, Steigung oder Widerstand'], ['H und R', 'Hoch- und runterschalten, auch Bild ↑ und Bild ↓'], ['M', 'Betriebsart'], ['W', 'Mehr Werte'], ['G', 'Geräte'], ['Esc', 'Beenden'], ['1, 2, 3', 'Start, Workouts, Verlauf'], ['Eingabe', 'auf der Startseite: Losfahren']];
+  const TASTEN = [['Leertaste', 'Pause und Weiter'], ['→', 'Überspringen, frei: neue Runde'], ['←', 'Zurück vor das Überspringen'], ['+ und −', 'Intensität, Watt, Steigung oder Widerstand'], ['H und R', 'Hoch- und runterschalten, auch Bild ↑ und Bild ↓'], ['M', 'Betriebsart'], ['W', 'Mehr Werte'], ['G', 'Geräte'], ['Esc', 'Beenden'], ['1, 2, 3', 'Start, Workouts, Verlauf'], ['Eingabe', 'auf der Startseite: Losfahren']];
 </script>
 
 <main oninput={() => (geaendert = true)} onchange={sichere}>

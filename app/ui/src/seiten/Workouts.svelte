@@ -69,7 +69,7 @@
 
 <svelte:window ondrop={(e) => { e.preventDefault(); void importiere(e.dataTransfer?.files ?? null); }} />
 
-<div class="zeile zwischen fest"><h1>Workouts</h1><div class="zeile">{#if !leer}<button class="platte" onclick={() => bearbeite(null)}><Symbol name="plus" />Neues Workout</button>{/if}<button class="platte" onclick={() => datei.click()}><Symbol name="import" />ZWO importieren</button></div>
+<div class="zeile zwischen fest"><h1>Workouts</h1><div class="zeile">{#if !leer}<button class="platte" onclick={() => bearbeite(null)}><Symbol name="plus" />Neues Workout</button>{/if}<button class="platte" data-maus onclick={() => datei.click()}><Symbol name="import" />ZWO importieren</button></div>
   <input bind:this={datei} type="file" accept=".zwo,.xml" multiple hidden onchange={() => importiere(datei.files)} /></div>
 {#if leer}
   <main class="karte leer">
@@ -94,7 +94,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <ul class="liste karte" onkeydown={pfeil}>
     {#each liste ?? [] as x (x.id)}
-      <li><button class="reihe" aria-pressed={x === w} onclick={() => (wahl = x.id)}><span class="name">{fest(x.name)}<small>{gruppen.filter((g) => g.workouts.includes(x.id)).map((g) => g.name).join(', ')}</small></span><Profil bloecke={x.bloecke} mini /><b>{minuten(x.dauer_s)} min</b></button><button class="rund leise" aria-label="„{x.name}“ löschen" title="Löschen" onclick={() => (loeschen = x)}><Symbol name="muell" /></button></li>
+      <li><button class="reihe" aria-pressed={x === w} onclick={() => (wahl = x.id)}><span class="name">{fest(x.name)}<small>{gruppen.filter((g) => g.workouts.includes(x.id)).map((g) => g.name).join(', ')}</small></span><Profil bloecke={x.bloecke} mini /><b>{minuten(x.dauer_s)} min</b></button><button class="rund leise" data-maus aria-label="„{x.name}“ löschen" title="Löschen" onclick={() => (loeschen = x)}><Symbol name="muell" /></button></li>
     {/each}
   </ul>
   <section class="karte" aria-live="polite">

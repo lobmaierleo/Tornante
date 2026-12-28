@@ -1,12 +1,13 @@
 <script lang="ts">
   import { ARTEN, ganz, grad, minuten, MODI, prozent, stellwert, STELLNAME, strecke, tempo, uhr } from '../format';
   import { entsperre } from '../toene';
-  import type { Modus } from '../typen';
+  import type { Knopf, Modus } from '../typen';
   import { tu, z } from '../zustand.svelte';
   import Dialog from '../teile/Dialog.svelte';
   import Musik from '../teile/Musik.svelte';
   import Profil from '../teile/Profil.svelte';
   import Symbol from '../teile/Symbol.svelte';
+  import Taste from '../teile/Taste.svelte';
 
   const a = $derived(z.a!), f = $derived(a.fahrt!), imperial = $derived(a.profil.imperial);
   let mehr = $state(false), menue = $state(false), endet = $state(false), wurzel: HTMLDivElement;
@@ -14,12 +15,18 @@
   const fehlt = $derived(f.ziel_w != null && a.werte.leistung != null ? Math.abs(Math.round(f.ziel_w - a.werte.leistung)) : 0);
 
   const pause = () => { entsperre(); void tu(f.pausiert ? 'weiter' : 'pause'); };
-  const ueberspringe = () => void tu(f.workout ? 'ueberspringen' : 'runde');
+  // Der letzte Abschnitt ist das Ende der Fahrt, und das lässt sich nicht zurücknehmen: lieber fragen.
+  const ueberspringe = () => { if (f.workout && !f.danach) endet = true; else void tu(f.workout ? 'ueberspringen' : 'runde'); };
+  const zurueck = () => { if (f.zurueck) void tu('zurueckspringen'); };
   const stelle = (stufen: number) => void tu('stelle', { stufen });
   const schalte = (stufen: number) => void tu('schalte', { stufen });
   // Zeigt die App große Schalttasten, braucht die Leiste unten keine zweiten.
   const leiste = $derived(f.stellwert?.was === 'gang' ? null : f.stellwert);
   const extras = $derived(([['kerntemperatur', 'Körperkern'], ['hauttemperatur', 'Haut']] as const).filter(([g]) => a.profil.extras.includes(g) && a.werte[g] != null));
+  // Für alles ohne eigene Taste: anhalten, dann auswählen.
+  const waehlen = $derived<Knopf[][]>(f.pausiert ? [['z']] : [['a', 'z']]);
+  // Wo es keine Gänge gibt, verstellen + und − den Wert selbst, sonst nur die Pfeile links.
+  const stufe = (k: 'plus' | 'minus'): Knopf[][] => (f.schaltung ? [[k === 'plus' ? 'hoch' : 'runter'], ...waehlen] : k === 'plus' ? [['plus']] : [['minus'], ['b']]);
   const setze = (modus: Modus) => { menue = false; void tu('modus', { modus }); };
 
   $effect(() => { if (menue) wurzel.querySelector<HTMLButtonElement>('[role=menuitemradio][aria-checked=true]')?.focus(); });
@@ -29,7 +36,7 @@
     if (e.key === 'Escape' && menue) { menue = false; return; }
     const auf_knopf = e.target instanceof HTMLButtonElement;
     const tun: Record<string, () => void> = {
-      ArrowRight: ueberspringe, '+': () => stelle(1), '=': () => stelle(1), ArrowUp: () => stelle(1), '-': () => stelle(-1), ArrowDown: () => stelle(-1),
+      ArrowRight: ueberspringe, ArrowLeft: zurueck, '+': () => stelle(1), '=': () => stelle(1), ArrowUp: () => stelle(1), '-': () => stelle(-1), ArrowDown: () => stelle(-1),
       h: () => schalte(1), PageUp: () => schalte(1), r: () => schalte(-1), PageDown: () => schalte(-1),
       m: () => (menue = !menue), w: () => (mehr = !mehr), Escape: () => (endet = true),
     };
@@ -41,7 +48,7 @@
       return e.preventDefault();
     }
     const t = tun[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-    if (t && !(e.repeat && (e.key === ' ' || e.key === 'ArrowRight'))) { e.preventDefault(); t(); }
+    if (t && !(e.repeat && (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'ArrowLeft'))) { e.preventDefault(); t(); }
   }
 </script>
 
@@ -56,8 +63,8 @@
 
 <div class={['mitte', { ruht: f.pausiert, mitmusik: a.musik?.verbunden }]}>
   {#if f.schaltung}
-    <button class="platte gang leichter" disabled={f.schaltung.gang <= 1} aria-label="Leichterer Gang" aria-keyshortcuts="R" onclick={() => schalte(-1)}>−</button>
-    <button class="platte gang schwerer" disabled={f.schaltung.gang >= f.schaltung.gaenge} aria-label="Schwererer Gang" aria-keyshortcuts="H" onclick={() => schalte(1)}>+</button>
+    <button class="platte gang leichter" disabled={f.schaltung.gang <= 1} aria-label="Leichterer Gang" aria-keyshortcuts="R" onclick={() => schalte(-1)}>−<Taste wege={[['minus'], ['b']]} /></button>
+    <button class="platte gang schwerer" disabled={f.schaltung.gang >= f.schaltung.gaenge} aria-label="Schwererer Gang" aria-keyshortcuts="H" onclick={() => schalte(1)}>+<Taste wege={[['plus']]} /></button>
   {/if}
   <div class="gross {f.abweichung ?? ''}">{ganz(a.werte.leistung)}<span>W</span></div>
   <p class="zeile zielzeile">
@@ -84,7 +91,7 @@
     {#each extras as [g, titel]}<div class="wert"><b>{grad(a.werte[g])}<small>°C</small></b><span>{titel}</span></div>{/each}
   </div>
   <div class="mehrzeile">
-    <button class="link leise" aria-expanded={mehr} aria-keyshortcuts="W" onclick={() => (mehr = !mehr)}>{mehr ? 'Weniger Werte' : 'Mehr Werte'}</button>
+    <button class="link leise" data-mehr aria-expanded={mehr} aria-keyshortcuts="W" onclick={() => (mehr = !mehr)}>{mehr ? 'Weniger Werte' : 'Mehr Werte'}<Taste innen wege={waehlen} mal={3} /></button>
     {#if mehr}
       <dl>
         <div><dt>Ø Leistung</dt><dd>{ganz(f.gesamt.leistung)} W</dd></div>
@@ -107,12 +114,12 @@
 <div class="zeile zwischen steuer" bind:this={wurzel}>
   <div class="zeile">
     {#if leiste}
-      <button class="platte stufe" aria-label="{STELLNAME[leiste.was]} senken" aria-keyshortcuts="-" onclick={() => stelle(-1)}>−</button>
+      <button class="platte stufe" aria-label="{STELLNAME[leiste.was]} senken" aria-keyshortcuts="-" onclick={() => stelle(-1)}>−<Taste wege={stufe('minus')} /></button>
       <span class="stand" aria-label="{STELLNAME[leiste.was]} {stellwert(leiste)}">{stellwert(leiste)}</span>
-      <button class="platte stufe" aria-label="{STELLNAME[leiste.was]} erhöhen" aria-keyshortcuts="+" onclick={() => stelle(1)}>+</button>
+      <button class="platte stufe" aria-label="{STELLNAME[leiste.was]} erhöhen" aria-keyshortcuts="+" onclick={() => stelle(1)}>+<Taste wege={stufe('plus')} /></button>
     {/if}
     <div class="wahl">
-      <button class="platte" aria-haspopup="menu" aria-expanded={menue} aria-keyshortcuts="M" onclick={() => (menue = !menue)}><span class="nurvorlesen">Betriebsart</span>{MODI[f.modus][0]} <Symbol name="runter" /></button>
+      <button class="platte" data-modus aria-haspopup="menu" aria-expanded={menue} aria-keyshortcuts="M" onclick={() => (menue = !menue)}><span class="nurvorlesen">Betriebsart</span>{MODI[f.modus][0]} <Symbol name="runter" /><Taste wege={waehlen} mal={2} /></button>
       {#if menue}
         <div class="menue" role="menu" aria-label="Betriebsart">
           {#each f.modi as m}
@@ -121,10 +128,11 @@
         </div>
       {/if}
     </div>
-    <button class="haupt pause" aria-keyshortcuts="Space" onclick={pause}><Symbol name={f.pausiert ? 'start' : 'pause'} voll={!!f.pausiert} dick={!f.pausiert} />{f.pausiert ? 'Weiter' : 'Pause'}</button>
-    <button class="platte" aria-label={f.workout ? 'Überspringen' : 'Neue Runde'} aria-keyshortcuts="ArrowRight" onclick={ueberspringe}><Symbol name={f.workout ? 'weiter' : 'runde'} /><span class="lang">{f.workout ? 'Überspringen' : 'Runde'}</span></button>
+    <button class="haupt pause" aria-keyshortcuts="Space" onclick={pause}><Symbol name={f.pausiert ? 'start' : 'pause'} voll={!!f.pausiert} dick={!f.pausiert} />{f.pausiert ? 'Weiter' : 'Pause'}<Taste wege={[['a']]} /></button>
+    <button class="platte" aria-label={f.workout ? 'Überspringen' : 'Neue Runde'} aria-keyshortcuts="ArrowRight" onclick={ueberspringe}><Symbol name={f.workout ? 'weiter' : 'runde'} /><span class="lang">{f.workout ? 'Überspringen' : 'Runde'}</span><Taste wege={f.pausiert ? [['rechts']] : [['z'], ['rechts']]} /></button>
+    {#if f.zurueck}<button class="platte" data-zurueck aria-label="Zurück vor das Überspringen" aria-keyshortcuts="ArrowLeft" onclick={zurueck}><span class="spiegel"><Symbol name="weiter" /></span><span class="lang">Zurück</span><Taste wege={[['links'], ...waehlen]} mal={4} /></button>{/if}
   </div>
-  <button class="leise" aria-keyshortcuts="Escape" onclick={() => (endet = true)}>Beenden</button>
+  <button class="leise" data-ende aria-keyshortcuts="Escape" onclick={() => (endet = true)}>Beenden<Taste wege={waehlen} /></button>
 </div>
 
 {#if endet}
@@ -136,6 +144,8 @@
 
 <style>
   button { min-height: 60px; font-size: 20px; }
+  .steuer button { position: relative; }
+  .spiegel { display: grid; transform: scaleX(-1); }
   .kopf { font-size: 40px; font-weight: 600; font-stretch: 106%; letter-spacing: -0.02em; line-height: 1.1; }
   .mitte { text-align: center; position: relative; }
   .gang { position: absolute; top: clamp(20px, 6vh, 60px); width: 120px; height: 120px; padding: 0; font-size: 52px; border-radius: 14px; }

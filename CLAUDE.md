@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Tornante ist eine Trainings-App für Smarttrainer (macOS und Browser). Code, Kommentare, Oberfläche und Doku sind auf Deutsch, `README.md` und `CONTRIBUTING.md` auf Englisch, `README.de.md` mitpflegen.
+Tornante ist eine Trainings-App für Smarttrainer (macOS, Windows und Browser). Code, Kommentare, Oberfläche und Doku sind auf Deutsch, `README.md` und `CONTRIBUTING.md` auf Englisch, `README.de.md` mitpflegen.
 
 ## Befehle
 
@@ -14,12 +14,12 @@ Alles in `app/` ausführen. Fehlt `cargo` im PATH: `. ~/.cargo/env`.
 | Entwickeln, `localhost:5199` | `npm --prefix ui run dev` |
 | Gebaute Version, `localhost:5198` | `npm --prefix ui run preview` |
 | Typen prüfen, Warnungen sind Fehler | `npm --prefix ui run check` |
-| Alle Rust-Tests (macOS; sonst `-p kern`) | `cargo test --workspace --exclude kern-wasm` |
+| Alle Rust-Tests (macOS, Windows; sonst `-p kern`) | `cargo test --workspace --exclude kern-wasm` |
 | Ein Test | `cargo test -p kern <Name>`, Ablauftests mit `--test einheit <Name>` |
 | Kern nativ gegen WASM, Byte für Byte | `node pruefung/abgleich.mjs` |
 | Ganze Fahrt in Chrome, vorher bauen | `node pruefung/browser.mjs <Ordner>` |
-| Ganze Fahrt in der Mac-App | `pruefung/mac.sh <absoluter Ordner>` |
-| Mac-App bauen, nach der Oberfläche | `cd mac && ../ui/node_modules/.bin/tauri build` |
+| Ganze Fahrt in der App (Mac, Windows in Git-Bash) | `pruefung/mac.sh <absoluter Ordner>` |
+| App bauen, nach der Oberfläche | `cd mac && ../ui/node_modules/.bin/tauri build` |
 | Lizenzliste und Lizenztexte erneuern | `python3 pruefung/lizenzen.py` |
 | README-Bilder neu aufnehmen (ffmpeg) | `node pruefung/bilder.mjs` |
 
@@ -33,8 +33,8 @@ Alles in `app/` ausführen. Fehlt `cargo` im PATH: `. ~/.cargo/env`.
 
 **Wirkungen führt die Plattform aus** (verbinden, schreiben, speichern, Ton, wach bleiben):
 - Browser: `wasm/` (drei Funktionen, kein wasm-bindgen), `ui/src/plattform/browser.ts`, Web Bluetooth und IndexedDB.
-- Mac: `mac/src/main.rs` hält den Kern in einem eigenen Faden, unabhängig vom Fenster; `btleplug` und SQLite. `ui/src/plattform/mac.ts` reicht nur durch.
-- Spotify: nur Mac, `mac/src/musik.rs`; Logik und Demo-Nachbau in `kern/src/musik.rs`. Auf jeden Befehl muss genau ein `musik_stand` folgen.
+- App für Mac und Windows, beide in `mac/`: `mac/src/main.rs` hält den Kern in einem eigenen Faden, unabhängig vom Fenster; `btleplug` und SQLite. `ui/src/plattform/desktop.ts` reicht nur durch. Windows überschreibt Teile der Konfiguration in `tauri.windows.conf.json`; Listen wie `windows` ersetzt es ganz, also beide pflegen.
+- Spotify: nur in der App, `mac/src/musik.rs` und `musik_windows.rs`; Logik und Demo-Nachbau in `kern/src/musik.rs`. Auf jeden Befehl muss genau ein `musik_stand` folgen.
 - Eine neue Wirkung oder ein neuer Speicherzugriff muss auf beiden Seiten ankommen. Beide speichern dieselben Schlüssel-Wert-Tabellen.
 
 **Die Oberfläche (`ui/`)** zeigt `z.a` (die letzte Ansicht) und schickt Eingaben mit `tu(art, daten)` aus `zustand.svelte.ts`. Logik und Berechnungen gehören in den Kern. `typen.ts` spiegelt die Rust-Strukturen von Hand; beide zusammen ändern.

@@ -6,8 +6,8 @@ interface Tauri {
 }
 declare global { interface Window { __TAURI__?: Tauri } }
 
-/** Kern, Bluetooth, Uhr und SQLite laufen im Rust-Teil weiter, auch wenn das Fenster verdeckt ist. */
-export function mac(t: Tauri): Plattform {
+/** App für Mac und Windows: Kern, Bluetooth, Uhr und SQLite laufen im Rust-Teil weiter, auch wenn das Fenster verdeckt ist. */
+export function desktop(t: Tauri): Plattform {
   let zeige: (a: Ansicht) => void = () => {};
   const rufe = async (eingabe: object) => {
     const r = JSON.parse(await t.core.invoke<string>('aufruf', { eingabe: JSON.stringify(eingabe) })) as Ergebnis;
@@ -15,7 +15,7 @@ export function mac(t: Tauri): Plattform {
     return r;
   };
   return {
-    art: 'mac',
+    art: 'app',
     async starte(e) {
       zeige = e.ansicht;
       await t.event.listen<string>('ansicht', (x) => e.ansicht(JSON.parse(x.payload)));

@@ -52,3 +52,7 @@ button,.btn{padding:0 18px}
 }
 @media(prefers-reduced-motion:no-preference){.platte,.reihe,button{transition:background-color .15s}dialog[open]{animation:auf .18s ease-out}@keyframes auf{from{opacity:0;transform:translateY(12px)}}}
 @media(prefers-contrast:more){:root,:root[data-thema]{--linie:currentColor;--tinte2:var(--tinte);--karte:var(--voll)}}
+/* Bedienung mit dem Zwift Click (teile/Clickwahl.svelte): unten Platz für die Tastenhilfe; die Marke ersetzt den Fokusrahmen. */
+:root[data-clickwahl] .seite{padding-bottom:84px}
+:root[data-clickwahl] dialog{max-height:calc(100vh - 150px)}
+:root[data-clickwahl] :is(button,select,summary,input[type=checkbox]):focus-visible{outline-color:transparent}
