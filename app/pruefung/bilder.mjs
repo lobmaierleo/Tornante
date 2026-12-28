@@ -43,15 +43,6 @@ const weiter = () => taste('ArrowRight', 'ArrowRight', 39);
 const farbe = (value) => cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value }] });
 const groesse = (deviceScaleFactor) => cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor, mobile: false });
 const aufnahme = async (format, quality) => Buffer.from((await cdp('Page.captureScreenshot', { format, quality })).result.data, 'base64');
-async function bild(name, themen = ['light', 'dark']) {
-  await groesse(2);
-  for (const t of themen) {
-    await farbe(t);
-    await schlafe(500);
-    writeFileSync(`${ziel}/${name}-${t === 'light' ? 'hell' : 'dunkel'}.webp`, await aufnahme('webp', 88));
-  }
-  await farbe('light');
-}
 /** Einzelbilder sammeln und zu einem bewegten WebP verbinden. */
 function film(name, fps) {
   const ordner = `${tmp}/${name}`;
@@ -81,12 +72,9 @@ try {
   await taste('2');
   await bis(/ZWO importieren.*max 5 × 4/);
   await js(`[...document.querySelectorAll('.liste .reihe')].find(b=>/max 5 × 4/.test(b.innerText.replace(/\\s+/g,' '))).click()`);
-  await bild('workouts', ['light']);
   await taste('1');
   await bis(/Losfahren/);
   await schlafe(1300);
-  await bild('start');
-  await groesse(1);
   await eingabe();
   await bis(/Einfahren noch/);
   await schlafe(6000);
@@ -94,14 +82,10 @@ try {
   const fahrt = film('fahrt', 12);
   for (let i = 0, t0 = Date.now(); i < 130; i++) { await fahrt.nimm(); await schlafe(Math.max(0, t0 + (i + 1) * 150 - Date.now())); }
   await bis(/Intervall \d von 5.*im Ziel/);
-  await schlafe(3000);
-  await bild('fahrt');
   for (let i = 0; i < 3; i++) await weiter().then(() => schlafe(4000));
   await taste('Escape', 'Escape', 27);
   await klick('Beenden');
   await bis(/gespeichert.*Ø Leistung/);
-  await schlafe(1300);
-  await bild('zusammenfassung', ['light']);
   await klick('Fertig');
 
   // Editor: einen Block in Zeitlupe ziehen
@@ -131,23 +115,7 @@ try {
   const [dx, dy] = await js(`(()=>{const p=(${knopf}).getBoundingClientRect(),f=document.querySelector('.flaeche').getBoundingClientRect();return [f.right-20-p.left-p.width/2,f.top+140-p.top-p.height/2]})()`);
   await ziehe(knopf, 0.5, 0.5, dx, dy);
   await js(`document.getElementById('zeiger').remove()`);
-  await bild('editor', ['light']);
-  await taste('Escape', 'Escape', 27);
-  await klick('Abbrechen').catch(() => {});
-  await klick('Verwerfen').catch(() => {});
 
-  // Anleitung für Zwift Cog und Click
-  await cdp('Page.navigate', { url: ADRESSE });
-  await bis(/Trainer verbunden/);
-  await taste('g');
-  await klick('Verbinden');
-  await klick('Verbinden');
-  await bis(/rechts Lenkertasten, verbunden/);
-  await klick('Schließen');
-  await bis(/1 von 4/);
-  await klick('Weiter');
-  for (const k of ['+', '+', '+']) { await js(`[...document.querySelectorAll('dialog[open] g[role=button]')].find(g=>g.getAttribute('aria-label')==='Demo-Taste ${k}').dispatchEvent(new MouseEvent('click',{bubbles:true}))`); await schlafe(250); }
-  await bild('click', ['light']);
   await Promise.all([fahrt.fertig(), editor.fertig()]); // erst jetzt, sonst liefe die Fahrt weiter
   console.log(`Bilder in ${ziel}`);
 } catch (e) {

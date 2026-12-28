@@ -4,11 +4,9 @@
   import { tu, z, type Seite } from '../zustand.svelte';
   import { tasten, ZEICHEN } from './click';
   /** Bedient Seiten und Dialoge mit dem Zwift Click: Eine Marke wandert von Knopf zu Knopf, A drückt ihn.
-      Beim Fahren gehören die Tasten dem Rad, dort gilt das erst in der Pause nach Z (`click.auswahl`). Im Workout-Editor ist es aus, dort arbeitet man mit Maus und Tastatur. */
+      Beim Fahren gehören die Tasten dem Rad, dort gilt das nur in Menüs und Rückfragen (`click.auswahl`). Im Workout-Editor ist es aus, dort arbeitet man mit Maus und Tastatur. */
   const a = $derived(z.a!), da = $derived(tasten(a.click));
   const an = $derived(da.has('a') && !z.anleitung && (a.fahrt ? !!a.click?.auswahl : z.seite !== 'editor'));
-  /** Z springt in der Pause durch diese Knöpfe, in der Reihenfolge ihrer Zeichen in Fahrt.svelte (Z, 2× Z, 3× Z …). */
-  const PAUSE = ['[data-ende]', '[data-modus]', '[data-mehr]', '[data-zurueck]'];
   const REIHE: Seite[] = ['start', 'workouts', 'verlauf'];
   // `data-maus`: Datei- und Gerätewahl verlangen einen echten Mausklick; die Papierkörbe der Liste hielten beim Blättern auf, „Löschen“ steht auch daneben.
   const ZIELE = 'button:not(:disabled):not([data-maus]), select, summary, input[type=checkbox]';
@@ -16,7 +14,7 @@
   // Das gewählte Workout in der Liste: Dort beginnt die Auswahl, A führt weiter zu „Losfahren“ und B wieder her.
   const LISTE = '.reihe[aria-pressed=true]';
 
-  let flaeche = $state<HTMLDivElement>(), marke = $state<{ x: number; y: number; b: number; h: number } | null>(null), imDialog = $state(false), zurueckGeht = $state(true);
+  let flaeche = $state<HTMLDivElement>(), marke = $state<{ x: number; y: number; b: number; h: number } | null>(null), blaettert = $state(false), zurueckGeht = $state(true);
   let el: HTMLElement | null = null, wurzel: Element | null = null, ort = '', offenBis = 0;
   const gemerkt = new WeakMap<Element, HTMLElement>();
 
@@ -26,7 +24,7 @@
   function erstes(alle: HTMLElement[]) {
     const mit = (s: string) => alle.find((e) => e.matches(s));
     // In Rückfragen ohne Hauptknopf ist die harmlose Antwort die Platte. Unter „Geräte“ soll A nichts trennen.
-    return (a.fahrt && mit('[data-ende]')) || mit('[role=menuitemradio][aria-checked=true]') || mit(LISTE) || mit('.haupt') || (oberste() instanceof HTMLDialogElement && (mit('.akzent') || mit('.platte'))) || alle.find((e) => !e.closest('header') && !e.matches('.rund')) || alle[0] || null;
+    return mit('[role=menuitemradio][aria-checked=true]') || mit(LISTE) || mit('.haupt') || (oberste() instanceof HTMLDialogElement && (mit('.akzent') || mit('.platte'))) || alle.find((e) => !e.closest('header') && !e.matches('.rund')) || alle[0] || null;
   }
   function setze(e: HTMLElement | null) {
     el = e;
@@ -36,7 +34,10 @@
     e.scrollIntoView({ block: 'nearest' });
   }
   function pruefe() {
-    const w = oberste(), o = `${!!a.fahrt} ${z.seite} ${z.einheit}`;
+    const w = oberste();
+    // Das Menü ist gerade zugegangen, der Kern weiß es gleich auch.
+    if (a.fahrt && w === document.getElementById('app')) { el = wurzel = null; marke = null; return; }
+    const o = `${!!a.fahrt} ${z.seite} ${z.einheit}`;
     if (w !== wurzel || o !== ort || !el || !sichtbar(el) || !w.contains(el) || el.matches(':disabled')) {
       const alt = o === ort ? gemerkt.get(w) : null;
       wurzel = w; ort = o;
@@ -48,8 +49,8 @@
     }
     // Listen kommen kurz nach der Seite an. Solange niemand gedrückt hat, rückt die Marke noch auf den richtigen Anfang.
     if (performance.now() < offenBis) { const e = erstes(ziele()); if (e !== el) setze(e); }
-    imDialog = w instanceof HTMLDialogElement;
     zurueckGeht = w instanceof HTMLDialogElement ? !!w.querySelector('.kopf .rund') : z.seite !== 'start' || !!a.fahrt;
+    blaettert = w === document.getElementById('app') && REIHE.includes(z.seite);
     const r = el?.getBoundingClientRect();
     marke = r ? { x: r.left, y: r.top, b: r.width, h: r.height } : null;
   }
@@ -70,6 +71,12 @@
     const alle = ziele();
     if (alle.length) setze(alle[(alle.indexOf(el!) + n + alle.length) % alle.length]);
   }
+  /** ← und → wechseln die Seite; in Menüs und Rückfragen gibt es keine, dort wählen sie. */
+  function blaettere(n: number) {
+    pruefe();
+    if (blaettert) z.seite = REIHE[(REIHE.indexOf(z.seite) + n + REIHE.length) % REIHE.length];
+    else weiter(n);
+  }
   function druecke() {
     pruefe();
     offenBis = 0;
@@ -86,7 +93,6 @@
     const w = oberste();
     if (w instanceof HTMLDialogElement) w.dispatchEvent(new Event('cancel', { cancelable: true }));
     else if (w.matches('[role=menu]')) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    else if (a.fahrt) void tu('click_auswahl', { an: false });
     else if (z.seite === 'einheit') document.querySelector<HTMLElement>('.fuss .haupt')?.click();
     else {
       const liste = z.seite === 'workouts' && !el?.matches('.reihe') ? ziele().find((e) => e.matches(LISTE)) : null;
@@ -94,15 +100,7 @@
     }
   }
   const wirke: Partial<Record<Knopf, () => void>> = {
-    plus: () => weiter(1), runter: () => weiter(1), rechts: () => weiter(1), minus: () => weiter(-1), hoch: () => weiter(-1), links: () => weiter(-1), a: druecke, b: zurueck,
-    z: () => {
-      pruefe();
-      if (wurzel !== document.getElementById('app')) return;
-      if (!a.fahrt) { z.seite = REIHE[(REIHE.indexOf(z.seite) + 1) % REIHE.length]; return; }
-      const da = PAUSE.map((s) => document.querySelector<HTMLElement>(s)).filter((e) => !!e);
-      offenBis = 0;
-      setze(da[(da.indexOf(el!) + 1) % da.length]);
-    },
+    plus: () => weiter(1), runter: () => weiter(1), rechts: () => blaettere(1), minus: () => weiter(-1), hoch: () => weiter(-1), links: () => blaettere(-1), a: druecke, b: zurueck,
   };
 
   // Die Zähler des Kerns zeigen auch sehr kurze Drücke. Was vor dem Einschalten geschah, zählt nicht.
@@ -119,7 +117,7 @@
   const hilfe = $derived<[Knopf[], string][]>([
     [da.has('minus') ? ['minus', 'plus'] : ['plus'], 'Wählen'], [['a'], 'Drücken'],
     ...(zurueckGeht ? [[['b'], 'Zurück'] as [Knopf[], string]] : []),
-    ...(!imDialog ? [[['z'], a.fahrt ? 'Weiterspringen' : 'Nächste Seite'] as [Knopf[], string]] : []),
+    ...(blaettert && da.has('links') ? [[['links', 'rechts'], 'Seite'] as [Knopf[], string]] : []),
   ]);
 </script>
 

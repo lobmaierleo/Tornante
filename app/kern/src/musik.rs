@@ -1,11 +1,9 @@
-//! Spotify auf diesem Rechner: was gerade läuft, die Befehle dafür und die Musiktasten am Click.
+//! Spotify auf diesem Rechner: was gerade läuft und die Befehle dafür.
 //! Rechnet mit der Uhrzeit statt mit der Fahrzeit, denn Musik läuft auch in der beschleunigten Demo normal schnell.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-/// So lange steuern die Tasten am Click nach dem letzten Druck die Musik.
-pub const TASTEN_MS: f64 = 5000.0;
 /// Nach einem Befehl braucht Spotify einen Moment, bis der neue Titel dasteht.
 const NACHFRAGE_MS: f64 = 400.0;
 /// Bilder nur von Spotifys eigenen Servern oder, unter Windows, aus der App selbst.
@@ -77,7 +75,6 @@ pub struct Musik {
     naechste_frage: f64,
     /// Zuletzt ging ein Befehl hinaus, dessen Folge sich erst gleich zeigt.
     befohlen: bool,
-    tasten_bis: f64,
 }
 impl Musik {
     pub fn takt(&mut self, jetzt: f64) -> Option<Befehl> {
@@ -148,14 +145,6 @@ impl Musik {
         (s.position_s + lief).clamp(0.0, s.titel.as_ref().map_or(0.0, |t| t.dauer_s.max(0.0)))
     }
 
-    pub fn tasten_an(&self, jetzt: f64) -> bool {
-        // Springt die Uhr zurück, soll der Click nicht in der Musik hängen bleiben.
-        let rest = self.tasten_bis - jetzt;
-        rest > 0.0 && rest <= TASTEN_MS
-    }
-    pub fn tasten(&mut self, an: bool, jetzt: f64) {
-        self.tasten_bis = if an { jetzt + TASTEN_MS } else { 0.0 };
-    }
     pub fn ansicht(&self, jetzt: f64) -> Value {
         let s = self.stand.as_ref();
         json!({
@@ -163,7 +152,6 @@ impl Musik {
             "titel": s.and_then(|s| s.titel.as_ref()),
             "position_s": self.position(jetzt),
             "lautstaerke": s.map_or(0, |s| s.lautstaerke),
-            "tasten": self.tasten_an(jetzt),
         })
     }
 }
@@ -256,11 +244,5 @@ mod tests {
         assert!(erlaubt("https://i.scdn.co/image/ab67") && erlaubt("https://image-cdn-ak.spotifycdn.com/image/ab"));
         assert!(erlaubt("http://huelle.localhost/3") && !erlaubt("http://huelle.localhost.example.com/3"));
         assert!(!erlaubt("http://i.scdn.co/image/ab") && !erlaubt("https://i.scdn.co.example.com/x") && !erlaubt("https://example.com/i.scdn.co"));
-    }
-    #[test]
-    fn tasten_enden_von_selbst() {
-        let mut m = Musik::default();
-        m.tasten(true, 1000.0);
-        assert!(m.tasten_an(5900.0) && !m.tasten_an(6000.0) && !m.tasten_an(-9e9));
     }
 }
