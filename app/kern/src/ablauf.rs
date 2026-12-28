@@ -66,9 +66,6 @@ impl Ablauf {
     pub fn ueberspringe(&mut self) -> Schritt {
         self.naechster_block()
     }
-    pub fn im_letzten(&self) -> bool {
-        self.block + 1 >= self.workout.bloecke.len()
-    }
     pub fn aendere_intensitaet(&mut self, um: i32) {
         self.intensitaet = (self.intensitaet as i32).saturating_add(um).clamp(*INTENSITAET.start(), *INTENSITAET.end()) as u16;
     }

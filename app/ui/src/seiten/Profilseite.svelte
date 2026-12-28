@@ -12,11 +12,12 @@
 
   async function sichere() {
     geaendert = false;
-    if ([p.ftp, p.gewicht_kg, p.radumfang_mm, ...p.zonen].some((x) => !Number.isFinite(x))) {
+    if ([p.ftp, p.gewicht_kg, p.radumfang_mm, p.mittel_s, ...p.zonen].some((x) => !Number.isFinite(x))) {
       p = structuredClone(z.a!.profil);
       return melde('Ohne Zahl geht es nicht. Der alte Wert gilt weiter.', true);
     }
     p.radumfang_mm = Math.round(p.radumfang_mm);
+    p.mittel_s = Math.round(p.mittel_s);
     p.zonen = p.zonen.map(Math.round);
     // Das Thema kann inzwischen oben umgeschaltet worden sein.
     const r = await tu('profil', { profil: $state.snapshot(p) });
@@ -38,6 +39,7 @@
       <h2>Einstellungen</h2>
       <label>Einheiten<select class="feld" bind:value={p.imperial}><option value={false}>Kilometer und Kilogramm</option><option value={true}>Meilen und Pfund</option></select></label>
       <label>Darstellung<select class="feld" bind:value={p.thema}><option value="system">Wie das System</option><option value="hell">Hell</option><option value="dunkel">Dunkel</option></select></label>
+      <label>Leistung glätten, in Sekunden<input class="feld" type="number" min="1" max="30" inputmode="numeric" bind:value={p.mittel_s} /><small>3 reagiert schnell, 10 zeigt eine ruhige Zahl. Möglich sind 1 bis 30. Aufgezeichnet wird immer jede Sekunde.</small></label>
       <label class="haken"><input type="checkbox" bind:checked={p.toene} />Signalton vor dem Intervallwechsel</label>
       <fieldset><legend>Beim Fahren anzeigen, wenn ein Sensor es misst</legend>
         <label class="haken"><input type="checkbox" value="kerntemperatur" bind:group={p.extras} />Körperkerntemperatur</label>

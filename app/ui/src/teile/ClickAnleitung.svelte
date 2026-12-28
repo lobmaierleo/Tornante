@@ -3,7 +3,7 @@
   import type { Knopf } from '../typen';
   import { zone } from '../zonen';
   import { tu, z } from '../zustand.svelte';
-  import { LINKS, RECHTS, tasten, ZEICHEN } from './click';
+  import { funktion, LINKS, RECHTS, tasten, TUT, ZEICHEN } from './click';
   import Clickteil from './Clickteil.svelte';
   import Dialog from './Dialog.svelte';
   import Symbol from './Symbol.svelte';
@@ -14,10 +14,10 @@
   // Fällt der Click mittendrin aus, bleibt das Bild stehen.
   let zweiteilig = $state(z.a?.click?.zweiteilig ?? z.a?.geraete.some((g) => g.click && g.dienste.includes(0xfc82)) ?? false);
   $effect(() => { if (c) zweiteilig = c.zweiteilig; });
-  const gesperrt = $derived(!!c?.teile.some((t) => t.gesperrt));
+  const gesperrt = $derived(!!c?.teile.some((t) => t.gesperrt)), leichterTaste = $derived(c?.belegung.leichter ?? 'minus');
   const fehlt = $derived(zweiteilig && c && c.teile.length === 1 ? (c.teile[0].seite === 'links' ? 'rechte' : c.teile[0].seite === 'rechts' ? 'linke' : 'zweite') : null);
 
-  const titel = $derived(['Kette einmal gerade stellen', 'Am Lenker schalten', ...(zweiteilig ? ['Was die anderen Tasten tun'] : []), 'So wirkt es im Training']);
+  const titel = $derived(['Kette einmal gerade stellen', 'Am Lenker schalten', ...(zweiteilig ? ['Jede Taste tut genau eines'] : []), 'So wirkt es im Training']);
   let seite = $state(0);
   const letzte = $derived(seite === titel.length - 1), was = $derived(!zweiteilig && seite === 2 ? 3 : seite);
 
@@ -35,15 +35,15 @@
     if (blaettert && k === 'a' && !a.fahrt) return letzte ? zu() : geh(seite + 1);
     setTimeout(() => (blitz = new Set([...blitz].filter((x) => x !== k))), 350);
     probiert = new Set([...probiert, k]);
-    const um = k === 'plus' ? 1 : k === 'minus' || k === 'b' ? -1 : 0;
+    const tut = funktion(c, k), um = tut === 'schwerer' ? 1 : tut === 'leichter' ? -1 : 0;
     if (um) {
       gang = Math.min(GAENGE, Math.max(1, gang + um));
       prozent = Math.min(150, Math.max(50, prozent + um * 5));
       if (was === 1) { if (um > 0) schwerer = true; else leichter = true; }
-    } else if (k === 'y') { gang = MITTE; prozent = 100; }
+    }
   }
   const tippe = $derived(a.demo && c ? (k: Knopf) => void tu('demo_click', { knopf: k }) : undefined);
-  const ruft = $derived<Knopf[]>(was !== 1 ? [] : !schwerer ? ['plus'] : !leichter ? [gesperrt && zweiteilig ? 'b' : 'minus'] : []);
+  const ruft = $derived<Knopf[]>(was !== 1 ? [] : !schwerer ? ['plus'] : !leichter ? [leichterTaste] : []);
   const blaettert = $derived(tasten(c).has('a') && (was !== 2 || probiert.has('a')));
   const zu = () => (z.anleitung = false);
   let inhalt: HTMLDivElement;
@@ -78,7 +78,7 @@
         <li>Fass die Schaltung am Rad danach nicht mehr an.</li>
       </ol>
     {:else if was === 1}
-      <p aria-live="polite">{#if !c}Drück eine Taste am Click, damit er aufwacht.{:else if schwerer && leichter}Das war’s schon. Drück ruhig noch ein paar Mal.{:else if !schwerer}Drück jetzt <b>+</b> am Lenker.{:else}Und jetzt <b>{gesperrt && zweiteilig ? 'B' : '−'}</b>.{/if}{#if tippe}{' '}In der Demo tippst du auf die Tasten im Bild.{/if}</p>
+      <p aria-live="polite">{#if !c}Drück eine Taste am Click, damit er aufwacht.{:else if schwerer && leichter}Das war’s schon. Drück ruhig noch ein paar Mal.{:else if !schwerer}Drück jetzt <b>+</b> am Lenker.{:else}Und jetzt <b>{ZEICHEN[leichterTaste]}</b>.{/if}{#if tippe}{' '}In der Demo tippst du auf die Tasten im Bild.{/if}</p>
       <svg class="lenker" viewBox="0 0 860 300" role={tippe ? undefined : 'img'} aria-label={zweiteilig ? 'Lenker von vorn: Minus sitzt links, Plus rechts' : 'Lenker von vorn mit dem Click neben dem Vorbau'}>
         <path class="rohr" d="M120 276 C70 262 74 190 118 160 C150 138 176 128 220 128 H640 C684 128 710 138 742 160 C786 190 790 262 740 276" />
         <rect class="vorbau" x="396" y="104" width="68" height="48" rx="14" />
@@ -101,17 +101,17 @@
         <li class={{ ok: leichter }}><Symbol name={leichter ? 'haken' : 'leer'} />Leichter geschaltet</li>
       </ul>
     {:else if was === 2}
-      <p>Drück jede Taste einmal, sie leuchtet hier auf.</p>
+      <p>{c?.nur_rechts ? 'Solange nur der rechte Teil geht, übernimmt er das Wichtigste.' : 'Beim Fahren bleibt die Belegung immer gleich, und jeder Knopf auf dem Bildschirm zeigt seine Taste.'} Drück jede einmal, sie leuchtet hier auf.</p>
       <div class="belegung">
         {#each [['links', LINKS], ['rechts', RECHTS]] as const as [teil, tasten]}
-          <section>
+          {const aus = $derived(teil === 'links' && !!c?.nur_rechts)}
+          <section class={{ aus }}>
             <svg viewBox="0 0 160 220" role={tippe ? undefined : 'img'} aria-label={teil === 'links' ? 'Linker Teil' : 'Rechter Teil'}><Clickteil {teil} {an} {tippe} /></svg>
-            <dl>{#each tasten as [k, text]}<div class={{ an: an.has(k) }}><dt>{ZEICHEN[k]}</dt><dd>{k === 'y' && a.musik?.verbunden ? 'Musik, zweimal: zurück auf Mitte' : text}{#if probiert.has(k)}<Symbol name="haken" />{/if}</dd></div>{/each}</dl>
+            {#if aus}<p>{gesperrt ? 'Von Zwift gesperrt' : 'Nicht verbunden'}</p>{:else}<dl>{#each tasten as k}{const tut = $derived(funktion(c, k))}<div class={{ an: an.has(k) }}><dt>{ZEICHEN[k]}</dt><dd><span>{tut ? TUT[tut] : ''}{#if tut === 'modus'}<small>ERG, Steigung, Widerstand</small>{/if}{#if (tut === 'musik' || tut === 'titel') && !a.musik?.verbunden}<small>sobald Spotify verbunden ist</small>{/if}{#if tut === 'ueberspringen'}<small>frei gefahren: neue Runde</small>{/if}</span>{#if probiert.has(k)}<Symbol name="haken" />{/if}</dd></div>{/each}</dl>{/if}
           </section>
         {/each}
       </div>
-      {#if a.musik?.verbunden}<p class="klein">Beim Fahren schaltet Y für fünf Sekunden auf Spotify um: A Play und Pause, Z nächster, B voriger Titel, + und − Lautstärke. Danach schalten die Tasten wieder.</p>{/if}
-      <p class="klein">An jedem Knopf steht, welche Taste ihn drückt. Für alles andere halte mit A an und drück Z, bis der richtige Knopf markiert ist. A drückt ihn. Genauso bedienst du die Seiten vor und nach der Fahrt.</p>
+      <p class="klein">Ist ein Menü oder eine Rückfrage offen, gilt überall dasselbe: <b>+</b> {c?.nur_rechts ? '' : 'und − '}wählt, <b>A</b> drückt, <b>B</b> geht zurück. So bedienst du auch die Seiten vor und nach der Fahrt.</p>
     {:else}
       <p>Drück + und − und schau, was sich bewegt.</p>
       <div class="paar">
@@ -133,14 +133,14 @@
 
     {#if fehlt && was !== 0}<p class="hinweis"><Symbol name="warnung" /><span>Der {fehlt} Teil ist noch nicht verbunden. Drück dort eine Taste und verbinde ihn unter „Geräte“. <button class="link" onclick={() => { zu(); z.geraeteOffen = true; }}>Geräte öffnen</button></span></p>{/if}
     {#if zweiteilig && (was === 2 || (gesperrt && was === 1))}
-      <p class="hinweis"><Symbol name="warnung" /><span>{gesperrt ? 'Der linke Teil ist gerade gesperrt.' : 'Links reagiert nicht?'} Zwift gibt ihn immer nur für etwa einen Tag frei. Verbinde ihn kurz in der Zwift-App und schließ sie wieder. Ohne das schaltest du rechts mit B leichter.</span></p>
+      <p class="hinweis"><Symbol name="warnung" /><span>{gesperrt ? 'Der linke Teil ist gerade gesperrt.' : 'Links reagiert nicht?'} Zwift gibt ihn immer nur für etwa einen Tag frei. Verbinde ihn kurz in der Zwift-App und schließ sie wieder. Bis dahin schaltest du rechts mit B leichter und überspringst mit Z.</span></p>
     {/if}
   </div>
   <div class="zeile fuss">
     <span class="leise">{seite + 1} von {titel.length}</span>
     {#if seite}<button class="platte" onclick={() => geh(seite - 1)}>Zurück</button>{/if}
     <!-- svelte-ignore a11y_autofocus -->
-    <button class="haupt" autofocus onclick={() => (letzte ? zu() : geh(seite + 1))}>{letzte ? 'Fertig' : 'Weiter'}{#if blaettert && !a.fahrt}<Taste innen wege={[['a']]} />{/if}</button>
+    <button class="haupt" autofocus onclick={() => (letzte ? zu() : geh(seite + 1))}>{letzte ? 'Fertig' : 'Weiter'}{#if blaettert && !a.fahrt}<Taste innen knopf="a" />{/if}</button>
   </div>
 </Dialog>
 </div>
@@ -178,11 +178,13 @@
   .erledigt .ok { color: var(--tinte); }
   .belegung { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .belegung section { display: grid; grid-template-columns: 130px 1fr; gap: 18px; align-items: center; background: var(--platte); border-radius: 14px; padding: 18px; }
+  .belegung .aus svg { opacity: .4; }
   .belegung svg { --platte: var(--blass); }
   dl { margin: 0; font-size: 17px; }
   dl div { display: grid; grid-template-columns: 34px 1fr; align-items: center; min-height: 46px; border-radius: 7px; padding: 0 8px; }
   dl .an { background: var(--tinte); color: var(--gegen); }
   dt { font-weight: 650; font-size: 19px; }
+  dd small { display: block; font-size: 15px; opacity: .75; }
   dd { margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; line-height: 1.25; }
   .kachel { display: flex; flex-direction: column; gap: 14px; }
   .kachel h3 { font-size: 20px; font-weight: 600; }

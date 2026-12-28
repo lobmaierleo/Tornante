@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import type { Geraet, Groesse, Musik } from '../typen';
   import { MAC, melde, plattform, tu, z } from '../zustand.svelte';
-  import { RECHTS, ZEICHEN } from './click';
+  import { LINKS, RECHTS, ZEICHEN } from './click';
   import Dialog from './Dialog.svelte';
   import Symbol from './Symbol.svelte';
 
@@ -98,7 +98,7 @@
     {#if a.musik.verbunden && a.musik.lage === 'verweigert'}
       <p class="hinweis">Schalte in den Systemeinstellungen unter „Datenschutz & Sicherheit“, „Automation“ bei Tornante „Spotify“ ein.</p>
     {:else if a.musik.verbunden}
-      <p class="hinweis">Der Player erscheint beim Fahren.{#if a.click}{' '}Drück am Click Y, dann steuern die Tasten für fünf Sekunden die Musik: A Play und Pause, Z nächster, B voriger Titel, + und − Lautstärke.{/if}</p>
+      <p class="hinweis">Der Player erscheint beim Fahren.{#if a.click && !a.click.nur_rechts}{' '}Am Click schaltet Y die Musik an und aus, Z zum nächsten Titel.{/if}</p>
     {:else}
       <p class="hinweis">Steuert die Spotify-App auf diesem Rechner, ohne Anmeldung.{#if MAC}{' '}macOS fragt einmal, ob Tornante das darf.{/if}</p>
     {/if}
@@ -129,7 +129,7 @@
       <button class="klein" onclick={() => tu('demo_stillstand', { sekunden: 20 })}>Nicht treten</button>
       <button class="klein" onclick={() => tu('demo_tasten', { tasten: [1] })}>Lenkertaste: hochschalten</button>
       <button class="klein" onclick={() => tu('demo_tasten', { tasten: [2] })}>Lenkertaste: runterschalten</button>
-      {#if a.click && a.fahrt}{#each RECHTS as [k]}<button class="klein" onclick={() => tu('demo_click', { knopf: k })}>Click: {ZEICHEN[k]}</button>{/each}{/if}
+      {#if a.click && a.fahrt}{#each [...LINKS, ...RECHTS] as k}<button class="klein" onclick={() => tu('demo_click', { knopf: k })}>Click: {ZEICHEN[k]}</button>{/each}{/if}
       {#if a.click}<button class="klein" onclick={() => tu('demo_click', { knopf: null, gesperrt: !a.click?.teile.some((t) => t.gesperrt) })}>Linken Click {a.click.teile.some((t) => t.gesperrt) ? 'freigeben' : 'sperren'}</button>{/if}
     {/if}
   </div>

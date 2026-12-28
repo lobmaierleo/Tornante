@@ -20,33 +20,39 @@ export interface Kennzahlen {
 export interface Profil {
   eingerichtet: boolean; ftp: number; gewicht_kg: number; zonen: number[]; imperial: boolean; toene: boolean;
   thema: 'system' | 'hell' | 'dunkel'; radumfang_mm: number; extras: Groesse[]; click_erklaert: boolean;
+  /** Die angezeigte Leistung ist der Mittelwert über so viele Sekunden. */ mittel_s: number;
 }
 export interface Geraet {
   id: string; name: string; zustand: 'getrennt' | 'verbindet' | 'verbunden'; gewollt: boolean; auswahl_noetig: boolean;
   trainer: boolean; click: boolean; dienste: number[]; puls: number | null; leistung: number | null;
 }
 export type Knopf = 'plus' | 'minus' | 'a' | 'b' | 'y' | 'z' | 'links' | 'hoch' | 'rechts' | 'runter';
+export type Funktion = 'schwerer' | 'leichter' | 'pause' | 'ueberspringen' | 'zurueck' | 'beenden' | 'modus' | 'werte' | 'musik' | 'titel';
 /** Verbundener Zwift Click; `neu`: Die Anleitung wurde noch nicht gezeigt. */
 export interface Click {
-  /** In der Pause wählen die Tasten Knöpfe auf dem Bildschirm, statt zu schalten. */
+  /** Ein Menü oder eine Rückfrage ist offen: Die Tasten wählen dort, statt aufs Rad zu wirken. */
   auswahl: boolean;
+  /** Welche Taste beim Fahren was tut. */
+  belegung: Partial<Record<Funktion, Knopf>>;
+  /** Der linke Teil fehlt oder ist gesperrt, rechts gilt eine Ersatzbelegung. */
+  nur_rechts: boolean;
   neu: boolean; zweiteilig: boolean; gedrueckt: Knopf[]; zaehler: Partial<Record<Knopf, number>>;
   teile: { id: string; seite: 'links' | 'rechts' | null; bereit: boolean; gesperrt: boolean; batterie: number | null }[];
 }
 export interface Stellwert { was: 'intensitaet' | 'leistung' | 'steigung' | 'widerstand' | 'gang'; wert: number }
 export interface Fahrt {
   name: string; workout: Workout | null; ftp: number; pausiert: null | 'nutzer' | 'trainer_getrennt' | 'steuerfehler' | 'unterbrochen' | 'wiederhergestellt' | 'stillstand';
-  zeit_s: number; titel: string; rest_s: number | null; /** Es wurde übersprungen, „Zurück“ geht. */ zurueck: boolean; block: number | null; position_s: number | null; spur: [number, number][] | null;
+  zeit_s: number; titel: string; rest_s: number | null; /** Das Workout ist zu Ende, es geht frei weiter. */ geschafft: boolean; /** Es wurde übersprungen, „Zurück“ geht. */ zurueck: boolean; block: number | null; position_s: number | null; spur: [number, number][] | null;
   danach: { art: Blockart; dauer_s: number; watt: number | null; steigung: number | null } | null; text: string | null; ziel_tf: number | null; ziel_w: number | null;
   ziel_steigung: number | null; schaltung: { gang: number; gaenge: number; neutral: number } | null;
   abweichung: null | 'im_ziel' | 'zu_hoch' | 'zu_niedrig'; modus: Modus; modi: Modus[]; stellwert: Stellwert | null;
   steuert: boolean; trainer_da: boolean; runde: { nr: number; dauer_s: number; leistung: number | null }; gesamt: Kennzahlen;
   zone: number | null; watt_pro_kg: number | null; hinweise: string[];
 }
-/** Spotify auf diesem Rechner; `lage` ist null, bis die erste Antwort da ist, `tasten`: Der Click steuert gerade die Musik. */
+/** Spotify auf diesem Rechner; `lage` ist null, bis die erste Antwort da ist. */
 export interface Musik {
   verbunden: boolean; lage: null | 'fehlt' | 'aus' | 'verweigert' | 'leer' | 'pause' | 'laeuft';
-  titel: { name: string; interpret: string; bild: string | null; dauer_s: number } | null; position_s: number; lautstaerke: number; tasten: boolean;
+  titel: { name: string; interpret: string; bild: string | null; dauer_s: number } | null; position_s: number; lautstaerke: number;
 }
 export interface Ansicht {
   /** Null, wo es keine Spotify-Steuerung gibt (Browser). */
