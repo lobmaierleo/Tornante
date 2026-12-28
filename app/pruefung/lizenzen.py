@@ -61,7 +61,7 @@ for i in sorted(mac | web, key=lambda i: pakete[i]["name"]):
         ohne.append(f"{p['name']} {p['version']}, {p['license']}, {', '.join(p['authors']) or 'ohne Angabe'}, {p['repository'] or 'https://crates.io/crates/' + p['name']}")
 for n, v, _ in npm: sammle(f"{n} {v}", f"ui/node_modules/{n}")
 linie = "\n\n" + "=" * 80 + "\n"
-sammlung = ["Tornante steht unter der GNU AGPL 3.0: https://github.com/lobmaierleo/tornante\n\nEs enthält die folgenden Pakete. Ihr unveränderter Quelltext liegt auf https://crates.io und https://www.npmjs.com.",
+sammlung = ["Tornante steht unter der GNU AGPL 3.0: https://github.com/lobmaierleo/Tornante\n\nEs enthält die folgenden Pakete. Ihr unveränderter Quelltext liegt auf https://crates.io und https://www.npmjs.com.",
     "Pakete ohne eigene Lizenzdatei (Lizenz, Urheber, Quelle). Die Standardtexte stehen weiter unten bei anderen Paketen.\n\n" + "\n".join(ohne)]
 sammlung += [", ".join(sorted(set(n))) + "\n" + "-" * 80 + "\n" + t for t, n in sorted(texte.items(), key=lambda x: x[1][0])]
 pathlib.Path("ui/public/lizenzen.txt").write_text(linie.join(sammlung) + "\n")

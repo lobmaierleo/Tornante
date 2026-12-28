@@ -67,7 +67,7 @@
   }
 </script>
 
-<svelte:window ondragover={(e) => e.preventDefault()} ondrop={(e) => { e.preventDefault(); void importiere(e.dataTransfer?.files ?? null); }} />
+<svelte:window ondrop={(e) => { e.preventDefault(); void importiere(e.dataTransfer?.files ?? null); }} />
 
 <div class="zeile zwischen fest"><h1>Workouts</h1><div class="zeile">{#if !leer}<button class="platte" onclick={() => bearbeite(null)}><Symbol name="plus" />Neues Workout</button>{/if}<button class="platte" onclick={() => datei.click()}><Symbol name="import" />ZWO importieren</button></div>
   <input bind:this={datei} type="file" accept=".zwo,.xml" multiple hidden onchange={() => importiere(datei.files)} /></div>

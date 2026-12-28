@@ -16,9 +16,13 @@ Offene Stelle: Der Widerstand wird als ein Byte in Zehntelstufen geschickt, wie 
 - **Lenkertasten:** [OpenBikeControl](https://github.com/OpenBikeControl/openbikecontrol-protocol) (MIT).
 - **Moxy, weggelassen:** Die Herstellerdokumente ([Anzeigemöglichkeiten](https://www.moxymonitor.com/wp-content/themes/moxymonitor/documents/Moxy-Data-Display-Options.pdf), [Handbuch](https://www.moxymonitor.com/wp-content/uploads/Moxy-Owners-Manual-Online-Version-Rev-8.pdf)) beschreiben nur ANT+.
 
-- **Zwift Click:** Zwift dokumentiert das Protokoll nicht. Kennungen, Begrüßung, Tastenpakete und das Verhalten des linken Teils stammen aus den Beschreibungen von [zwiftplay](https://github.com/ajchellew/zwiftplay), [openclick-bridge](https://github.com/joshhills/openclick-bridge/blob/main/docs/PROTOCOL_NOTES.md) (MIT), [zwift-cog-v2](https://github.com/Johannes11833/zwift-cog-v2) (MIT) und [click2keyboard](https://github.com/thezenox/click2keyboard) (MIT). Kein Code übernommen. Nur mit simulierten Paketen geprüft.
+- **Zwift Click:** Zwift dokumentiert das Protokoll nicht. Kennungen, Begrüßung, Tastenpakete und das Verhalten des linken Teils stammen aus den Beschreibungen von [zwiftplay](https://github.com/ajchellew/zwiftplay), [openclick-bridge](https://github.com/joshhills/openclick-bridge/blob/main/docs/PROTOCOL_NOTES.md) (MIT), [zwift-cog-v2](https://github.com/Johannes11833/zwift-cog-v2) (MIT) und [click2keyboard](https://github.com/thezenox/click2keyboard) (MIT). Kein Code übernommen. Die zweiteilige Bauart ist am 28.12.2026 am echten Gerät geprüft, die einteilige nur mit simulierten Paketen.
 
 Aus den MIT-Bibliotheken stammt nur das Wissen über Bytes und Kennungen, kein Code.
+
+## Spotify
+- Skript-Wörterbuch der installierten Spotify-App (`sdef /Applications/Spotify.app`, Version 1.3.12). Die Titeldauer kommt entgegen der Beschreibung in Millisekunden.
+- Grenzen der Web-Schnittstelle: [Ankündigung vom Februar 2026](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security), [Umbenennung der Stufen vom Dezember 2026](https://developer.spotify.com/blog/2026-12-08-updates-to-spotify-for-developers).
 
 ## FIT
 - [Activity File](https://developer.garmin.com/fit/articles/file-types/activity.html), [Encoding Activity Files](https://developer.garmin.com/fit/articles/cookbook/encoding_activity_files.html), [File Types](https://developer.garmin.com/fit/file-types/): Pflichtnachrichten und Reihenfolge.

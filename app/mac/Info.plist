@@ -2,5 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>NSBluetoothAlwaysUsageDescription</key><string>Tornante verbindet sich über Bluetooth mit Trainer, Leistungsmesser und Pulsgurt.</string>
+<key>NSAppleEventsUsageDescription</key><string>Tornante zeigt, was in Spotify läuft, und steuert die Wiedergabe während des Trainings.</string>
 <key>CFBundleDevelopmentRegion</key><string>de</string>
 </dict></plist>

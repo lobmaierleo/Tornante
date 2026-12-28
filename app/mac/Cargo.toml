@@ -23,7 +23,8 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSProcessInfo", "NSString"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSRunningApplication", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", features = ["NSAppleEventDescriptor", "NSArray", "NSDate", "NSError", "NSProcessInfo", "NSString", "NSURL", "libc", "objc2-core-services"] }
 
 [features]
 # Nur für pruefung/mac.sh: führt ein Skript im Fenster aus und beschleunigt die Demo. Nie ausliefern.

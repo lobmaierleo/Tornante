@@ -3,7 +3,7 @@
 //! Browser und Mac-App rufen nur [`App::aufruf`] mit einer JSON-Eingabe und der Uhrzeit auf und führen
 //! die zurückgegebenen [`Wirkung`]en aus. Geräte, Ablauf und Speicherformat sind damit überall gleich.
 
-use crate::{ablauf::*, aufzeichnung::*, click::{self, Click, Knopf, Seite}, entwurf::*, fit, messwerte::*, protokoll::{self, uuid}, schaltung, simulation, simulation::Simulation, trainer::*, weitere::{self, taste}, workout::*, zwo};
+use crate::{ablauf::*, aufzeichnung::*, click::{self, Click, Knopf, Seite}, entwurf::*, fit, messwerte::*, musik::{self, Musik}, protokoll::{self, uuid}, schaltung, simulation, simulation::Simulation, trainer::*, weitere::{self, taste}, workout::*, zwo};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -12,6 +12,8 @@ const LUECKE_MS: f64 = 10_000.0;
 const SCHRITT_MS: f64 = 250.0;
 const VERBINDUNGSFRIST_MS: f64 = 45_000.0;
 const MITTEL_ANZEIGE_MS: f64 = 3000.0;
+/// So lange ohne Tritt, dann hält die Uhr an.
+const STILLSTAND_MS: f64 = 3000.0;
 
 /// (Tabelle, Schlüssel, Wert); ohne Wert wird gelöscht.
 pub type Eintrag = (String, String, Option<String>);
@@ -27,6 +29,8 @@ pub enum Wirkung {
     Ton { ton: Ton },
     Suche { an: bool },
     WachBleiben { an: bool },
+    /// Befehl an Spotify. Die Plattform antwortet auf jeden mit `musik_stand`.
+    Musik { befehl: musik::Befehl },
 }
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -54,6 +58,8 @@ pub enum Pausengrund {
     Steuerfehler,
     Unterbrochen,
     Wiederhergestellt,
+    /// Niemand tritt. Endet als einziger Grund von selbst, sobald wieder getreten wird.
+    Stillstand,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -165,10 +171,12 @@ impl Geraet {
     }
 }
 
-/// Senkt im ERG kurz das Ziel, wenn der Tritt einbricht, und führt es sanft zurück.
+/// Senkt im ERG kurz das Ziel, wenn der Tritt einbricht, und führt es sanft zurück. Auch nach dem Anfahren
+/// kommt die volle Last erst nach und nach.
 #[derive(Debug, Default)]
 struct Ergschutz {
-    lief: bool,
+    /// Gewohnte Trittfrequenz: folgt der gefahrenen schnell nach oben und langsam nach unten.
+    tritt: Option<f64>,
     tempo: Option<f64>,
     gesenkt: bool,
     faktor: Option<f64>,
@@ -176,12 +184,24 @@ struct Ergschutz {
 impl Ergschutz {
     const SENKUNG: f64 = 0.6;
     const RUECKKEHR_MS: f64 = 10_000.0;
-    fn takt(&mut self, tf: Option<f64>, tempo: Option<f64>, ms: f64) {
+    /// Darunter ist es kein Treten gegen Last mehr, sondern der Einbruch selbst.
+    const LANGSAMSTER_TRITT: f64 = 30.0;
+    fn anfahren() -> Self {
+        Ergschutz { faktor: Some(Self::SENKUNG), ..Default::default() }
+    }
+    /// `steht`: Der Fahrer tritt nachweislich nicht. `ziel_tf` ist die Trittfrequenz laut Plan.
+    fn takt(&mut self, steht: bool, tf: Option<f64>, ziel_tf: Option<f64>, tempo: Option<f64>, ms: f64) {
         // Ohne Trittfrequenz (Trainer ohne Sensor) zeigt das Tempo den Einbruch.
         let (eingebrochen, erholt) = match (tf, tempo) {
             (Some(tf), _) => {
-                self.lief |= tf >= 60.0;
-                (self.lief && tf < 50.0, tf >= 60.0)
+                if tf >= Self::LANGSAMSTER_TRITT {
+                    let gewohnt = self.tritt.get_or_insert(tf);
+                    *gewohnt += (tf - *gewohnt) * (ms / if tf > *gewohnt { 5000.0 } else { 15_000.0 }).min(1.0);
+                }
+                // Ein Einbruch ist ein Abfall gegenüber dem Gewohnten oder Geplanten. Wer absichtlich langsam
+                // und gleichmäßig tritt, behält seine Last.
+                let grenze = self.tritt.map_or(0.0, |g| (0.7 * g.min(ziel_tf.unwrap_or(g))).min(50.0));
+                (tf < grenze, tf >= grenze + 5.0)
             }
             (None, Some(t)) => {
                 let bezug = *self.tempo.get_or_insert(t);
@@ -198,8 +218,46 @@ impl Ergschutz {
         } else if self.gesenkt && erholt {
             self.gesenkt = false;
         }
-        if !self.gesenkt {
+        if !self.gesenkt && !steht {
             self.faktor = self.faktor.map(|f| f + (1.0 - Self::SENKUNG) * ms / Self::RUECKKEHR_MS).filter(|f| *f < 1.0);
+        }
+    }
+    fn faktor(&self) -> f64 {
+        self.faktor.unwrap_or(1.0)
+    }
+}
+
+/// Misst ein anderes Gerät die Leistung als der Trainer, gilt dessen Wert: Der Trainer bekommt so viel mehr oder
+/// weniger Ziel, wie beide auseinanderliegen. Das Verhältnis hängt nicht vom Ziel ab und kann sich nicht aufschaukeln.
+#[derive(Debug, Default)]
+struct Abgleich {
+    quelle: Option<String>,
+    mittel: f64,
+    gemessen_ms: f64,
+    faktor: Option<f64>,
+}
+impl Abgleich {
+    const FENSTER_MS: f64 = 30_000.0;
+    const MINDESTENS_MS: f64 = 15_000.0;
+    /// Größere Abweichungen sind eher ein Messfehler, etwa ein Pedal ohne Nullabgleich.
+    const GRENZE: f64 = 0.15;
+    /// Kleinere Änderungen lohnen keinen neuen Befehl.
+    const STUFE: f64 = 0.02;
+    fn miss(&mut self, trainer: f64, gemessen: f64, ms: f64) {
+        if trainer < 50.0 || gemessen < 50.0 {
+            return;
+        }
+        self.gemessen_ms += ms;
+        let v = (trainer / gemessen).clamp(1.0 - Self::GRENZE, 1.0 + Self::GRENZE);
+        self.mittel += (v - self.mittel) * ms / self.gemessen_ms.min(Self::FENSTER_MS);
+        if self.gemessen_ms >= Self::MINDESTENS_MS && (self.mittel - self.faktor()).abs() >= Self::STUFE {
+            self.faktor = Some(self.mittel);
+        }
+    }
+    /// Eine andere Quelle hat ein anderes Verhältnis; ohne zweite Quelle gibt es nichts abzugleichen.
+    fn von(&mut self, quelle: Option<&str>) {
+        if self.quelle.as_deref() != quelle {
+            *self = Abgleich { quelle: quelle.map(Into::into), ..Default::default() };
         }
     }
     fn faktor(&self) -> f64 {
@@ -239,6 +297,11 @@ struct Fahrt {
     /// RR-Intervalle seit dem letzten Punkt.
     rr: Vec<u16>,
     schutz: Ergschutz,
+    abgleich: Abgleich,
+    /// Zeit ohne Tritt.
+    steht_ms: f64,
+    /// Der Nutzer will trotz Stillstand fahren, etwa mit stummem Sensor. Gilt bis zum nächsten Tritt.
+    ohne_tritt: bool,
     kopf_geaendert: bool,
     /// Geräte, die in dieser Fahrt schon verbunden waren: Nur ihr Ausfall ist eine Meldung wert.
     benutzt: Vec<String>,
@@ -290,7 +353,7 @@ impl Fahrt {
                 Vorgabe::Leistung(self.e.ftp * 0.5)
             }),
             (_, Some(s)) => Some(Vorgabe::Steigung(schaltung::steigung(s, self.gang, tempo, self.e.gewicht_kg))),
-            (_, None) => self.ziel().map(|w| Vorgabe::Leistung(w * self.schutz.faktor())),
+            (_, None) => self.ziel().map(|w| Vorgabe::Leistung(w * self.schutz.faktor() * self.abgleich.faktor())),
         }
     }
     fn stueck(&self, i: usize) -> Eintrag {
@@ -298,6 +361,18 @@ impl Fahrt {
         let p = &self.punkte[ab..(ab + STUECK).min(self.punkte.len())];
         ("punkte".into(), stueck_schluessel(&self.e.id, i), Some(json(p)))
     }
+}
+/// Schreibweise zum Suchen: „vo2max“ findet „VO₂max“ und „5x4“ findet „5 × 4“.
+fn suchform(t: &str) -> String {
+    t.to_lowercase()
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .map(|c| match c {
+            '₀'..='₉' => char::from(b'0' + (c as u32 - '₀' as u32) as u8),
+            '×' => 'x',
+            _ => c,
+        })
+        .collect()
 }
 fn stueck_schluessel(id: &str, i: usize) -> String {
     format!("{id}/{i:05}")
@@ -313,7 +388,8 @@ fn kopf_eintrag(e: &Einheit) -> Eintrag {
 #[serde(tag = "art", rename_all = "snake_case")]
 enum Eingabe {
     // Von der Plattform
-    Start { bluetooth: bool, zone_min: i32, eintraege: Vec<(String, String, String)> },
+    /// `musik`: Die Plattform kann Spotify steuern.
+    Start { bluetooth: bool, #[serde(default)] musik: bool, zone_min: i32, eintraege: Vec<(String, String, String)> },
     Takt,
     Verbunden { id: String, name: String, dienste: Vec<u16> },
     Getrennt { id: String },
@@ -322,7 +398,10 @@ enum Eingabe {
     Schreibfehler { id: String },
     Daten { id: String, merkmal: u16, daten: Vec<u8> },
     Gefunden { id: String, name: String, dienste: Vec<u16>, /** Herstellerdaten der Werbung, falls von Zwift */ #[serde(default)] zwift: Vec<u8> },
+    MusikStand { stand: musik::Stand },
     // Vom Nutzer
+    MusikVerbinden { an: bool },
+    Musik { wunsch: musik::Wunsch },
     Losfahren { workout: String },
     FreiFahren,
     Pause,
@@ -336,6 +415,7 @@ enum Eingabe {
     Schalte { stufen: i32 },
     Modus { modus: Modus },
     Fortsetzen,
+    MeldungGelesen,
     Sichern,
     Verwerfen { id: String },
     Waehle { workout: String },
@@ -359,6 +439,7 @@ enum Eingabe {
     DemoClick { knopf: Option<Knopf>, #[serde(default)] gesperrt: Option<bool> },
     DemoAusfall { geraet: String, sekunden: f64 },
     DemoSchwach { sekunden: f64 },
+    DemoStillstand { sekunden: f64 },
     // Abfragen
     Bibliothek { #[serde(default)] suche: String, gruppe: Option<String>, #[serde(default)] von_min: u32, bis_min: Option<u32> },
     /// Entwurf für den Editor: neu, zum Ändern oder als Kopie.
@@ -409,6 +490,11 @@ pub struct App {
     click_zuletzt: Vec<(Knopf, String, f64)>,
     /// Wie oft jede Taste gedrückt wurde; die Anleitung sieht so auch sehr kurze Drücke.
     click_zaehler: Vec<(Knopf, u32)>,
+    musik_moeglich: bool,
+    /// Vom Nutzer verbunden, getrennt für echt und Demo.
+    musik_an: bool,
+    musik_demo: Option<musik::Nachbau>,
+    musik: Musik,
     /// Ein Tastendruck soll sofort sichtbar sein, nicht erst beim nächsten Takt.
     sofort: bool,
     wirkungen: Vec<Wirkung>,
@@ -422,7 +508,7 @@ impl App {
         let mut leise = false;
         let ergebnis = match serde_json::from_str::<Eingabe>(eingabe) {
             Ok(e) => {
-                leise = matches!(e, Eingabe::Daten { .. } | Eingabe::Auswertung { .. } | Eingabe::Fit { .. } | Eingabe::Bibliothek { .. } | Eingabe::Verlauf | Eingabe::WorkoutEntwurf { .. } | Eingabe::WorkoutPruefen { .. } | Eingabe::WorkoutExport { .. } | Eingabe::Geraetearten);
+                leise = matches!(e, Eingabe::Daten { .. } | Eingabe::MusikStand { .. } | Eingabe::Auswertung { .. } | Eingabe::Fit { .. } | Eingabe::Bibliothek { .. } | Eingabe::Verlauf | Eingabe::WorkoutEntwurf { .. } | Eingabe::WorkoutPruefen { .. } | Eingabe::WorkoutExport { .. } | Eingabe::Geraetearten);
                 self.unix_ms = unix_ms;
                 if !matches!(e, Eingabe::Start { .. }) && self.bereit {
                     self.zeit_bis(jetzt);
@@ -444,7 +530,27 @@ impl App {
 
     fn verarbeite(&mut self, e: Eingabe) -> Antwort {
         match e {
-            Eingabe::Start { bluetooth, zone_min, eintraege } => self.start(bluetooth, zone_min, eintraege),
+            Eingabe::Start { bluetooth, musik, zone_min, eintraege } => {
+                self.start(bluetooth, zone_min, eintraege);
+                self.musik_moeglich = musik;
+            }
+            Eingabe::MusikStand { stand } => {
+                // Eine späte Antwort des echten Spotify hat in der Demo nichts verloren.
+                if self.demo.is_none() {
+                    self.sofort |= self.musik.antwort(stand, self.unix_ms);
+                }
+            }
+            Eingabe::MusikVerbinden { an } => {
+                self.musik = Musik::default();
+                if self.demo.is_some() {
+                    self.musik_demo = an.then(Default::default);
+                } else if self.musik_moeglich {
+                    self.musik_an = an;
+                    self.merke("musik", an.to_string());
+                }
+                self.frage_musik();
+            }
+            Eingabe::Musik { wunsch } => self.wuensche_musik(wunsch),
             Eingabe::Takt => {}
             Eingabe::Verbunden { id, name, dienste } => self.verbunden(Bekannt { id, name, dienste, seite: None }),
             Eingabe::Getrennt { id } => self.getrennt(&id),
@@ -492,6 +598,7 @@ impl App {
                 self.laufende()?.modus = modus;
             }
             Eingabe::Fortsetzen => self.setze_fort()?,
+            Eingabe::MeldungGelesen => self.meldung = None,
             Eingabe::Sichern => {
                 let (e, p, _) = self.offen.take().ok_or("Es gibt keine offene Einheit.")?;
                 self.schliesse_ab(e, &p);
@@ -612,12 +719,16 @@ impl App {
                 let jetzt = self.jetzt;
                 self.demo.as_mut().ok_or("Nur im Demo-Modus möglich.")?.schwach_treten(sekunden * 1000.0, jetzt);
             }
+            Eingabe::DemoStillstand { sekunden } => {
+                let jetzt = self.jetzt;
+                self.demo.as_mut().ok_or("Nur im Demo-Modus möglich.")?.nicht_treten(sekunden * 1000.0, jetzt);
+            }
             Eingabe::Bibliothek { suche, gruppe, von_min, bis_min } => {
-                let suche = suche.trim().to_lowercase();
+                let suche = suchform(&suche);
                 let drin = |id: &String| gruppe.as_ref().is_none_or(|n| self.sammlungen.iter().any(|g| g.name == *n && g.workouts.contains(id)));
                 let treffer: Vec<_> = self
                     .workouts()
-                    .filter(|w| drin(&w.id) && (w.name.to_lowercase().contains(&suche) || w.beschreibung.to_lowercase().contains(&suche)))
+                    .filter(|w| drin(&w.id) && (suchform(&w.name).contains(&suche) || suchform(&w.beschreibung).contains(&suche)))
                     .filter(|w| {
                         let min = w.dauer().div_ceil(60);
                         min >= von_min && bis_min.is_none_or(|b| min <= b)
@@ -660,6 +771,7 @@ impl App {
             match (tabelle.as_str(), schluessel.as_str()) {
                 ("einstellungen", "profil") => self.profil = lies::<Profil>(&wert).filter(|p| p.pruefe().is_ok()).unwrap_or_default(),
                 ("einstellungen", "quellen") => self.quellen = lies(&wert).unwrap_or_default(),
+                ("einstellungen", "musik") => self.musik_an = lies(&wert).unwrap_or_default(),
                 ("einstellungen", "gruppen") => self.sammlungen = lies(&wert).unwrap_or_default(),
                 ("einstellungen", "vorschlag") => self.vorschlag = Some(wert),
                 ("workouts", _) => self.eigene.extend(lies::<Workout>(&wert).filter(|w| w.pruefe().is_ok())),
@@ -956,6 +1068,8 @@ impl App {
             return Ok(());
         }
         self.trainer = None;
+        self.musik = Musik::default();
+        self.musik_demo = None;
         if let Some(art) = art {
             let jetzt = self.jetzt;
             for g in &mut self.geraete {
@@ -1067,6 +1181,9 @@ impl App {
             }
             let gedrueckt = |k| self.geraete.iter().filter_map(|g| g.click.as_ref()).any(|c| c.gedrueckt.contains(&k));
             let beide = matches!(k, Knopf::Plus | Knopf::Minus) && gedrueckt(Knopf::Plus) && gedrueckt(Knopf::Minus);
+            if self.fahrt.is_some() && self.musiktaste(k) {
+                continue;
+            }
             let Some(f) = &self.fahrt else { continue };
             let t = match k {
                 Knopf::Plus => taste::HOCH,
@@ -1084,6 +1201,61 @@ impl App {
             };
             self.wirke_tasten(&[t], None, beide);
         }
+    }
+    /// Y öffnet für einige Sekunden die Musiktasten, noch einmal Y schließt sie. `true`: Die Taste ist verbraucht.
+    fn musiktaste(&mut self, k: Knopf) -> bool {
+        if !self.musik_verbunden() || !self.musik.bedienbar() {
+            return false;
+        }
+        let an = self.musik.tasten_an(self.unix_ms);
+        let wunsch = match k {
+            Knopf::Y => {
+                self.sofort = true;
+                self.musik.tasten(!an, self.unix_ms);
+                // Beim zweiten Mal tut Y, was es ohne Musik täte.
+                return !an;
+            }
+            _ if !an => return false,
+            Knopf::A => musik::Wunsch::Umschalten,
+            Knopf::Z | Knopf::Rechts => musik::Wunsch::Naechster,
+            Knopf::B | Knopf::Links => musik::Wunsch::Voriger,
+            Knopf::Plus | Knopf::Hoch => musik::Wunsch::Lauter,
+            Knopf::Minus | Knopf::Runter => musik::Wunsch::Leiser,
+        };
+        self.sofort = true;
+        self.musik.tasten(true, self.unix_ms);
+        self.wuensche_musik(wunsch);
+        true
+    }
+    fn musik_verbunden(&self) -> bool {
+        if self.demo.is_some() { self.musik_demo.is_some() } else { self.musik_moeglich && self.musik_an }
+    }
+    fn frage_musik(&mut self) {
+        if self.musik_verbunden() {
+            if let Some(b) = self.musik.takt(self.unix_ms) {
+                self.sende_musik(b);
+            }
+        }
+    }
+    fn wuensche_musik(&mut self, w: musik::Wunsch) {
+        if let Some(b) = self.musik.wuensche(w, self.unix_ms).filter(|_| self.musik_verbunden()) {
+            self.sende_musik(b);
+        }
+    }
+    fn sende_musik(&mut self, befehl: musik::Befehl) {
+        match &mut self.musik_demo {
+            Some(n) => drop(self.musik.antwort(n.wirke(befehl, self.unix_ms), self.unix_ms)),
+            None => self.wirkungen.push(Wirkung::Musik { befehl }),
+        }
+    }
+    /// Null, wenn die Plattform keine Musik steuern kann.
+    fn musikansicht(&self) -> Value {
+        if self.demo.is_none() && !self.musik_moeglich {
+            return Value::Null;
+        }
+        let mut v = self.musik.ansicht(self.unix_ms);
+        v["verbunden"] = json!(self.musik_verbunden());
+        v
     }
     /// Zurück in den mittleren Gang oder auf 100 % Intensität.
     fn grundstellung(&mut self) {
@@ -1166,6 +1338,7 @@ impl App {
             m.iter().copied().find(|m| matches!(m, Modus::Steigung | Modus::Widerstand)).unwrap_or(m[0])
         };
         let ftp = self.profil.ftp;
+        let steht = self.tritt() == Some(false);
         self.fahrt = Some(Fahrt {
             e: Einheit {
                 id: format!("{:013.0}", self.unix_ms),
@@ -1183,7 +1356,8 @@ impl App {
             },
             punkte: vec![],
             ablauf: w.map(Ablauf::neu),
-            pausiert: None,
+            // Die Uhr wartet auf den ersten Tritt, die Last auch.
+            pausiert: steht.then_some(Pausengrund::Stillstand),
             pause_seit: self.jetzt,
             fahrzeit_ms: 0.0,
             pausen_ms: 0.0,
@@ -1193,13 +1367,16 @@ impl App {
             widerstand: 20.0,
             gang: schaltung::NEUTRAL,
             rr: vec![],
-            schutz: Ergschutz::default(),
+            schutz: Ergschutz::anfahren(),
+            abgleich: Abgleich::default(),
+            steht_ms: 0.0,
+            ohne_tritt: false,
             kopf_geaendert: true,
             benutzt: self.geraete.iter().filter(|g| g.zustand == Zustand::Verbunden).map(|g| g.b.id.clone()).collect(),
         });
         self.zuletzt = None;
         self.meldung = None;
-        if let Some((_, t)) = &mut self.trainer {
+        if let Some((_, t)) = self.trainer.as_mut().filter(|_| !steht) {
             t.uebernimm();
         }
         self.wirkungen.push(Wirkung::WachBleiben { an: true });
@@ -1230,6 +1407,9 @@ impl App {
             gang: schaltung::begrenze(stand.gang as i32),
             rr: vec![],
             schutz: Ergschutz::default(),
+            abgleich: Abgleich::default(),
+            steht_ms: 0.0,
+            ohne_tritt: false,
             kopf_geaendert: false,
             benutzt: vec![],
             e,
@@ -1239,6 +1419,11 @@ impl App {
         Ok(())
     }
     fn pausiere(&mut self, grund: Pausengrund) {
+        // Aus dem Stillstand geht es von selbst weiter. Kommt ein ernsterer Grund dazu, ist das vorbei.
+        if let Some(f) = self.fahrt.as_mut().filter(|f| f.pausiert == Some(Pausengrund::Stillstand)) {
+            f.pausiert = Some(grund);
+            return;
+        }
         if let Some(f) = self.fahrt.as_mut().filter(|f| f.pausiert.is_none()) {
             f.pausiert = Some(grund);
             f.pause_seit = self.jetzt;
@@ -1251,16 +1436,35 @@ impl App {
         }
     }
     fn weiter(&mut self) -> Result<(), String> {
-        let jetzt = self.jetzt;
+        let steht = self.tritt() == Some(false);
         let f = self.laufende()?;
-        if f.pausiert.take().is_some() {
-            f.pausen_ms += jetzt - f.pause_seit;
-            if let Some((_, t)) = &mut self.trainer {
-                t.uebernimm();
+        match f.pausiert {
+            None => {}
+            Some(Pausengrund::Stillstand) => {
+                f.ohne_tritt = true;
+                self.fahre_weiter();
             }
+            Some(_) if steht => f.pausiert = Some(Pausengrund::Stillstand),
+            Some(_) => self.fahre_weiter(),
         }
         self.meldung = None;
         Ok(())
+    }
+    fn fahre_weiter(&mut self) {
+        let Some(f) = &mut self.fahrt else { return };
+        f.pausiert = None;
+        f.pausen_ms += self.jetzt - f.pause_seit;
+        f.steht_ms = 0.0;
+        f.schutz = Ergschutz::anfahren();
+        if let Some((_, t)) = &mut self.trainer {
+            t.uebernimm();
+        }
+    }
+    /// Ob gerade getreten wird; `None`, wenn kein Gerät das verrät.
+    fn tritt(&self) -> Option<bool> {
+        let (tf, watt) = (self.wert(Groesse::Trittfrequenz).map(|w| w.0), self.wert(Groesse::Leistung).map(|w| w.0));
+        // Manche Trainer melden dauerhaft 0 Umdrehungen, darum genügt auch Leistung.
+        tf.or(watt).map(|_| tf.is_some_and(|t| t >= 10.0) || watt.is_some_and(|w| w >= 10.0))
     }
     /// Sichert das letzte Stück, den Stand und bei Bedarf den Kopf in einem Zug.
     fn sichere(&mut self) {
@@ -1303,6 +1507,12 @@ impl App {
         self.wirkungen.push(Wirkung::Speichere { eintraege: v });
     }
     fn verwirf(&mut self, id: &str) -> Result<(), String> {
+        if let Some((e, p, _)) = self.offen.take_if(|o| o.0.id == id) {
+            let mut v = vec![("stand".to_string(), e.id.clone(), None), ("einheiten".into(), e.id.clone(), None)];
+            v.extend((0..p.len().div_ceil(STUECK)).map(|i| ("punkte".to_string(), stueck_schluessel(&e.id, i), None)));
+            self.wirkungen.push(Wirkung::Speichere { eintraege: v });
+            return Ok(());
+        }
         let i = self.einheiten.iter().position(|e| e.id == id).ok_or("Diese Einheit gibt es nicht mehr.")?;
         let e = self.einheiten.remove(i);
         let stuecke = (e.werte.map_or(0, |w| w.dauer_s) as usize).div_ceil(STUECK);
@@ -1329,6 +1539,7 @@ impl App {
         }
         self.verbinde_faellige();
         self.vollende_trennungen();
+        self.frage_musik();
     }
     fn schritt(&mut self, ms: f64) {
         if self.demo.is_some() {
@@ -1381,9 +1592,31 @@ impl App {
             }
         }
     }
+    fn steht_still(&mut self, tritt: Option<bool>, ms: f64) -> bool {
+        let rollt = self.wert(Groesse::Tempo).is_some_and(|t| t.0 >= 5.0);
+        let Some(f) = &mut self.fahrt else { return false };
+        f.ohne_tritt &= tritt != Some(true);
+        // Bergab rollen gehört zur Fahrt, bei fester Zielleistung zählt nur Treten.
+        let haelt = tritt == Some(false) && !f.ohne_tritt && !(rollt && (f.modus != Modus::Erg || f.ziel().is_none()));
+        f.steht_ms = if haelt { f.steht_ms + ms } else { 0.0 };
+        f.steht_ms >= STILLSTAND_MS
+    }
+    /// Eigene Leistungsangabe des Trainers und die maßgebliche, wenn sie von einem anderen Gerät kommt: (Trainer, Quelle, Kennung).
+    fn zwei_leistungen(&self) -> Option<(f64, f64, String)> {
+        let id = &self.trainer.as_ref()?.0;
+        let (_, g) = self.wert(Groesse::Leistung).filter(|w| w.1.b.id != *id)?;
+        let eigene = self.geraete.iter().find(|g| g.b.id == *id)?.werte.leistung(5000.0, self.jetzt)?;
+        Some((eigene, g.werte.leistung(5000.0, self.jetzt)?, g.b.id.clone()))
+    }
     fn fahre(&mut self, ms: f64) {
-        if self.fahrt.as_ref().is_none_or(|f| f.pausiert.is_some()) {
-            return;
+        let tritt = self.tritt();
+        match self.fahrt.as_ref().map(|f| f.pausiert) {
+            Some(None) => {}
+            Some(Some(Pausengrund::Stillstand)) if tritt == Some(true) => self.fahre_weiter(),
+            _ => return,
+        }
+        if self.steht_still(tritt, ms) {
+            return self.pausiere(Pausengrund::Stillstand);
         }
         let watt = self.wert(Groesse::Leistung).and_then(|(_, g)| g.werte.leistung(1000.0, self.jetzt));
         let tf = self.wert(Groesse::Trittfrequenz).map(|w| w.0);
@@ -1391,10 +1624,16 @@ impl App {
         let tempo = self.tempo();
         let hundertstel = |g| self.wert(g).map(|w| (w.0 * 100.0).round() as u16);
         let (kern, haut) = (hundertstel(Groesse::Kerntemperatur), hundertstel(Groesse::Hauttemperatur));
+        let zwei = self.zwei_leistungen();
         let Some(f) = &mut self.fahrt else { return };
 
+        f.abgleich.von(zwei.as_ref().map(|z| z.2.as_str()));
         if f.modus == Modus::Erg && f.ziel().is_some() && self.trainer.is_some() {
-            f.schutz.takt(tf, tempo, ms);
+            let ziel_tf = f.ablauf.as_ref().and_then(|a| a.aktuell()?.trittfrequenz).map(f64::from);
+            f.schutz.takt(tritt == Some(false), tf, ziel_tf, tempo, ms);
+            if let Some((trainer, gemessen, _)) = zwei.filter(|_| f.schutz.faktor.is_none()) {
+                f.abgleich.miss(trainer, gemessen, ms);
+            }
         } else {
             f.schutz = Ergschutz::default();
         }
@@ -1465,13 +1704,14 @@ impl App {
                 "puls": g.werte.wert(Groesse::Puls, self.jetzt), "leistung": g.werte.wert(Groesse::Leistung, self.jetzt),
             })).collect::<Vec<_>>(),
             "gruppen": self.sammlungen,
+            "musik": self.musikansicht(),
             "click": self.clickansicht(),
             "gefunden": self.gefunden.iter().map(|g| json!({ "id": g.id, "name": g.anzeigename(), "dienste": g.dienste, "click": click::ist_click(&g.dienste) })).collect::<Vec<_>>(),
             "sucht": self.sucht,
             "quellen": quellen,
             "werte": self.messwerte(),
             "vorschlag": vorschlag.map(|w| w.info(self.profil.ftp)),
-            "offen": self.offen.as_ref().map(|(e, p, _)| json!({ "name": e.name, "start": e.start, "dauer_s": p.len() })),
+            "offen": self.offen.as_ref().map(|(e, p, _)| json!({ "id": e.id, "name": e.name, "start": e.start, "dauer_s": p.len() })),
             "fahrt": self.fahrt.as_ref().map(|f| self.fahrtansicht(f)),
             "zuletzt": self.zuletzt,
             "meldung": self.meldung,
@@ -1513,7 +1753,8 @@ impl App {
         });
         let ist = self.wert(Groesse::Leistung).and_then(|(_, g)| g.werte.leistung(MITTEL_ANZEIGE_MS, self.jetzt));
         let abweichung = match (ist, ziel, f.pausiert) {
-            (Some(i), Some(z), None) => Some(if i > z + (z * 0.05).max(10.0) {
+            // Solange die Last noch steigt, sagt ein Vergleich nichts.
+            (Some(i), Some(z), None) if f.schutz.faktor.is_none() || f.schutz.gesenkt => Some(if i > z + (z * 0.05).max(10.0) {
                 "zu_hoch"
             } else if i < z - (z * 0.05).max(10.0) {
                 "zu_niedrig"
@@ -1584,6 +1825,7 @@ impl App {
         match f.pausiert {
             Some(Pausengrund::Steuerfehler) => v.push("Der Trainer nimmt keine Vorgaben an. „Weiter“ versucht es erneut.".into()),
             Some(Pausengrund::Unterbrochen) => v.push("Die App war kurz unterbrochen, zum Beispiel durch den Ruhezustand.".into()),
+            Some(Pausengrund::Stillstand) => v.push("Die Uhr läuft, sobald du trittst.".into()),
             Some(_) => {}
             None => {
                 if self.trainer.is_none() && !trainer_fehlt && f.modus != Modus::Ohne {

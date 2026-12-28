@@ -33,7 +33,7 @@ export interface Click {
 }
 export interface Stellwert { was: 'intensitaet' | 'leistung' | 'steigung' | 'widerstand' | 'gang'; wert: number }
 export interface Fahrt {
-  name: string; workout: Workout | null; ftp: number; pausiert: null | 'nutzer' | 'trainer_getrennt' | 'steuerfehler' | 'unterbrochen' | 'wiederhergestellt';
+  name: string; workout: Workout | null; ftp: number; pausiert: null | 'nutzer' | 'trainer_getrennt' | 'steuerfehler' | 'unterbrochen' | 'wiederhergestellt' | 'stillstand';
   zeit_s: number; titel: string; rest_s: number | null; block: number | null; position_s: number | null; spur: [number, number][] | null;
   danach: { art: Blockart; dauer_s: number; watt: number | null; steigung: number | null } | null; text: string | null; ziel_tf: number | null; ziel_w: number | null;
   ziel_steigung: number | null; schaltung: { gang: number; gaenge: number; neutral: number } | null;
@@ -41,10 +41,17 @@ export interface Fahrt {
   steuert: boolean; trainer_da: boolean; runde: { nr: number; dauer_s: number; leistung: number | null }; gesamt: Kennzahlen;
   zone: number | null; watt_pro_kg: number | null; hinweise: string[];
 }
+/** Spotify auf diesem Mac; `lage` ist null, bis die erste Antwort da ist, `tasten`: Der Click steuert gerade die Musik. */
+export interface Musik {
+  verbunden: boolean; lage: null | 'fehlt' | 'aus' | 'verweigert' | 'leer' | 'pause' | 'laeuft';
+  titel: { name: string; interpret: string; bild: string | null; dauer_s: number } | null; position_s: number; lautstaerke: number; tasten: boolean;
+}
 export interface Ansicht {
+  /** Null, wo es keine Spotify-Steuerung gibt (Browser). */
+  musik: Musik | null;
   bluetooth: boolean; demo: boolean; profil: Profil; geraete: Geraet[]; gefunden: { id: string; name: string; dienste: number[]; click: boolean }[]; click: Click | null; gruppen: Sammlung[]; sucht: boolean;
   quellen: Record<Groesse, { wahl: string | null; aktiv: string | null; auswahl: string[] }>;
-  werte: Record<Groesse, number | null>; vorschlag: Workout | null; offen: { name: string; start: number; dauer_s: number } | null;
+  werte: Record<Groesse, number | null>; vorschlag: Workout | null; offen: { id: string; name: string; start: number; dauer_s: number } | null;
   fahrt: Fahrt | null; zuletzt: string | null; meldung: string | null;
 }
 export interface Einheit {

@@ -34,6 +34,7 @@ Alles in `app/` ausführen. Fehlt `cargo` im PATH: `. ~/.cargo/env`.
 **Wirkungen führt die Plattform aus** (verbinden, schreiben, speichern, Ton, wach bleiben):
 - Browser: `wasm/` (drei Funktionen, kein wasm-bindgen), `ui/src/plattform/browser.ts`, Web Bluetooth und IndexedDB.
 - Mac: `mac/src/main.rs` hält den Kern in einem eigenen Faden, unabhängig vom Fenster; `btleplug` und SQLite. `ui/src/plattform/mac.ts` reicht nur durch.
+- Spotify: nur Mac, `mac/src/musik.rs`; Logik und Demo-Nachbau in `kern/src/musik.rs`. Auf jeden Befehl muss genau ein `musik_stand` folgen.
 - Eine neue Wirkung oder ein neuer Speicherzugriff muss auf beiden Seiten ankommen. Beide speichern dieselben Schlüssel-Wert-Tabellen.
 
 **Die Oberfläche (`ui/`)** zeigt `z.a` (die letzte Ansicht) und schickt Eingaben mit `tu(art, daten)` aus `zustand.svelte.ts`. Logik und Berechnungen gehören in den Kern. `typen.ts` spiegelt die Rust-Strukturen von Hand; beide zusammen ändern.

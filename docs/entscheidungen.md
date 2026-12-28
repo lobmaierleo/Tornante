@@ -15,7 +15,11 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - Meldet der Trainer keinen Leistungsbereich, gibt es kein ERG.
 - Nach einem Abbruch des Trainers pausiert die Fahrt. Weiter geht es erst nach „Weiter“.
 - Eine Zeitlücke über 10 s (etwa Ruhezustand) führt zur Pause.
-- **ERG-Schutz:** Unter 50 Umdrehungen sinkt das Ziel auf 60 % und kehrt über 10 s zurück. Ohne Trittfrequenz entscheidet das Tempo.
+- **ERG-Schutz:** Fällt die Trittfrequenz unter 70 % der gewohnten (oder der niedrigeren geplanten), höchstens aber unter 50, sinkt das Ziel auf 60 % und kehrt nach der Erholung über 10 s zurück. Eine feste Grenze machte Kraftausdauer mit 48 Umdrehungen unmöglich. Ohne Trittfrequenz entscheidet das Tempo.
+- **Anfahren:** Nach Start und „Weiter“ beginnt die Last bei 60 % und steigt über 10 s, sobald getreten wird. So steht niemand mit voller Last im Stand.
+- **Uhr und Last warten auf den Tritt.** 3 s nach dem letzten Messwert über null hält die Fahrt an und setzt beim Treten von selbst fort. Bergab rollen zählt außerhalb von ERG als Fahren. Ein zweites „Weiter“ fährt trotz fehlendem Tritt, etwa bei einem stummen Sensor. Liefert kein Gerät Trittfrequenz oder Leistung, läuft die Uhr immer. Alle anderen Pausen enden nur mit „Weiter“; kommt während des Stillstands ein Abbruch dazu, gilt der.
+- **Abgleich mit den Pedalen:** Misst ein anderes Gerät die Leistung, bekommt der Trainer im ERG so viel mehr oder weniger Ziel, dass dort der Zielwert steht. Gemittelt über 30 s, höchstens ±15 %, erst ab 2 % Unterschied. Am 28.12.2026 mit Van Rysel und Rally-Pedalen gefahren und für gut befunden, ohne Messreihe.
+- Bestätigt der Trainer nach „Beenden“ die Entlastung nicht, bleibt eine Warnung stehen, bis man sie gelesen hat.
 - Losfahren ohne Trainer ist erlaubt, mit Hinweis.
 
 ## Werte und Anzeige
@@ -82,6 +86,15 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - **Doppelte Meldung:** Der linke Teil reicht Tasten des rechten bis zu 200 ms später weiter. Derselbe Druck von einem anderen Teil zählt 500 ms lang nicht.
 - **Schlafen:** Während der Fahrt hält die App den Click wach und verbindet ihn nach dem Aufwachen sofort neu. Ohne Fahrt darf er nach 10 Minuten schlafen (Knopfzelle).
 - **Trainer mit Zwifts Dienst** gelten nie als Click; dort bleibt dieser Dienst ungeöffnet.
+
+## Spotify
+- **Nur auf dem Mac, über die Spotify-App selbst** (Apple-Events aus Spotifys Skript-Wörterbuch). Spotifys Web-Schnittstelle könnte auch Handy und Lautsprecher steuern. Ohne Freigabe als Unternehmen sind dort aber nur fünf Nutzer je Entwickler-Kennung erlaubt; jeder andere müsste sich eine eigene anlegen.
+- Die App spricht Spotify erst an, wenn der Nutzer es verbindet, und startet es nie von selbst. macOS fragt einmal um Erlaubnis. Weil die App nicht beglaubigt ist, kann die Frage nach einem Update wiederkommen.
+- Das Albumbild lädt das Fenster von Spotifys Bildservern (`i.scdn.co`, `spotifycdn.com`), sonst nichts. Andere Adressen verwirft der Kern.
+- **Y am Click** schaltet für fünf Sekunden nach dem letzten Druck auf Musik: A Play und Pause, Z und → nächster, B und ← voriger Titel, + − ↑ ↓ Lautstärke. So genügt der rechte Teil. Solange ist der Player umgekehrt eingefärbt und zeigt die Buchstaben. Zweimal Y heißt weiter „Mitte“. Ohne Spotify, oder wenn der Zugriff fehlt, wirkt Y wie vorher.
+- In dieser Zeit pausiert A die Musik und nicht die Fahrt. Wer aufhört zu treten, wird trotzdem entlastet.
+- Der Player steht nur auf dem Fahrbildschirm: groß in der Ecke, in kleinen Fenstern als Zeile unter der Überschrift.
+- Demo und Prüfungen nutzen einen nachgebauten Spieler mit erfundenen Titeln.
 
 ## Eigene Gruppen, leere Bibliothek
 - Die App bringt keine Workouts mehr mit. Die alten leben nur als Testdaten in `kern/tests/daten/workouts.json`.

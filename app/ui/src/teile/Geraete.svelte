@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { Geraet, Groesse } from '../typen';
+  import type { Geraet, Groesse, Musik } from '../typen';
   import { melde, plattform, tu, z } from '../zustand.svelte';
   import Dialog from './Dialog.svelte';
   import Symbol from './Symbol.svelte';
@@ -18,6 +18,8 @@
   const clicks = $derived(a.geraete.filter((g) => g.click));
   const batterie = (g: Geraet) => { const p = a.click?.teile.find((t) => t.id === g.id)?.batterie; return p == null ? '' : `, Batterie ${p} %${p <= 20 ? ', bald wechseln' : ''}`; };
   const mac = plattform.art === 'mac';
+  const musiklage = (m: Musik) =>
+    !m.verbunden ? 'nicht verbunden' : a.demo ? 'verbunden, in der Demo nur nachgebaut' : m.lage === 'fehlt' ? 'auf diesem Mac nicht installiert' : m.lage === 'aus' ? 'verbunden, Spotify ist nicht geöffnet' : m.lage === 'verweigert' ? 'Zugriff nicht erlaubt' : m.lage ? 'verbunden' : 'wartet auf Erlaubnis …';
 
   // Auf dem Mac sucht die App selbst, solange dieser Dialog offen ist.
   onMount(() => {
@@ -83,6 +85,24 @@
     {/if}
   {/if}
 
+  {#if a.musik}
+    <h3>Musik</h3>
+    <ul class="liste">
+      <li>
+        <Symbol name={a.musik.verbunden && a.musik.lage !== 'verweigert' && a.musik.lage !== 'fehlt' ? 'haken' : 'leer'} class={a.musik.verbunden ? 'haken' : 'leise'} />
+        <span class="wer">Spotify<small>{musiklage(a.musik)}</small></span>
+        <button class={['klein', { akzent: !a.musik.verbunden }]} aria-label={a.musik.verbunden ? 'Spotify trennen' : 'Spotify verbinden'} onclick={() => tu('musik_verbinden', { an: !a.musik!.verbunden })}>{a.musik.verbunden ? 'Trennen' : 'Verbinden'}</button>
+      </li>
+    </ul>
+    {#if a.musik.verbunden && a.musik.lage === 'verweigert'}
+      <p class="hinweis">Schalte in den Systemeinstellungen unter „Datenschutz & Sicherheit“, „Automation“ bei Tornante „Spotify“ ein.</p>
+    {:else if a.musik.verbunden}
+      <p class="hinweis">Der Player erscheint beim Fahren.{#if a.click}{' '}Drück am Click Y, dann steuern die Tasten für fünf Sekunden die Musik: A Play und Pause, Z nächster, B voriger Titel, + und − Lautstärke.{/if}</p>
+    {:else}
+      <p class="hinweis">Steuert die Spotify-App auf diesem Mac, ohne Anmeldung. macOS fragt einmal, ob Tornante das darf.</p>
+    {/if}
+  {/if}
+
   <h3>Woher kommt welcher Wert?</h3>
   <div class="quellen">
     {#each GROESSEN.filter(([g]) => g !== 'kerntemperatur' || a.quellen[g].auswahl.length) as [g, titel]}
@@ -95,7 +115,7 @@
       </label>
     {/each}
   </div>
-  <p class="hinweis">Automatisch nimmt Leistung und Trittfrequenz vom Pedal, wenn es verbunden ist. Der Trainer wird dann nur gesteuert.</p>
+  <p class="hinweis">Automatisch nimmt Leistung und Trittfrequenz vom Pedal, wenn es verbunden ist. Der Trainer wird dann nur gesteuert: Im ERG bekommt er so viel mehr oder weniger Ziel, dass die Pedale den Zielwert zeigen.</p>
 
   <h3>Ausprobieren ohne Geräte</h3>
   <div class="zeile demo">
@@ -105,8 +125,10 @@
       <button class="klein" onclick={() => tu('demo_ausfall', { geraet: 'demo:puls', sekunden: 15 })}>Pulsgurt ausfallen lassen</button>
       <button class="klein" onclick={() => tu('demo_ausfall', { geraet: 'demo:trainer', sekunden: 8 })}>Trainer ausfallen lassen</button>
       <button class="klein" onclick={() => tu('demo_schwach', { sekunden: 8 })}>Tritt einbrechen lassen</button>
+      <button class="klein" onclick={() => tu('demo_stillstand', { sekunden: 20 })}>Nicht treten</button>
       <button class="klein" onclick={() => tu('demo_tasten', { tasten: [1] })}>Lenkertaste: hochschalten</button>
       <button class="klein" onclick={() => tu('demo_tasten', { tasten: [2] })}>Lenkertaste: runterschalten</button>
+      {#if a.click && a.musik?.verbunden && a.fahrt}<button class="klein" onclick={() => tu('demo_click', { knopf: 'y' })}>Click: Y für Musik</button><button class="klein" onclick={() => tu('demo_click', { knopf: 'z' })}>Click: Z</button>{/if}
       {#if a.click}<button class="klein" onclick={() => tu('demo_click', { knopf: null, gesperrt: !a.click?.teile.some((t) => t.gesperrt) })}>Linken Click {a.click.teile.some((t) => t.gesperrt) ? 'freigeben' : 'sperren'}</button>{/if}
     {/if}
   </div>

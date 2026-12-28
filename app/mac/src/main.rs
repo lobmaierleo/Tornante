@@ -3,6 +3,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bluetooth;
+#[cfg(target_os = "macos")]
+mod musik;
 mod speicher;
 
 use bluetooth::Auftrag;
@@ -65,6 +67,8 @@ struct Laeufer {
     griff: AppHandle,
     speicher: Option<Speicher>,
     bt: UnboundedSender<Auftrag>,
+    /// Fehlt, wo es keine Spotify-Steuerung gibt.
+    musik: Option<Sender<Value>>,
     beginn: Instant,
     /// Hält Bildschirm und App während der Fahrt wach.
     #[cfg(target_os = "macos")]
@@ -74,12 +78,13 @@ struct Laeufer {
 }
 
 impl Laeufer {
-    fn neu(griff: AppHandle, bt: UnboundedSender<Auftrag>) -> Self {
+    fn neu(griff: AppHandle, bt: UnboundedSender<Auftrag>, musik: Option<Sender<Value>>) -> Self {
         Laeufer {
             app: App::default(),
             griff,
             speicher: None,
             bt,
+            musik,
             beginn: Instant::now(),
             #[cfg(target_os = "macos")]
             wach: None,
@@ -117,15 +122,16 @@ impl Laeufer {
     fn wirke(&mut self, w: Value) {
         let id = || w["id"].as_str().unwrap_or_default().to_string();
         let an = w["an"].as_bool().unwrap_or_default();
-        // Die Prüffassung fasst nie echtes Bluetooth an, auch nicht für bekannte Geräte aus alten Daten.
+        // Die Prüffassung fasst nie echtes Bluetooth oder Spotify an, auch nicht für bekannte Geräte aus alten Daten.
         #[cfg(feature = "selbsttest")]
-        if matches!(w["art"].as_str(), Some("verbinde" | "trenne" | "schreibe" | "suche")) {
+        if matches!(w["art"].as_str(), Some("verbinde" | "trenne" | "schreibe" | "suche" | "musik")) {
             return;
         }
         match w["art"].as_str().unwrap_or_default() {
             "verbinde" => drop(self.bt.send(Auftrag::Verbinde(id()))),
             "trenne" => drop(self.bt.send(Auftrag::Trenne(id()))),
             "schreibe" => drop(self.bt.send(Auftrag::Schreibe { id: id(), merkmal: w["merkmal"].as_u64().unwrap_or_default() as u16, daten: serde_json::from_value(w["daten"].clone()).unwrap_or_default() })),
+            "musik" => drop(self.musik.as_ref().map(|m| m.send(w["befehl"].clone()))),
             "suche" => drop(self.bt.send(Auftrag::Suche(an))),
             "ton" => drop(self.griff.emit("ton", &w["ton"])),
             "wach_bleiben" => self.bleibe_wach(an),
@@ -170,7 +176,7 @@ impl Laeufer {
             e.extend(s.lade("punkte", &id).map_err(|e| e.to_string())?);
         }
         self.speicher = Some(s);
-        let r = self.rufe(&json!({ "art": "start", "bluetooth": true, "zone_min": zone_min, "eintraege": e }).to_string());
+        let r = self.rufe(&json!({ "art": "start", "bluetooth": true, "musik": self.musik.is_some(), "zone_min": zone_min, "eintraege": e }).to_string());
         self.zeige(&r);
         Ok(())
     }
@@ -247,7 +253,14 @@ fn main() {
             let an_kern = kern.clone();
             tauri::async_runtime::spawn(bluetooth::laufe(auftraege, Arc::new(move |e: Value| drop(an_kern.send(Nachricht::Aufruf(e.to_string(), None))))));
             let griff = app.handle().clone();
-            std::thread::Builder::new().name("kern".into()).spawn(move || Laeufer::neu(griff, bt).laufe(nachrichten))?;
+            #[cfg(target_os = "macos")]
+            let musik = {
+                let an_kern = kern.clone();
+                Some(musik::starte(move |e| drop(an_kern.send(Nachricht::Aufruf(e.to_string(), None))))?)
+            };
+            #[cfg(not(target_os = "macos"))]
+            let musik = None;
+            std::thread::Builder::new().name("kern".into()).spawn(move || Laeufer::neu(griff, bt, musik).laufe(nachrichten))?;
             app.manage(Kern(kern));
             #[cfg(feature = "selbsttest")]
             if let Ok(skript) = std::env::var("INDOOR_SELBSTTEST").and_then(|p| std::fs::read_to_string(p).map_err(|_| std::env::VarError::NotPresent)) {

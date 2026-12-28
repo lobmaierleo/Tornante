@@ -12,6 +12,12 @@
 
   async function sichere() {
     geaendert = false;
+    if ([p.ftp, p.gewicht_kg, p.radumfang_mm, ...p.zonen].some((x) => !Number.isFinite(x))) {
+      p = structuredClone(z.a!.profil);
+      return melde('Ohne Zahl geht es nicht. Der alte Wert gilt weiter.', true);
+    }
+    p.radumfang_mm = Math.round(p.radumfang_mm);
+    p.zonen = p.zonen.map(Math.round);
     // Das Thema kann inzwischen oben umgeschaltet worden sein.
     const r = await tu('profil', { profil: $state.snapshot(p) });
     if (r.fehler) p = structuredClone(z.a!.profil);
@@ -57,7 +63,7 @@
   </div>
   <div class="zeile unten"><button class="platte" onclick={() => (z.geraeteOffen = true)}>Geräte und Quellen</button>{#if z.a!.geraete.some((g) => g.click)}<button class="platte" onclick={() => (z.anleitung = true)}>Anleitung zum Zwift Click</button>{/if}</div>
   <p class="ueber">Tornante {__VERSION__}, freie Software unter der AGPL-3.0.
-    {#if plattform.art === 'browser'}<a href="https://github.com/lobmaierleo/tornante" target="_blank" rel="noreferrer">Quellcode</a> und <a href="./lizenzen.txt" target="_blank">Lizenzen</a>{:else}Quellcode: github.com/lobmaierleo/tornante{/if}</p>
+    {#if plattform.art === 'browser'}<a href="https://github.com/lobmaierleo/Tornante" target="_blank" rel="noreferrer">Quellcode</a> und <a href="./lizenzen.txt" target="_blank">Lizenzen</a>{:else}Quellcode: github.com/lobmaierleo/Tornante{/if}</p>
 </main>
 
 <style>

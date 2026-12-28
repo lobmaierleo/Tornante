@@ -4,12 +4,13 @@
   import type { Modus } from '../typen';
   import { tu, z } from '../zustand.svelte';
   import Dialog from '../teile/Dialog.svelte';
+  import Musik from '../teile/Musik.svelte';
   import Profil from '../teile/Profil.svelte';
   import Symbol from '../teile/Symbol.svelte';
 
   const a = $derived(z.a!), f = $derived(a.fahrt!), imperial = $derived(a.profil.imperial);
   let mehr = $state(false), menue = $state(false), endet = $state(false), wurzel: HTMLDivElement;
-  const GRUND = { nutzer: 'Pausiert', trainer_getrennt: 'Pausiert: Trainer getrennt', steuerfehler: 'Pausiert: Trainer reagiert nicht', unterbrochen: 'Pausiert', wiederhergestellt: 'Bereit zum Weiterfahren' };
+  const GRUND = { nutzer: 'Pausiert', trainer_getrennt: 'Pausiert: Trainer getrennt', steuerfehler: 'Pausiert: Trainer reagiert nicht', unterbrochen: 'Pausiert', wiederhergestellt: 'Bereit zum Weiterfahren', stillstand: 'Tritt los' };
   const fehlt = $derived(f.ziel_w != null && a.werte.leistung != null ? Math.abs(Math.round(f.ziel_w - a.werte.leistung)) : 0);
 
   const pause = () => { entsperre(); void tu(f.pausiert ? 'weiter' : 'pause'); };
@@ -51,7 +52,9 @@
   <span>{f.rest_s != null ? `noch ${uhr(f.rest_s)}` : f.runde.nr > 1 ? uhr(f.runde.dauer_s) : ''}</span>
 </div>
 
-<div class={['mitte', { ruht: f.pausiert }]}>
+{#if a.musik?.verbunden}<div class="ecke"><Musik m={a.musik} /></div>{/if}
+
+<div class={['mitte', { ruht: f.pausiert, mitmusik: a.musik?.verbunden }]}>
   {#if f.schaltung}
     <button class="platte gang leichter" disabled={f.schaltung.gang <= 1} aria-label="Leichterer Gang" aria-keyshortcuts="R" onclick={() => schalte(-1)}>−</button>
     <button class="platte gang schwerer" disabled={f.schaltung.gang >= f.schaltung.gaenge} aria-label="Schwererer Gang" aria-keyshortcuts="H" onclick={() => schalte(1)}>+</button>
@@ -98,7 +101,7 @@
 </div>
 
 {#if f.workout}
-  <Profil bloecke={f.workout.bloecke} hoehe="clamp(104px,19.3vh,230px)" position={f.position_s} spur={f.spur} ftp={f.ftp} label="Workout-Profil, {minuten(f.position_s ?? 0)} von {minuten(f.workout.dauer_s)} Minuten" />
+  <Profil bloecke={f.workout.bloecke} hoehe="clamp(64px,19.3vh - 24px,230px)" position={f.position_s} spur={f.spur} ftp={f.ftp} label="Workout-Profil, {minuten(f.position_s ?? 0)} von {minuten(f.workout.dauer_s)} Minuten" />
 {/if}
 
 <div class="zeile zwischen steuer" bind:this={wurzel}>
@@ -136,6 +139,8 @@
   .kopf { font-size: 40px; font-weight: 600; font-stretch: 106%; letter-spacing: -0.02em; line-height: 1.1; }
   .mitte { text-align: center; position: relative; }
   .gang { position: absolute; top: clamp(20px, 6vh, 60px); width: 120px; height: 120px; padding: 0; font-size: 52px; border-radius: 14px; }
+  .ecke { position: absolute; top: 88px; right: 48px; z-index: 1; }
+  .mitmusik .gang { top: 172px; }
   .leichter { left: 0; }
   .schwerer { right: 0; }
   .ruht .gross { opacity: 0.5; }
@@ -157,7 +162,8 @@
   dl { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 36px; font-size: 20px; }
   dt { color: var(--tinte2); font-size: 16px; }
   dd { font-weight: 600; }
-  .steuer { width: 100%; }
+  /* Bleibt am unteren Rand, auch wenn der Rest nicht ins Fenster passt: Pause muss immer erreichbar sein. */
+  .steuer { width: 100%; position: sticky; bottom: 12px; z-index: 1; }
   .steuer > .zeile { gap: 10px; }
   .stufe { width: 60px; padding: 0; font-size: 28px; }
   .stand { font-size: 20px; font-weight: 600; min-width: 86px; text-align: center; }
@@ -168,6 +174,20 @@
   .menue button:hover { background: var(--druck); }
   .menue small { display: block; font-size: 16px; font-weight: 500; color: var(--tinte2); }
   .menue :global(.unsichtbar) { visibility: hidden; }
+  /* Die Fahrt füllt immer genau das Fenster. In kleinen schrumpfen Zahl und Plan, nicht die Bedienung. */
+  :global(.seite:has(> .steuer)) { height: 100dvh; min-height: 0; gap: 0; }
+  @media (max-width: 1080px), (max-height: 680px) {
+    :global(.seite:has(> .steuer)) { padding-block: 16px; }
+    .gross { font-size: clamp(84px, 24dvh, 300px); }
+    .zielzeile { margin-top: clamp(12px, 3dvh, 30px); }
+    .hinweise { margin-top: 0; }
+  }
+  /* Der Player steht hier als Zeile im Fluss, siehe Musik.svelte. */
+  @media (max-width: 1080px), (max-height: 760px) {
+    .ecke { position: static; width: 100%; }
+    .mitmusik .gang { top: clamp(0px, 3dvh, 40px); }
+    .mitmusik .gross { font-size: clamp(84px, 20dvh, 300px); }
+  }
   @media (max-width: 1080px) {
     .wert b { font-size: clamp(36px, 8vw, 66px); }
     .wert small { font-size: 18px; }
@@ -178,9 +198,10 @@
   }
   @media (max-width: 820px) { .lang { display: none; } .steuer button { font-size: 18px; } }
   @media (max-width: 620px) {
-    .gross { font-size: 34vw; }
+    .gross, .mitmusik .gross { font-size: min(34vw, 18dvh); }
     .gang { position: static; width: 44%; height: 72px; margin: 0 2% 20px; font-size: 36px; }
-    .steuer, .steuer .zeile { flex-wrap: wrap; justify-content: center; }
+    .steuer { flex-wrap: wrap; justify-content: center; }
+    .steuer .zeile { display: contents; }
     .menue { min-width: 270px; }
   }
 </style>

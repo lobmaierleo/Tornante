@@ -102,10 +102,11 @@
         {#each [['links', LINKS], ['rechts', RECHTS]] as const as [teil, tasten]}
           <section>
             <svg viewBox="0 0 160 220" role={tippe ? undefined : 'img'} aria-label={teil === 'links' ? 'Linker Teil' : 'Rechter Teil'}><Clickteil {teil} {an} {tippe} /></svg>
-            <dl>{#each tasten as [k, text]}<div class={{ an: an.has(k) }}><dt>{ZEICHEN[k]}</dt><dd>{text}{#if probiert.has(k)}<Symbol name="haken" />{/if}</dd></div>{/each}</dl>
+            <dl>{#each tasten as [k, text]}<div class={{ an: an.has(k) }}><dt>{ZEICHEN[k]}</dt><dd>{k === 'y' && a.musik?.verbunden ? 'Musik, zweimal: zurück auf Mitte' : text}{#if probiert.has(k)}<Symbol name="haken" />{/if}</dd></div>{/each}</dl>
           </section>
         {/each}
       </div>
+      {#if a.musik?.verbunden}<p class="klein">Beim Fahren schaltet Y für fünf Sekunden auf Spotify um: A Play und Pause, Z nächster, B voriger Titel, + und − Lautstärke. Danach schalten die Tasten wieder.</p>{/if}
     {:else}
       <p>Drück + und − und schau, was sich bewegt.</p>
       <div class="paar">

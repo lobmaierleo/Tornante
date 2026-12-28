@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-const aus = process.argv[2] ?? 'ausgabe', PORT = 9333, WEB = 5197, PFAD = '/tornante/', URL_ = `http://localhost:${WEB}${PFAD}?tempo=20`;
+const aus = process.argv[2] ?? 'ausgabe', PORT = 9333, WEB = 5197, PFAD = '/Tornante/', URL_ = `http://localhost:${WEB}${PFAD}?tempo=20`;
 const wurzel = new URL('../ui/dist', import.meta.url).pathname.replaceAll('%20', ' ');
 rmSync(`${aus}/profil`, { recursive: true, force: true });
 rmSync(`${aus}/fit`, { recursive: true, force: true });
@@ -245,6 +245,14 @@ try {
   await bis(/Intervall 1 von 3.*im Ziel/, 'Überspringen per Pfeiltaste');
   await hellUndDunkel('fahrt');
   ok('Workout läuft, Überspringen, Leistung im Ziel');
+  // In jedem Fenster muss Pause ohne Scrollen erreichbar sein und darf den Plan nicht verdecken.
+  for (const [width, height] of [[1360, 612], [1024, 700], [720, 612], [375, 812], [1440, 900]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await schlafe(250);
+    const [oben, unten, plan] = await js(`(()=>{const k=(s)=>document.querySelector(s).getBoundingClientRect();return [k('.steuer').top,k('.pause').bottom,k('.profil').bottom]})()`);
+    if (unten > height || plan > oben) throw new Error(`Bedienung bei ${width} × ${height}: Leiste ab ${oben}, Pause bis ${unten}, Plan bis ${plan}`);
+  }
+  ok('Pause in jedem Fenster erreichbar');
   await taste(' ');
   await bis(/Pausiert/, 'Pause');
   const zeit = async () => (await text()).match(/([\d:]+) Fahrzeit/)[1];
@@ -264,6 +272,10 @@ try {
   await ausfall('Tritt einbrechen');
   await bis(/Ziel kurz gesenkt/, 'Ergschutz');
   ok('Einbruch der Trittfrequenz senkt das Ziel');
+  await ausfall('Nicht treten');
+  await bis(/Tritt los.*Die Uhr läuft, sobald du trittst/, 'Stillstand');
+  await bis(/Einfahren noch|Intervall \d von \d|Pause noch|Erholung/, 'Weiter beim Treten');
+  ok('Ohne Tritt hält die Uhr an, beim Treten läuft sie weiter');
   await ausfall('Trainer ausfallen');
   await bis(/Pausiert: Trainer getrennt/, 'Trainerabbruch');
   await schlafe(1500);
@@ -306,6 +318,11 @@ try {
   await klick('Profil und');
   await bis(/Leistungszonen/, 'Profil');
   await hellUndDunkel('profil');
+  const ftp = () => js(`document.querySelector('main input[type=number]').value`);
+  const vorherFtp = await ftp();
+  await js(`(()=>{const i=document.querySelector('main input[type=number]');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur()})()`);
+  await bis(/Ohne Zahl geht es nicht/, 'Leeres Feld im Profil');
+  if ((await ftp()) !== vorherFtp) throw new Error(`Leeres Feld: ${await ftp()} statt ${vorherFtp}`);
   ok('Workouts, Verlauf und Profil');
   await js('scrollTo(0, 200)');
   await schlafe(700);
@@ -335,6 +352,69 @@ try {
   await taste('Escape');
   await bis(/ZWO importieren/, 'Ohne Rückfrage zurück, nichts geändert');
   ok('ZWO-Import, auch mit kaputter Datei; Editor öffnet in Watt und schaltet auf % um');
+  // Musik: verbinden, Player bedienen, mit dem Click umschalten. Spotify ist in der Demo nachgebaut.
+  await taste('1');
+  await taste('g');
+  if (/Demo-Geräte verwenden/.test(await text())) await klick('Demo-Geräte verwenden');
+  await klick('Verbinden');
+  await bis(/verbinde ihn auch/, 'Erster Teil des Click');
+  await klick('Verbinden');
+  await bis(/Demo-Click rechts Lenkertasten, verbunden/, 'Click für die Musik');
+  await klick('Spotify verbinden');
+  await bis(/Spotify verbunden/, 'Spotify verbunden');
+  await klick('Schließen');
+  await bis(/Kette einmal gerade stellen/, 'Anleitung');
+  await klick('Schließen');
+  await klick('Frei fahren');
+  await bis(/Kehre um Kehre Die Passhöhe/, 'Player');
+  await klick('Nächster Titel');
+  await bis(/Rückenwind/, 'Nächster Titel');
+  await hellUndDunkel('musik');
+  const lage = () => js(`(()=>{const m=document.querySelector('.musik');return m.classList.contains('an')+' '+m.querySelector('.pegel').getAttribute('aria-label')+' '+(document.querySelector('.zielzeile').innerText.match(/Gang \\d+/)??'')})()`);
+  const gangVorher = (await lage()).split('% ')[1];
+  await taste('g'); await klick('Click: Y'); await klick('Click: Z'); await klick('Schließen');
+  await bis(/Letzter Kilometer vor dem Gipfel/, 'Click schaltet den Titel weiter');
+  const [an, gangJetzt] = [(await lage()).startsWith('true'), (await lage()).split('% ')[1]];
+  if (!an || gangJetzt !== gangVorher) throw new Error(`Musiktasten: ${await lage()}, vorher ${gangVorher}`);
+  await hellUndDunkel('musik-click');
+  await schlafe(5200);
+  if (!(await lage()).startsWith('false')) throw new Error('Musiktasten enden nicht von selbst');
+  for (const [width, height] of [[1360, 612], [1024, 700], [720, 612], [375, 812], [1440, 900]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await schlafe(250);
+    const [unten, stoss] = await js(`(()=>{const k=(s)=>document.querySelector(s).getBoundingClientRect(),m=k('.musik'),x=[...document.querySelectorAll('.gross,.gang,.pause,.kopf span')].filter((e)=>{const t=document.createRange();t.selectNodeContents(e);const b=e.getBoundingClientRect(),i=t.getBoundingClientRect(),r=e.matches('.gross')?{left:i.left,right:i.right,top:b.top,bottom:b.bottom}:b;return r.left<m.right-1&&r.right>m.left+1&&r.top+8<m.bottom&&r.bottom>m.top+1}).map((e)=>e.className);return [k('.pause').bottom,x.join()]})()`);
+    await bild(`musik-${width}`);
+    if (unten > height || stoss) throw new Error(`Player bei ${width} × ${height}: Pause bis ${unten}, überdeckt ${stoss}`);
+  }
+  await taste('Escape');
+  await klick('Beenden');
+  await bis(/gespeichert|verworfen|zu kurz/i, 'Ende der Musikfahrt');
+  await klick('Fertig').catch(() => {});
+  await taste('g');
+  await klick('Spotify trennen');
+  await js(`[...document.querySelectorAll('dialog[open] li')].filter(l=>l.innerText.includes('Demo-Click')).forEach(l=>[...l.querySelectorAll('button')].find(b=>b.innerText.startsWith('Trennen'))?.click())`);
+  await klick('Schließen');
+  ok('Spotify: Player in jedem Fenster, Click schaltet mit Y auf Musik und von selbst zurück');
+  // Offene Fahrt verwerfen: Sie ist auch nach einem Neustart weg.
+  await taste('1');
+  await klick('Frei fahren');
+  await bis(/Steigung/, 'Freie Fahrt');
+  await schlafe(4000);
+  await cdp('Page.reload');
+  await bis(/unterbrochen.*Verwerfen/, 'Offene Fahrt');
+  await bild('offene-fahrt');
+  await klick('Verwerfen');
+  await bis(/endgültig gelöscht/, 'Rückfrage');
+  await klick('Endgültig');
+  await bis(/Fahrt verworfen/, 'Verworfen');
+  await cdp('Page.reload');
+  await schlafe(1500);
+  if (/unterbrochen/.test(await bis(/Losfahren|Frei fahren/, 'Neustart'))) throw new Error('Verworfene Fahrt kommt zurück');
+  ok('Offene Fahrt verwerfen');
+  await taste('g');
+  await klick('Demo-Geräte verwenden');
+  await bis(/Demo-Pedale Leistung und Tritt, verbunden/, 'Demo-Geräte');
+  await klick('Schließen');
   await taste('1');
   await klick('Frei fahren');
   await bis(/Steigung/, 'Freie Fahrt');

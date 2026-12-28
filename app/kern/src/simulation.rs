@@ -61,6 +61,9 @@ pub struct Simulation {
     naechste: [f64; 3],
     letzter: Option<f64>,
     schwach_bis: f64,
+    steht_bis: f64,
+    /// Pedale zeigen so viel mal die Leistung des Trainers, für Tests.
+    pub pedalfaktor: f64,
     antworten: Vec<Paket>,
     /// Pakete, die erst ab dieser Zeit kommen.
     spaeter: Vec<(f64, Paket)>,
@@ -89,6 +92,8 @@ impl Default for Simulation {
             naechste: [0.0; 3],
             letzter: None,
             schwach_bis: f64::NEG_INFINITY,
+            steht_bis: f64::NEG_INFINITY,
+            pedalfaktor: 1.0,
             antworten: vec![],
             spaeter: vec![],
             click_gesperrt: false,
@@ -176,6 +181,10 @@ impl Simulation {
     pub fn schwach_treten(&mut self, ms: f64, jetzt: f64) {
         self.schwach_bis = jetzt + ms;
     }
+    /// Hört ganz auf zu treten.
+    pub fn nicht_treten(&mut self, ms: f64, jetzt: f64) {
+        self.steht_bis = jetzt + ms;
+    }
     pub fn schreibe(&mut self, id: &str, b: &[u8]) {
         for c in [CLICK_LINKS, CLICK_RECHTS].into_iter().filter(|c| *c == id && b == click::GRUSS) {
             self.antworten.push((c, uuid::CLICK_ANTWORT, b.to_vec()));
@@ -254,6 +263,7 @@ impl Simulation {
         let dt = self.letzter.map_or(0.0, |l| (jetzt - l).clamp(0.0, 1000.0) / 1000.0);
         self.letzter = Some(jetzt);
         let schwach = jetzt < self.schwach_bis;
+        let steht = jetzt < self.steht_bis;
         let soll = match self.last {
             Last::Standard => 95.0,
             Last::Leistung(w) => w,
@@ -263,7 +273,10 @@ impl Simulation {
         let soll = if schwach && !matches!(self.last, Last::Leistung(_)) { soll * 0.4 } else { soll };
         self.leistung += (soll - self.leistung) * (dt * 0.6).min(1.0);
         self.puls += (72.0 + self.leistung * 0.34 - self.puls) * (dt * 0.03).min(1.0);
-        let tritt = if schwach { 34.0 } else { 88.0 };
+        if steht {
+            self.leistung = 0.0;
+        }
+        let tritt = if steht { 0.0 } else if schwach { 34.0 } else { 88.0 };
         self.kurbel += tritt / 60.0 * dt;
         self.kern += (36.9 + self.puls * 0.011 - self.kern) * (dt * 0.002).min(1.0);
 
@@ -278,7 +291,7 @@ impl Simulation {
                     Last::Leistung(w) if (w - self.leistung).abs() < 8.0 => w,
                     _ => self.leistung,
                 };
-                let tempo = if schwach { 11.0 } else { 26.0 + self.leistung * 0.03 + self.rauschen() * 0.4 };
+                let tempo = if steht { 0.1 } else if schwach { 11.0 } else { 26.0 + self.leistung * 0.03 + self.rauschen() * 0.4 };
                 let watt = gemeldet.round() as i16;
                 match self.art {
                     Protokoll::Ftms => {
@@ -310,11 +323,12 @@ impl Simulation {
         }
         if jetzt >= self.naechste[1] {
             self.naechste[1] = jetzt + 1000.0;
-            let w = self.leistung + 3.0 + self.rauschen() * (3.0 + self.leistung * 0.02);
+            let rauschen = self.rauschen() * (3.0 + self.leistung * 0.02);
+            let w = if steht { 0.0 } else { self.leistung * self.pedalfaktor + 3.0 + rauschen };
             if self.verbunden[1] {
                 // Zeitpunkt der letzten vollen Umdrehung, in 1/1024 s
                 let voll = self.kurbel.floor();
-                let zeit = jetzt / 1000.0 - (self.kurbel - voll) * 60.0 / tritt;
+                let zeit = jetzt / 1000.0 - (self.kurbel - voll) * 60.0 / f64::max(tritt, 34.0);
                 let mut b = vec![0x20, 0x00];
                 b.extend((w.round() as i16).to_le_bytes());
                 b.extend((voll as u64 as u16).to_le_bytes());

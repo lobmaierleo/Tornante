@@ -45,8 +45,13 @@
       // Demo vor dem Gerätedialog einschalten, damit die Prüfung kein echtes Bluetooth anfasst
       await ruf('aufruf', { eingabe: '{"art":"demo","an":true}' });
       await bis(/Trainer verbunden.*Puls \d+ bpm/, 'Demo-Geräte');
+      await ruf('aufruf', { eingabe: '{"art":"musik_verbinden","an":true}' });
       await taste('Enter');
       await bis(/Einfahren noch/, 'Losfahren');
+      await bis(/Die Passhöhe/, 'Player');
+      await klick('Nächster Titel');
+      await bis(/Rückenwind/, 'Nächster Titel');
+      await melde('✓ Player mit nachgebautem Spotify');
       await taste('ArrowRight');
       await bis(/Intervall 1 von 3.*im Ziel/, 'Überspringen');
       await melde('✓ Workout läuft, Überspringen, Leistung im Ziel');
