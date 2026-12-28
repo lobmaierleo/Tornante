@@ -20,9 +20,10 @@ Offene Stelle: Der Widerstand wird als ein Byte in Zehntelstufen geschickt, wie 
 
 Aus den MIT-Bibliotheken stammt nur das Wissen über Bytes und Kennungen, kein Code.
 
-## Spotify
-- Skript-Wörterbuch der installierten Spotify-App (`sdef /Applications/Spotify.app`, Version 1.3.12). Die Titeldauer kommt entgegen der Beschreibung in Millisekunden.
-- Grenzen der Web-Schnittstelle: [Ankündigung vom Februar 2026](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security), [Umbenennung der Stufen vom Dezember 2026](https://developer.spotify.com/blog/2026-12-08-updates-to-spotify-for-developers).
+## Musik
+- Mac: Dass MediaRemote seit macOS 15.4 nur Apples eigenen Programmen antwortet und über `osascript` erreichbar bleibt, steht in mehreren Projektbeschreibungen, etwa [deckd](https://github.com/jonocodes/deckd/issues/56). Klassen und Werte am eigenen Mac mit macOS 27.2 nachgesehen, kein Code übernommen.
+- Titelbild: Skript-Wörterbuch der installierten Spotify-App (`sdef /Applications/Spotify.app`, Version 1.3.12).
+- Windows: [Mediensteuerung](https://learn.microsoft.com/uwp/api/windows.media.control) und [Lautstärke des Geräts](https://learn.microsoft.com/windows/win32/api/endpointvolume/nn-endpointvolume-iaudioendpointvolume) in Microsofts Dokumentation.
 
 ## FIT
 - [Activity File](https://developer.garmin.com/fit/articles/file-types/activity.html), [Encoding Activity Files](https://developer.garmin.com/fit/articles/cookbook/encoding_activity_files.html), [File Types](https://developer.garmin.com/fit/file-types/): Pflichtnachrichten und Reihenfolge.

@@ -16,7 +16,7 @@ const server = createServer((q, a) => {
   try { a.writeHead(200, { 'content-type': TYP[datei.split('.').pop()] ?? 'text/plain' }).end(readFileSync(wurzel + datei)); } catch { a.writeHead(404).end(); }
 });
 await new Promise((r) => server.listen(WEB, r));
-const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${tmp}/profil`, '--no-first-run', '--window-size=1440,900', ADRESSE], { stdio: 'ignore' });
+const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${tmp}/profil`, '--no-first-run', '--accept-lang=de-DE', '--window-size=1440,900', ADRESSE], { stdio: 'ignore' });
 let ws, nr = 0;
 const offen = new Map();
 const cdp = (method, params = {}) => new Promise((ok) => { offen.set(++nr, ok); ws.send(JSON.stringify({ id: nr, method, params })); });

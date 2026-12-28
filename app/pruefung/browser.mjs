@@ -26,7 +26,7 @@ await new Promise((r) => server.listen(WEB, r));
 let chrome, ws, nr = 0, offen = new Map(), fehlerliste = [];
 
 async function oeffne() {
-  chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${aus}/profil`, '--no-first-run', '--window-size=1440,900', URL_], { stdio: 'ignore' });
+  chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${aus}/profil`, '--no-first-run', '--accept-lang=de-DE', '--window-size=1440,900', URL_], { stdio: 'ignore' });
   let seite;
   for (let i = 0; i < 80 && !seite; i++) {
     await schlafe(250);
@@ -362,7 +362,7 @@ try {
   await taste('Escape');
   await bis(/ZWO importieren/, 'Ohne Rückfrage zurück, nichts geändert');
   ok('ZWO-Import, auch mit kaputter Datei; Editor öffnet in Watt und schaltet auf % um');
-  // Musik: verbinden, Player bedienen, mit dem Click umschalten. Spotify ist in der Demo nachgebaut.
+  // Musik: verbinden, Player bedienen, mit dem Click umschalten. Der Spieler ist in der Demo nachgebaut.
   await taste('1');
   await taste('g');
   if (/Demo-Geräte verwenden/.test(await text())) await klick('Demo-Geräte verwenden');
@@ -370,8 +370,8 @@ try {
   await bis(/verbinde ihn auch/, 'Erster Teil des Click');
   await klick('Verbinden');
   await bis(/Demo-Click rechts Lenkertasten, verbunden/, 'Click für die Musik');
-  await klick('Spotify verbinden');
-  await bis(/Spotify verbunden/, 'Spotify verbunden');
+  await klick('Musik verbinden');
+  await bis(/Player verbunden/, 'Musik verbunden');
   await klick('Schließen');
   await bis(/Kette einmal gerade stellen/, 'Anleitung');
   await klick('Schließen');
@@ -399,10 +399,10 @@ try {
   await bis(/gespeichert|verworfen|zu kurz/i, 'Ende der Musikfahrt');
   await klick('Fertig').catch(() => {});
   await taste('g');
-  await klick('Spotify trennen');
+  await klick('Musik trennen');
   await js(`[...document.querySelectorAll('dialog[open] li')].filter(l=>l.innerText.includes('Demo-Click')).forEach(l=>[...l.querySelectorAll('button')].find(b=>b.innerText.startsWith('Trennen'))?.click())`);
   await klick('Schließen');
-  ok('Spotify: Player in jedem Fenster, am Click Y an und aus, Z nächster Titel');
+  ok('Musik: Player in jedem Fenster, am Click Y an und aus, Z nächster Titel');
   // Mit verbundenem Click: Jeder Knopf zeigt seine Taste, Seiten und Dialoge gehen ganz ohne Maus.
   const ohneTasten = async () => { for (let i = 0; i < 40; i++) { if (!await js("!!document.querySelector('.hilfe,.taste')")) return; await schlafe(100); } throw new Error(`Tasten ohne Click: ${(await text()).slice(0, 900)}`); };
   await ohneTasten();

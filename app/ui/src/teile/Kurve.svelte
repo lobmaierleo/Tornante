@@ -2,6 +2,7 @@
   // Leistung und Puls über die Fahrzeit, dahinter die geplanten Abschnitte
   import { uhr } from '../format';
   import type { Auswertung } from '../typen';
+  import { t } from '../sprache.svelte';
   import { z } from '../zustand.svelte';
   let { d }: { d: Auswertung } = $props();
   // Schmale Fenster zeichnen in echter Größe statt verkleinert, sonst wird die Schrift unlesbar.
@@ -56,7 +57,7 @@
   });
 </script>
 <div bind:clientWidth={platz}>
-<svg viewBox="0 0 {B} {H}" role="img" aria-label="Leistung und Puls über {Math.round(dauer / 60)} Minuten">
+<svg viewBox="0 0 {B} {H}" role="img" aria-label={t('Leistung und Puls über {min} Minuten', { min: Math.round(dauer / 60) })}>
   <defs><linearGradient id="{id}-z" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={U} y2={O}>{#each schichten as s}<stop offset={s.von} style="stop-color:var(--z{s.nr})" /><stop offset={s.bis} style="stop-color:var(--z{s.nr})" />{/each}</linearGradient></defs>
   <path d={flaeche} fill="url(#{id}-z)" />
   {#each waage as v, i}<line x1={L} x2={R} y1={y(v)} y2={y(v)} style="stroke:var(--linie)" /><text x={L - 10} y={y(v) + 5} text-anchor="end">{v}{i === waage.length - 1 ? ' W' : ''}</text>{/each}
@@ -67,8 +68,8 @@
   {/each}
   <path d={linie(2)} fill="none" style="stroke:var(--gegen)" stroke-width="7" stroke-linejoin="round" />
   <path d={linie(2)} fill="none" style="stroke:var(--tinte)" stroke-width="2.5" stroke-linejoin="round" />
-  {#if marken.yp != null}<text x={R + 10} y={marken.yp}>Leistung</text>{/if}
-  {#if marken.yh != null}<text x={R + 10} y={marken.yh} style="fill:var(--tinte)">Puls</text>{/if}
+  {#if marken.yp != null}<text x={R + 10} y={marken.yp}>{t('Leistung')}</text>{/if}
+  {#if marken.yh != null}<text x={R + 10} y={marken.yh} style="fill:var(--tinte)">{t('Puls')}</text>{/if}
 </svg>
 </div>
 <style>

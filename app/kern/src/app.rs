@@ -3,7 +3,7 @@
 //! Browser und Mac-App rufen nur [`App::aufruf`] mit einer JSON-Eingabe und der Uhrzeit auf und führen
 //! die zurückgegebenen [`Wirkung`]en aus. Geräte, Ablauf und Speicherformat sind damit überall gleich.
 
-use crate::{ablauf::*, aufzeichnung::*, click::{self, Click, Funktion, Knopf, Seite}, entwurf::*, fit, messwerte::*, musik::{self, Musik}, protokoll::{self, uuid}, schaltung, simulation, simulation::Simulation, trainer::*, weitere::{self, taste}, workout::*, zwo};
+use crate::{ablauf::*, aufzeichnung::*, click::{self, Click, Funktion, Knopf, Seite}, entwurf::*, fit, messwerte::*, musik::{self, Musik}, protokoll::{self, uuid}, schaltung, simulation, simulation::Simulation, sprache::{self, t, tf}, trainer::*, weitere::{self, taste}, workout::*, zwo};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -30,7 +30,7 @@ pub enum Wirkung {
     Ton { ton: Ton },
     Suche { an: bool },
     WachBleiben { an: bool },
-    /// Befehl an Spotify. Die Plattform antwortet auf jeden mit `musik_stand`.
+    /// Befehl an den laufenden Spieler. Die Plattform antwortet auf jeden mit `musik_stand`.
     Musik { befehl: musik::Befehl },
 }
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -75,6 +75,8 @@ pub struct Profil {
     pub toene: bool,
     /// system, hell, dunkel
     pub thema: String,
+    /// „system“ oder ein Kürzel aus `sprache::KUERZEL`
+    pub sprache: String,
     pub radumfang_mm: u16,
     /// Zusätzlich eingeblendete Werte, sobald ein Sensor sie liefert.
     pub extras: Vec<Groesse>,
@@ -85,18 +87,19 @@ pub struct Profil {
 }
 impl Default for Profil {
     fn default() -> Self {
-        Profil { eingerichtet: false, ftp: 200.0, gewicht_kg: 75.0, zonen: [55, 75, 90, 105, 120, 150], imperial: false, toene: true, thema: "system".into(), radumfang_mm: 2105, extras: vec![Groesse::Kerntemperatur], click_erklaert: false, mittel_s: 3 }
+        Profil { eingerichtet: false, ftp: 200.0, gewicht_kg: 75.0, zonen: [55, 75, 90, 105, 120, 150], imperial: false, toene: true, thema: "system".into(), sprache: "system".into(), radumfang_mm: 2105, extras: vec![Groesse::Kerntemperatur], click_erklaert: false, mittel_s: 3 }
     }
 }
 impl Profil {
     fn pruefe(&self) -> Result<(), String> {
         let ok = |b: bool, t: &str| if b { Ok(()) } else { Err(t.to_string()) };
-        ok((50.0..=600.0).contains(&self.ftp), "Die FTP muss zwischen 50 und 600 W liegen.")?;
-        ok((25.0..=250.0).contains(&self.gewicht_kg), "Das Gewicht muss zwischen 25 und 250 kg liegen.")?;
-        ok(self.zonen[0] >= 20 && self.zonen[5] <= 400 && self.zonen.windows(2).all(|z| z[0] < z[1]), "Die Zonengrenzen müssen von Zone zu Zone steigen.")?;
-        ok((500..=3500).contains(&self.radumfang_mm), "Der Radumfang muss zwischen 500 und 3500 mm liegen.")?;
-        ok((1..=MITTEL_MAX_S).contains(&self.mittel_s), "Die Leistung lässt sich über 1 bis 30 Sekunden mitteln.")?;
-        ok(["system", "hell", "dunkel"].contains(&self.thema.as_str()), "Unbekannte Darstellung.")
+        ok((50.0..=600.0).contains(&self.ftp), t("Die FTP muss zwischen 50 und 600 W liegen."))?;
+        ok((25.0..=250.0).contains(&self.gewicht_kg), t("Das Gewicht muss zwischen 25 und 250 kg liegen."))?;
+        ok(self.zonen[0] >= 20 && self.zonen[5] <= 400 && self.zonen.windows(2).all(|z| z[0] < z[1]), t("Die Zonengrenzen müssen von Zone zu Zone steigen."))?;
+        ok((500..=3500).contains(&self.radumfang_mm), t("Der Radumfang muss zwischen 500 und 3500 mm liegen."))?;
+        ok((1..=MITTEL_MAX_S).contains(&self.mittel_s), t("Die Leistung lässt sich über 1 bis 30 Sekunden mitteln."))?;
+        ok(["system", "hell", "dunkel"].contains(&self.thema.as_str()), t("Unbekannte Darstellung."))?;
+        ok(self.sprache == "system" || sprache::KUERZEL.contains(&self.sprache.as_str()), t("Unbekannte Sprache."))
     }
 }
 
@@ -120,10 +123,12 @@ struct Bekannt {
 }
 impl Bekannt {
     fn anzeigename(&self) -> String {
+        // Demo-Geräte und namenlose heißen auf Deutsch, bis sie jemand ansieht.
+        let name = sprache::uebersetze(&self.name).unwrap_or(&self.name);
         match self.seite {
-            Some(Seite::Links) => format!("{} links", self.name),
-            Some(Seite::Rechts) => format!("{} rechts", self.name),
-            None => self.name.clone(),
+            Some(Seite::Links) => tf("{} links", &[&name]),
+            Some(Seite::Rechts) => tf("{} rechts", &[&name]),
+            None => name.to_string(),
         }
     }
 }
@@ -458,8 +463,9 @@ fn kopf_eintrag(e: &Einheit) -> Eintrag {
 #[serde(tag = "art", rename_all = "snake_case")]
 enum Eingabe {
     // Von der Plattform
-    /// `musik`: Die Plattform kann Spotify steuern.
-    Start { bluetooth: bool, #[serde(default)] musik: bool, zone_min: i32, eintraege: Vec<(String, String, String)> },
+    /// `musik`: Die Plattform kann Musik steuern.
+    /// `sprache`: Sprache des Systems, etwa „de-AT“.
+    Start { #[serde(default)] sprache: Option<String>, bluetooth: bool, #[serde(default)] musik: bool, zone_min: i32, eintraege: Vec<(String, String, String)> },
     Takt,
     Verbunden { id: String, name: String, dienste: Vec<u16> },
     Getrennt { id: String },
@@ -535,6 +541,8 @@ struct Sammlung {
 #[derive(Default)]
 pub struct App {
     bereit: bool,
+    /// Sprache des Systems als Nummer in `sprache::KUERZEL`
+    systemsprache: usize,
     bluetooth: bool,
     zone_min: i32,
     jetzt: f64,
@@ -581,6 +589,7 @@ impl App {
     /// `jetzt` ist eine stetig laufende Uhr in Millisekunden, `unix_ms` die Uhrzeit.
     pub fn aufruf(&mut self, eingabe: &str, jetzt: f64, unix_ms: f64) -> String {
         let mut leise = false;
+        sprache::stelle(self.sprache());
         let ergebnis = match serde_json::from_str::<Eingabe>(eingabe) {
             Ok(e) => {
                 leise = matches!(e, Eingabe::Daten { .. } | Eingabe::MusikStand { .. } | Eingabe::Auswertung { .. } | Eingabe::Fit { .. } | Eingabe::Bibliothek { .. } | Eingabe::Verlauf | Eingabe::WorkoutEntwurf { .. } | Eingabe::WorkoutPruefen { .. } | Eingabe::WorkoutExport { .. } | Eingabe::Geraetearten);
@@ -592,9 +601,11 @@ impl App {
                 }
                 self.verarbeite(e)
             }
-            Err(e) => Err(format!("Interner Fehler: {e}")),
+            Err(e) => Err(tf("Interner Fehler: {}", &[&e])),
         };
         let wirkungen = std::mem::take(&mut self.wirkungen);
+        // Start und Profil können sie gerade geändert haben.
+        sprache::stelle(self.sprache());
         let ansicht = if leise && !std::mem::take(&mut self.sofort) { Value::Null } else { self.ansicht() };
         let (antwort, fehler) = match ergebnis {
             Ok(a) => (a, None),
@@ -605,12 +616,13 @@ impl App {
 
     fn verarbeite(&mut self, e: Eingabe) -> Antwort {
         match e {
-            Eingabe::Start { bluetooth, musik, zone_min, eintraege } => {
+            Eingabe::Start { sprache, bluetooth, musik, zone_min, eintraege } => {
+                self.systemsprache = sprache.as_deref().map(sprache::nummer).unwrap_or_default();
                 self.start(bluetooth, zone_min, eintraege);
                 self.musik_moeglich = musik;
             }
             Eingabe::MusikStand { stand } => {
-                // Eine späte Antwort des echten Spotify hat in der Demo nichts verloren.
+                // Eine späte Antwort des echten Spielers hat in der Demo nichts verloren.
                 if self.demo.is_none() {
                     self.sofort |= self.musik.antwort(stand, self.unix_ms);
                 }
@@ -646,7 +658,7 @@ impl App {
                 }
             }
             Eingabe::Losfahren { workout } => {
-                let w = self.workout(&workout).ok_or("Dieses Workout gibt es nicht mehr.")?;
+                let w = self.workout(&workout).ok_or(t("Dieses Workout gibt es nicht mehr."))?;
                 self.beginne(Some(w))?;
             }
             Eingabe::FreiFahren => self.beginne(None)?,
@@ -670,14 +682,14 @@ impl App {
             }
             Eingabe::Modus { modus } => {
                 if !self.modi().contains(&modus) {
-                    return Err("Das unterstützt der verbundene Trainer nicht.".into());
+                    return Err(t("Das unterstützt der verbundene Trainer nicht.").into());
                 }
                 self.laufende()?.modus = modus;
             }
             Eingabe::Fortsetzen => self.setze_fort()?,
             Eingabe::MeldungGelesen => self.meldung = None,
             Eingabe::Sichern => {
-                let (e, p, _) = self.offen.take().ok_or("Es gibt keine offene Einheit.")?;
+                let (e, p, _) = self.offen.take().ok_or(t("Es gibt keine offene Einheit."))?;
                 self.schliesse_ab(e, &p);
             }
             Eingabe::Verwerfen { id } => self.verwirf(&id)?,
@@ -699,7 +711,7 @@ impl App {
                     self.geraete.push(Geraet::neu(b));
                 }
                 let jetzt = self.jetzt;
-                let g = self.geraet(&id).ok_or("Dieses Gerät ist nicht mehr da.")?;
+                let g = self.geraet(&id).ok_or(t("Dieses Gerät ist nicht mehr da."))?;
                 g.gewollt = true;
                 g.vergessen = false;
                 g.versuche = 0;
@@ -760,13 +772,13 @@ impl App {
             }
             Eingabe::WorkoutEntwurf { id, kopie } => {
                 let Some(id) = id else { return Ok(json!(Entwurf::neu(self.profil.ftp))) };
-                let w = self.workouts().find(|w| w.id == id).ok_or("Dieses Workout gibt es nicht mehr.")?;
+                let w = self.workouts().find(|w| w.id == id).ok_or(t("Dieses Workout gibt es nicht mehr."))?;
                 return Ok(json!(Entwurf::aus(w, !kopie, self.profil.ftp)));
             }
             Eingabe::WorkoutPruefen { entwurf } => return Ok(json!(entwurf.workout(String::new(), self.profil.ftp)?.info(self.profil.ftp))),
             Eingabe::WorkoutSpeichern { entwurf } => return self.speichere_workout(&entwurf),
             Eingabe::WorkoutExport { id } => {
-                let w = self.workout(&id).ok_or("Dieses Workout gibt es nicht mehr.")?;
+                let w = self.workout(&id).ok_or(t("Dieses Workout gibt es nicht mehr."))?;
                 return Ok(json!({ "name": w.name, "text": zwo::exportiere(&w) }));
             }
             Eingabe::Geraetearten => return Ok(json!({ "dienste": protokoll::DIENSTE, "lang": protokoll::LANG, "kennzeichen": [uuid::WAHOO_STEUERUNG], "ohne_antwort": protokoll::OHNE_ANTWORT })),
@@ -777,9 +789,9 @@ impl App {
                 }
                 self.schalte_demo(an.then_some(trainer))?;
             }
-            Eingabe::DemoTasten { tasten } => self.demo.as_mut().ok_or("Nur im Demo-Modus möglich.")?.druecke(&tasten),
+            Eingabe::DemoTasten { tasten } => self.demo.as_mut().ok_or(t("Nur im Demo-Modus möglich."))?.druecke(&tasten),
             Eingabe::DemoClick { knopf, gesperrt } => {
-                let d = self.demo.as_mut().ok_or("Nur im Demo-Modus möglich.")?;
+                let d = self.demo.as_mut().ok_or(t("Nur im Demo-Modus möglich."))?;
                 if let Some(k) = knopf {
                     d.druecke_click(k);
                 }
@@ -789,16 +801,16 @@ impl App {
             }
             Eingabe::DemoAusfall { geraet, sekunden } => {
                 let jetzt = self.jetzt;
-                self.demo.as_mut().ok_or("Nur im Demo-Modus möglich.")?.ausfall(&geraet, sekunden * 1000.0, jetzt);
+                self.demo.as_mut().ok_or(t("Nur im Demo-Modus möglich."))?.ausfall(&geraet, sekunden * 1000.0, jetzt);
                 self.getrennt(&geraet);
             }
             Eingabe::DemoSchwach { sekunden } => {
                 let jetzt = self.jetzt;
-                self.demo.as_mut().ok_or("Nur im Demo-Modus möglich.")?.schwach_treten(sekunden * 1000.0, jetzt);
+                self.demo.as_mut().ok_or(t("Nur im Demo-Modus möglich."))?.schwach_treten(sekunden * 1000.0, jetzt);
             }
             Eingabe::DemoStillstand { sekunden } => {
                 let jetzt = self.jetzt;
-                self.demo.as_mut().ok_or("Nur im Demo-Modus möglich.")?.nicht_treten(sekunden * 1000.0, jetzt);
+                self.demo.as_mut().ok_or(t("Nur im Demo-Modus möglich."))?.nicht_treten(sekunden * 1000.0, jetzt);
             }
             Eingabe::Bibliothek { suche, gruppe, von_min, bis_min } => {
                 let suche = suchform(&suche);
@@ -838,7 +850,7 @@ impl App {
     // ---- Start und Speicher ----
 
     fn start(&mut self, bluetooth: bool, zone_min: i32, eintraege: Vec<(String, String, String)>) {
-        *self = App { bereit: true, bluetooth, zone_min, jetzt: self.jetzt, unix_ms: self.unix_ms, ..Default::default() };
+        *self = App { bereit: true, systemsprache: self.systemsprache, bluetooth, zone_min, jetzt: self.jetzt, unix_ms: self.unix_ms, ..Default::default() };
         fn lies<T: serde::de::DeserializeOwned>(w: &str) -> Option<T> {
             serde_json::from_str(w).ok()
         }
@@ -881,10 +893,10 @@ impl App {
         self.wirkungen.push(Wirkung::Speichere { eintraege: vec![("einstellungen".into(), schluessel.into(), Some(wert))] });
     }
     fn mit_punkten(&self, id: &str, stuecke: &[String]) -> Result<(&Einheit, Vec<Punkt>), String> {
-        let e = self.einheiten.iter().find(|e| e.id == id).ok_or("Diese Einheit gibt es nicht mehr.")?;
+        let e = self.einheiten.iter().find(|e| e.id == id).ok_or(t("Diese Einheit gibt es nicht mehr."))?;
         let mut p = vec![];
         for s in stuecke {
-            p.extend(serde_json::from_str::<Vec<Punkt>>(s).map_err(|_| "Die Messpunkte dieser Einheit sind beschädigt.")?);
+            p.extend(serde_json::from_str::<Vec<Punkt>>(s).map_err(|_| t("Die Messpunkte dieser Einheit sind beschädigt."))?);
         }
         Ok((e, p))
     }
@@ -899,7 +911,7 @@ impl App {
         self.workouts().find(|w| w.id == id).map(|w| w.clone().fuer(self.profil.ftp))
     }
     fn waehle(&mut self, id: &str) -> Result<(), String> {
-        self.workout(id).ok_or("Dieses Workout gibt es nicht mehr.")?;
+        self.workout(id).ok_or(t("Dieses Workout gibt es nicht mehr."))?;
         self.vorschlag = Some(id.into());
         self.merke("vorschlag", id.into());
         Ok(())
@@ -907,10 +919,10 @@ impl App {
     fn speichere_gruppe(&mut self, alt: Option<String>, name: &str, workouts: &[String]) -> Antwort {
         let name: String = name.trim().chars().take(40).collect();
         if name.is_empty() {
-            return Err("Gib der Gruppe einen Namen.".into());
+            return Err(t("Gib der Gruppe einen Namen.").into());
         }
         if self.sammlungen.iter().any(|g| Some(&g.name) != alt.as_ref() && g.name.to_lowercase() == name.to_lowercase()) {
-            return Err(format!("Die Gruppe „{name}“ gibt es schon."));
+            return Err(tf("Die Gruppe „{}“ gibt es schon.", &[&name]));
         }
         let neu = Sammlung { name: name.clone(), workouts: self.workouts().map(|w| w.id.clone()).filter(|id| workouts.contains(id)).collect() };
         match self.sammlungen.iter_mut().find(|g| Some(&g.name) == alt.as_ref()) {
@@ -995,7 +1007,7 @@ impl App {
             return;
         }
         if b.name.trim().is_empty() {
-            b.name = "Unbenanntes Gerät".into();
+            b.name = t("Unbenanntes Gerät").into();
         }
         self.gefunden.retain(|g| g.id != b.id);
         if self.geraet(&b.id).is_none() {
@@ -1128,7 +1140,7 @@ impl App {
             Some(Steuerfehler::NichtSteuerbar) => {
                 self.pausiere(Pausengrund::Steuerfehler);
             }
-            Some(Steuerfehler::FreigabeUnbestaetigt) => self.meldung = Some("Der Trainer hat nicht bestätigt, dass der Widerstand zurückgenommen ist.".into()),
+            Some(Steuerfehler::FreigabeUnbestaetigt) => self.meldung = Some(t("Der Trainer hat nicht bestätigt, dass der Widerstand zurückgenommen ist.").into()),
             None => {}
         }
     }
@@ -1145,7 +1157,7 @@ impl App {
     }
     fn schalte_demo(&mut self, art: Option<Protokoll>) -> Result<(), String> {
         if self.fahrt.is_some() {
-            return Err("Während einer Fahrt lässt sich der Demo-Modus nicht umschalten.".into());
+            return Err(t("Während einer Fahrt lässt sich der Demo-Modus nicht umschalten.").into());
         }
         if art.is_some() == self.demo.is_some() {
             return Ok(());
@@ -1209,7 +1221,7 @@ impl App {
     fn ueberspringe(&mut self) -> Result<(), String> {
         let f = self.laufende()?;
         let modus = Some(f.modus);
-        let a = f.plan_mut().ok_or("Beim freien Fahren gibt es nichts zu überspringen.")?;
+        let a = f.plan_mut().ok_or(t("Beim freien Fahren gibt es nichts zu überspringen."))?;
         let (block, im_block_ms) = (a.block, a.im_block_ms);
         let s = a.ueberspringe();
         f.spruenge.push(Sprung { block, im_block_ms, modus, wege: f.wege.len() });
@@ -1231,7 +1243,7 @@ impl App {
     fn springe_zurueck(&mut self) -> Result<(), String> {
         let f = self.laufende()?;
         let war_frei = f.plan().is_none();
-        let (Some(a), Some(s)) = (f.ablauf.as_mut(), f.spruenge.pop()) else { return Err("Du hast nichts übersprungen.".into()) };
+        let (Some(a), Some(s)) = (f.ablauf.as_mut(), f.spruenge.pop()) else { return Err(t("Du hast nichts übersprungen.").into()) };
         (a.block, a.im_block_ms) = (s.block, s.im_block_ms);
         // Frei galt womöglich eine andere Betriebsart als im Workout.
         f.modus = s.modus.filter(|_| war_frei).unwrap_or(f.modus);
@@ -1390,7 +1402,7 @@ impl App {
     }
 
     fn laufende(&mut self) -> Result<&mut Fahrt, String> {
-        self.fahrt.as_mut().ok_or("Es läuft gerade keine Fahrt.".into())
+        self.fahrt.as_mut().ok_or(t("Es läuft gerade keine Fahrt.").into())
     }
     fn modi(&self) -> Vec<Modus> {
         let t = self.trainer.as_ref().map(|t| &t.1);
@@ -1409,10 +1421,10 @@ impl App {
     }
     fn beginne(&mut self, w: Option<Workout>) -> Result<(), String> {
         if self.fahrt.is_some() {
-            return Err("Es läuft schon eine Fahrt.".into());
+            return Err(t("Es läuft schon eine Fahrt.").into());
         }
         if self.offen.is_some() {
-            return Err("Zuerst die offene Einheit fortsetzen oder speichern.".into());
+            return Err(t("Zuerst die offene Einheit fortsetzen oder speichern.").into());
         }
         if let Some(w) = &w {
             let id = w.id.clone();
@@ -1433,7 +1445,7 @@ impl App {
                 id: format!("{:013.0}", self.unix_ms),
                 start: (self.unix_ms / 1000.0).floor() as i64,
                 zone_min: self.zone_min,
-                name: w.as_ref().map_or("Freie Fahrt".into(), |w| w.name.clone()),
+                name: w.as_ref().map_or(t("Freie Fahrt").into(), |w| w.name.clone()),
                 workout: w.clone(),
                 ftp,
                 gewicht_kg: self.profil.gewicht_kg,
@@ -1476,7 +1488,7 @@ impl App {
         Ok(())
     }
     fn setze_fort(&mut self) -> Result<(), String> {
-        let (e, punkte, stand) = self.offen.take().ok_or("Es gibt keine offene Einheit.")?;
+        let (e, punkte, stand) = self.offen.take().ok_or(t("Es gibt keine offene Einheit."))?;
         if e.demo != self.demo.is_some() {
             self.schalte_demo(e.demo.then_some(Protokoll::Ftms))?;
         }
@@ -1622,7 +1634,7 @@ impl App {
             self.wirkungen.push(Wirkung::Speichere { eintraege: v });
             return Ok(());
         }
-        let i = self.einheiten.iter().position(|e| e.id == id).ok_or("Diese Einheit gibt es nicht mehr.")?;
+        let i = self.einheiten.iter().position(|e| e.id == id).ok_or(t("Diese Einheit gibt es nicht mehr."))?;
         let e = self.einheiten.remove(i);
         let stuecke = (e.werte.map_or(0, |w| w.dauer_s) as usize).div_ceil(STUECK);
         let mut v = vec![("einheiten".to_string(), id.to_string(), None)];
@@ -1791,6 +1803,9 @@ impl App {
 
     // ---- Ansicht ----
 
+    fn sprache(&self) -> usize {
+        sprache::KUERZEL.iter().position(|k| *k == self.profil.sprache).unwrap_or(self.systemsprache)
+    }
     fn ansicht(&self) -> Value {
         if !self.bereit {
             return Value::Null;
@@ -1808,6 +1823,7 @@ impl App {
         json!({
             "bluetooth": self.bluetooth,
             "demo": self.demo.is_some(),
+            "sprache": sprache::KUERZEL[self.sprache()],
             "profil": self.profil,
             "geraete": self.geraete.iter().filter(|g| g.ist_demo() == self.demo.is_some()).map(|g| json!({
                 "id": g.b.id, "name": g.b.anzeigename(), "zustand": g.zustand, "gewollt": g.gewollt, "auswahl_noetig": g.auswahl_noetig,
@@ -1895,7 +1911,7 @@ impl App {
             "ftp": f.e.ftp,
             "pausiert": f.pausiert,
             "zeit_s": (f.fahrzeit_ms / 1000.0).floor(),
-            "titel": f.plan().map_or_else(|| if f.ablauf.is_some() { "Workout geschafft".into() } else if f.e.runden.len() > 1 { format!("Runde {}", f.e.runden.len()) } else { "Freie Fahrt".into() }, |a| a.titel()),
+            "titel": f.plan().map_or_else(|| if f.ablauf.is_some() { sprache::t("Workout geschafft").into() } else if f.e.runden.len() > 1 { tf("Runde {}", &[&f.e.runden.len()]) } else { sprache::t("Freie Fahrt").into() }, |a| a.titel()),
             "rest_s": f.plan().map(|a| (a.rest_ms() / 1000.0).ceil()),
             "geschafft": f.ablauf.is_some() && f.plan().is_none(),
             "zurueck": !f.spruenge.is_empty(),
@@ -1903,7 +1919,7 @@ impl App {
             "position_s": f.plan().map(|a| a.position_s()),
             "spur": f.plan().map(|a| spur(&f.punkte, &f.wege, a.workout.bloecke.iter().map(|b| b.dauer).sum(), 400)),
             "danach": f.plan().and_then(|a| a.workout.bloecke.get(a.block + 1)).map(|b| json!({ "art": b.art, "dauer_s": b.dauer, "steigung": b.steigung.map(|s| s[0]), "watt": b.leistung.map(|l| (l[0] * f.e.ftp * f.plan().map_or(1.0, |a| a.intensitaet as f64 / 100.0)).round()) })),
-            "text": if f.ablauf.is_some() && f.plan().is_none() { Some("Du fährst frei weiter, solange du magst.") } else { f.plan().and_then(|a| a.text()) },
+            "text": if f.ablauf.is_some() && f.plan().is_none() { Some(sprache::t("Du fährst frei weiter, solange du magst.")) } else { f.plan().and_then(|a| a.text()) },
             "ziel_tf": f.plan().and_then(|a| a.aktuell()).and_then(|b| b.trittfrequenz),
             "ziel_w": ziel.map(f64::round),
             "ziel_steigung": f.steigung_ziel().filter(|_| f.modus == Modus::Steigung || f.plan().is_some_and(|a| a.steigung().is_some())),
@@ -1925,54 +1941,55 @@ impl App {
         let mut v = vec![];
         let mut trainer_fehlt = false;
         for g in self.geraete.iter().filter(|g| g.zustand != Zustand::Verbunden && f.benutzt.contains(&g.b.id)) {
-            let folge = if !g.gewollt {
-                "getrennt."
+            let name = g.b.anzeigename();
+            let text = if !g.gewollt {
+                tf("{} getrennt.", &[&name])
             } else if g.auswahl_noetig {
-                "getrennt. Bitte unter „Geräte“ neu auswählen."
+                tf("{} getrennt. Bitte unter „Geräte“ neu auswählen.", &[&name])
             } else if g.ist_click() {
-                "schläft. Ein Tastendruck weckt ihn."
+                tf("{} schläft. Ein Tastendruck weckt ihn.", &[&name])
             } else {
-                "getrennt, wird neu verbunden …"
+                tf("{} getrennt, wird neu verbunden …", &[&name])
             };
             trainer_fehlt |= g.ist_trainer();
-            v.push(format!("{} {folge}", g.b.anzeigename()));
+            v.push(text);
         }
         if self.geraete.iter().any(|g| g.click.as_ref().is_some_and(|c| c.gesperrt)) {
-            v.push("Der linke Click ist gesperrt. Rechts geht es weiter: B leichter, Z überspringen.".into());
+            v.push(sprache::t("Der linke Click ist gesperrt. Rechts geht es weiter: B leichter, Z überspringen.").into());
         }
         match f.pausiert {
-            Some(Pausengrund::Steuerfehler) => v.push("Der Trainer nimmt keine Vorgaben an. „Weiter“ versucht es erneut.".into()),
-            Some(Pausengrund::Unterbrochen) => v.push("Die App war kurz unterbrochen, zum Beispiel durch den Ruhezustand.".into()),
-            Some(Pausengrund::Stillstand) => v.push("Die Uhr läuft, sobald du trittst.".into()),
+            Some(Pausengrund::Steuerfehler) => v.push(sprache::t("Der Trainer nimmt keine Vorgaben an. „Weiter“ versucht es erneut.").into()),
+            Some(Pausengrund::Unterbrochen) => v.push(sprache::t("Die App war kurz unterbrochen, zum Beispiel durch den Ruhezustand.").into()),
+            Some(Pausengrund::Stillstand) => v.push(sprache::t("Die Uhr läuft, sobald du trittst.").into()),
             Some(_) => {}
             None => {
                 if self.trainer.is_none() && !trainer_fehlt && f.modus != Modus::Ohne {
-                    v.push("Kein Trainer verbunden: Ziele werden nur angezeigt.".into());
+                    v.push(sprache::t("Kein Trainer verbunden: Ziele werden nur angezeigt.").into());
                 }
                 if self.trainer.is_some() && f.modus != Modus::Ohne && !self.modi().contains(&f.modus) {
-                    v.push("Der Trainer unterstützt diese Betriebsart nicht.".into());
+                    v.push(sprache::t("Der Trainer unterstützt diese Betriebsart nicht.").into());
                 }
                 if let Some((_, t)) = self.trainer.as_ref().filter(|t| t.1.aktiv() && !t.1.kann_steigung()) {
                     if f.modus == Modus::Erg && f.plan().is_some_and(|a| a.steigung().is_some()) {
-                        v.push(if t.kann_widerstand() { "Der Trainer kann keine Steigung; der Widerstand kommt ihr nur nahe." } else { "Der Trainer kann keine Steigung; sie wird nur angezeigt." }.into());
+                        v.push(if t.kann_widerstand() { sprache::t("Der Trainer kann keine Steigung; der Widerstand kommt ihr nur nahe.") } else { sprache::t("Der Trainer kann keine Steigung; sie wird nur angezeigt.") }.into());
                     }
                 }
                 if f.schutz.gesenkt {
-                    v.push("Ziel kurz gesenkt. Tritt wieder an, dann steigt es sanft.".into());
+                    v.push(sprache::t("Ziel kurz gesenkt. Tritt wieder an, dann steigt es sanft.").into());
                 }
                 if let (Some(z), Some(b)) = (ziel, bereich) {
                     if z.round() > b.max as f64 && self.trainer.as_ref().is_some_and(|t| !t.1.bestaetigt()) {
-                        v.push(format!("Dieser Trainer meldet keine Grenzen. Die App stellt höchstens {} W ein.", b.max));
+                        v.push(tf("Dieser Trainer meldet keine Grenzen. Die App stellt höchstens {} W ein.", &[&b.max]));
                     } else if z.round() > b.max as f64 {
-                        v.push(format!("Der Trainer kann höchstens {} W.", b.max));
+                        v.push(tf("Der Trainer kann höchstens {} W.", &[&b.max]));
                     } else if z.round() < b.min as f64 {
-                        v.push(format!("Der Trainer kann nicht unter {} W.", b.min));
+                        v.push(tf("Der Trainer kann nicht unter {} W.", &[&b.min]));
                     }
                 }
                 if self.quellen.leistung.is_none() {
                     if let (Some((_, g)), true) = (self.wert(Groesse::Leistung), self.geraete.iter().any(|g| !g.ist_trainer() && g.b.dienste.contains(&uuid::DIENST_LEISTUNG) && f.benutzt.contains(&g.b.id))) {
                         if g.ist_trainer() {
-                            v.push("Leistung kommt vorübergehend vom Trainer.".into());
+                            v.push(t("Leistung kommt vorübergehend vom Trainer.").into());
                         }
                     }
                 }

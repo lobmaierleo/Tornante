@@ -1,4 +1,5 @@
 import type { Ansicht, Ergebnis, Plattform, Ton } from '../typen';
+import { sprache, t } from '../sprache.svelte';
 import { aktualisiere } from './offline';
 import { Bluetooth } from './bluetooth';
 import { lade, NAME, speichere, VORFUEHRUNG, type Eintrag } from './speicher';
@@ -44,7 +45,7 @@ export function browser(): Plattform {
       case 'verbinde': return void bt.verbinde(w.id);
       case 'trenne': return bt.trenne(w.id);
       case 'schreibe': return bt.schreibe(w.id, w.merkmal, w.daten);
-      case 'speichere': return void speichere(w.eintraege).catch(() => empfang.fehler('Speichern fehlgeschlagen. Ist der Speicher des Browsers voll?'));
+      case 'speichere': return void speichere(w.eintraege).catch(() => empfang.fehler(t('Speichern fehlgeschlagen. Ist der Speicher des Browsers voll?')));
       case 'ton': return empfang.ton(w.ton);
       case 'wach_bleiben': wach = w.an; return void bleibeWach();
     }
@@ -63,7 +64,7 @@ export function browser(): Plattform {
         if (!navigator.locks) return ok(true);
         void navigator.locks.request(NAME, { ifAvailable: true }, (l) => { ok(!!l); return l ? new Promise(() => {}) : undefined; });
       });
-      if (!allein) throw new Error('Die App ist schon in einem anderen Fenster offen.');
+      if (!allein) throw new Error(t('Die App ist schon in einem anderen Fenster offen.'));
       if (await aktualisiere()) return new Promise(() => {}); // Seite lädt gerade neu
       const { instance } = await WebAssembly.instantiate(await (await fetch('./kern.wasm')).arrayBuffer());
       kern = instance.exports as unknown as Kern;
@@ -71,12 +72,14 @@ export function browser(): Plattform {
       void navigator.storage?.persist?.();
       if (VORFUEHRUNG && !(await lade('workouts')).length) {
         const { default: beispiele } = await import('../../../kern/tests/daten/workouts.json');
-        await speichere([...beispiele.map((w): Eintrag => ['workouts', w.id, JSON.stringify(w)]), ['einstellungen', 'vorschlag', 'vo2max-5x4']]);
+        const { BEISPIELE } = await import('../sprachen/beispiele');
+        const code = sprache(), uebersetzt = (id: string) => { const x = code === 'de' ? null : BEISPIELE[id]?.[code]; return x ? { name: x[0], beschreibung: x[1] } : {}; };
+        await speichere([...beispiele.map((w): Eintrag => ['workouts', w.id, JSON.stringify({ ...w, ...uebersetzt(w.id) })]), ['einstellungen', 'vorschlag', 'vo2max-5x4']]);
       }
       const eintraege = (await Promise.all(['einstellungen', 'geraete', 'workouts', 'einheiten', 'stand'].map((t) => lade(t)))).flat();
       for (const [t, s] of eintraege.filter(([t]) => t === 'stand')) if (t) eintraege.push(...(await lade('punkte', `${s}/`)));
       if (Bluetooth.verfuegbar()) await bt.bekannte();
-      rufe({ art: 'start', bluetooth: Bluetooth.verfuegbar(), zone_min: -new Date().getTimezoneOffset(), eintraege });
+      rufe({ art: 'start', sprache: navigator.language, bluetooth: Bluetooth.verfuegbar(), zone_min: -new Date().getTimezoneOffset(), eintraege });
       if (VORFUEHRUNG) rufe({ art: 'demo', an: true });
       // Ein Worker taktet auch im Hintergrund zuverlässig, ein Timer der Seite nicht.
       const takt = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)'], { type: 'text/javascript' })));

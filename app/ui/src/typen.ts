@@ -2,6 +2,8 @@
 export type Groesse = 'leistung' | 'trittfrequenz' | 'puls' | 'tempo' | 'kerntemperatur' | 'hauttemperatur';
 export type Modus = 'erg' | 'steigung' | 'widerstand' | 'ohne';
 export type Blockart = 'einfahren' | 'intervall' | 'pause' | 'fahren' | 'ausfahren' | 'frei';
+/** Kürzel wie in kern/src/sprache.rs */
+export type Sprache = 'de' | 'en' | 'fr' | 'it' | 'es';
 export interface Block { dauer: number; art: Blockart; leistung: [number, number] | null; steigung?: [number, number] | null; trittfrequenz?: number | null; texte?: [number, string][] }
 export interface Workout {
   id: string; name: string; beschreibung: string; importiert: boolean; eigen: boolean;
@@ -19,7 +21,7 @@ export interface Kennzahlen {
 }
 export interface Profil {
   eingerichtet: boolean; ftp: number; gewicht_kg: number; zonen: number[]; imperial: boolean; toene: boolean;
-  thema: 'system' | 'hell' | 'dunkel'; radumfang_mm: number; extras: Groesse[]; click_erklaert: boolean;
+  thema: 'system' | 'hell' | 'dunkel'; sprache: 'system' | Sprache; radumfang_mm: number; extras: Groesse[]; click_erklaert: boolean;
   /** Die angezeigte Leistung ist der Mittelwert über so viele Sekunden. */ mittel_s: number;
 }
 export interface Geraet {
@@ -49,14 +51,17 @@ export interface Fahrt {
   steuert: boolean; trainer_da: boolean; runde: { nr: number; dauer_s: number; leistung: number | null }; gesamt: Kennzahlen;
   zone: number | null; watt_pro_kg: number | null; hinweise: string[];
 }
-/** Spotify auf diesem Rechner; `lage` ist null, bis die erste Antwort da ist. */
+/** Was auf diesem Rechner gerade spielt; `lage` ist null, bis die erste Antwort da ist. */
 export interface Musik {
-  verbunden: boolean; lage: null | 'fehlt' | 'aus' | 'verweigert' | 'leer' | 'pause' | 'laeuft';
-  titel: { name: string; interpret: string; bild: string | null; dauer_s: number } | null; position_s: number; lautstaerke: number;
+  verbunden: boolean; lage: null | 'fehlt' | 'leer' | 'pause' | 'laeuft';
+  titel: { name: string; interpret: string; bild: string | null; dauer_s: number } | null; position_s: number;
+  /** Null, wenn sie sich nicht stellen lässt. */ lautstaerke: number | null;
+  /** Gibt es einen nächsten oder vorigen Titel? */ vor: boolean; zurueck: boolean;
 }
 export interface Ansicht {
-  /** Null, wo es keine Spotify-Steuerung gibt (Browser). */
+  /** Null, wo es keine Musiksteuerung gibt (Browser). */
   musik: Musik | null;
+  /** Die geltende Sprache, nach Wahl oder System */ sprache: Sprache;
   bluetooth: boolean; demo: boolean; profil: Profil; geraete: Geraet[]; gefunden: { id: string; name: string; dienste: number[]; click: boolean }[]; click: Click | null; gruppen: Sammlung[]; sucht: boolean;
   quellen: Record<Groesse, { wahl: string | null; aktiv: string | null; auswahl: string[] }>;
   werte: Record<Groesse, number | null>; vorschlag: Workout | null; offen: { id: string; name: string; start: number; dauer_s: number } | null;

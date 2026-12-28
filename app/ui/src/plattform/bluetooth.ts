@@ -66,7 +66,7 @@ export class Bluetooth {
         if ((d.allein && dienste.length) || (d.nur_mit.length && !d.nur_mit.some((n) => dienste.includes(n)))) continue;
         const dienst = await gatt.getPrimaryService(this.uuid(d.nr)).catch(() => null);
         if (!dienst) {
-          if (!gatt.connected) throw new Error('Verbindung verloren');
+          if (!gatt.connected) throw new Error('getrennt');
           continue;
         }
         dienste.push(d.nr);
@@ -86,7 +86,7 @@ export class Bluetooth {
           await c.startNotifications();
         }
       }
-      if (v.lauf !== lauf || !gatt.connected) throw new Error('Verbindung verloren');
+      if (v.lauf !== lauf || !gatt.connected) throw new Error('getrennt');
       this.melde({ art: 'verbunden', id, name: v.geraet.name ?? '', dienste });
       for (const s of start) this.melde({ art: 'daten', id, ...s });
     } catch {

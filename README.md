@@ -20,9 +20,9 @@ Runs on macOS, Windows and in the browser. No account needed.
 - Works with Zwift Cog and Click: virtual gears and ride controls on the handlebar
 - Rides are saved as you go and can be resumed after a crash
 - Ride history and FIT export; your data stays on your device
-- Controls the Spotify app on the same computer (Mac and Windows app)
+- Shows and controls whatever is playing on your computer, such as Spotify, Apple Music or a browser tab (Mac and Windows app)
 
-The interface is in German for now.
+The interface is available in English, German, French, Italian and Spanish. It follows your system and can be changed in the profile.
 
 <img src="docs/bilder/editor.webp" alt="Workout editor: dragging blocks to change power and duration" width="100%">
 

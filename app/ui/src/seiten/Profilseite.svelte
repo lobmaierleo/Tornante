@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import type { Profil } from '../typen';
   import { NAMEN } from '../zonen';
+  import { SPRACHEN, t } from '../sprache.svelte';
   import { melde, plattform, tu, z } from '../zustand.svelte';
 
   const LB = 2.2046226218;
@@ -14,7 +15,7 @@
     geaendert = false;
     if ([p.ftp, p.gewicht_kg, p.radumfang_mm, p.mittel_s, ...p.zonen].some((x) => !Number.isFinite(x))) {
       p = structuredClone(z.a!.profil);
-      return melde('Ohne Zahl geht es nicht. Der alte Wert gilt weiter.', true);
+      return melde(t('Ohne Zahl geht es nicht. Der alte Wert gilt weiter.'), true);
     }
     p.radumfang_mm = Math.round(p.radumfang_mm);
     p.mittel_s = Math.round(p.mittel_s);
@@ -22,50 +23,51 @@
     // Das Thema kann inzwischen oben umgeschaltet worden sein.
     const r = await tu('profil', { profil: $state.snapshot(p) });
     if (r.fehler) p = structuredClone(z.a!.profil);
-    else melde('Gespeichert.');
+    else melde(t('Gespeichert.'));
   }
   $effect(() => { const t = z.a!.profil.thema; p.thema = t; });
   onDestroy(() => { if (geaendert) void sichere(); });
-  const TASTEN = [['Leertaste', 'Pause und Weiter'], ['→', 'Überspringen, frei: neue Runde'], ['←', 'Zurück vor das Überspringen'], ['+ und −', 'Intensität, Watt, Steigung oder Widerstand'], ['H und R', 'Hoch- und runterschalten, auch Bild ↑ und Bild ↓'], ['M', 'Betriebsart'], ['W', 'Mehr Werte'], ['G', 'Geräte'], ['Esc', 'Beenden'], ['1, 2, 3', 'Start, Workouts, Verlauf'], ['Eingabe', 'auf der Startseite: Losfahren']];
+  const TASTEN = $derived([[t('Leertaste'), t('Pause und Weiter')], ['→', t('Überspringen, frei: neue Runde')], ['←', t('Zurück vor das Überspringen')], [t('+ und −'), t('Intensität, Watt, Steigung oder Widerstand')], [t('H und R'), t('Hoch- und runterschalten, auch Bild ↑ und Bild ↓')], ['M', t('Betriebsart')], ['W', t('Mehr Werte')], ['G', t('Geräte')], [t('Esc'), t('Beenden')], ['1, 2, 3', t('Start, Workouts, Verlauf')], [t('Eingabe'), t('auf der Startseite: Losfahren')]]);
 </script>
 
 <main oninput={() => (geaendert = true)} onchange={sichere}>
-  <h1>Profil</h1>
+  <h1>{t('Profil')}</h1>
   <div class="spalten">
     <section>
-      <h2>Über dich</h2>
-      <label>FTP in Watt<input class="feld" type="number" min="50" max="600" inputmode="numeric" bind:value={p.ftp} /><small>Die Leistung, die du etwa eine Stunde halten kannst. Alle Ziele rechnen damit.</small></label>
-      <label>Gewicht in {p.imperial ? 'lb' : 'kg'}<input class="feld" type="number" step="0.1" value={gewicht} oninput={(e) => (p.gewicht_kg = e.currentTarget.valueAsNumber / (p.imperial ? LB : 1))} /></label>
-      <h2>Einstellungen</h2>
-      <label>Einheiten<select class="feld" bind:value={p.imperial}><option value={false}>Kilometer und Kilogramm</option><option value={true}>Meilen und Pfund</option></select></label>
-      <label>Darstellung<select class="feld" bind:value={p.thema}><option value="system">Wie das System</option><option value="hell">Hell</option><option value="dunkel">Dunkel</option></select></label>
-      <label>Leistung glätten, in Sekunden<input class="feld" type="number" min="1" max="30" inputmode="numeric" bind:value={p.mittel_s} /><small>3 reagiert schnell, 10 zeigt eine ruhige Zahl. Möglich sind 1 bis 30. Aufgezeichnet wird immer jede Sekunde.</small></label>
-      <label class="haken"><input type="checkbox" bind:checked={p.toene} />Signalton vor dem Intervallwechsel</label>
-      <fieldset><legend>Beim Fahren anzeigen, wenn ein Sensor es misst</legend>
-        <label class="haken"><input type="checkbox" value="kerntemperatur" bind:group={p.extras} />Körperkerntemperatur</label>
-        <label class="haken"><input type="checkbox" value="hauttemperatur" bind:group={p.extras} />Hauttemperatur</label>
+      <h2>{t('Über dich')}</h2>
+      <label>{t('FTP in Watt')}<input class="feld" type="number" min="50" max="600" inputmode="numeric" bind:value={p.ftp} /><small>{t('Die Leistung, die du etwa eine Stunde halten kannst. Alle Ziele rechnen damit.')}</small></label>
+      <label>{t('Gewicht in {einheit}', { einheit: p.imperial ? 'lb' : 'kg' })}<input class="feld" type="number" step="0.1" value={gewicht} oninput={(e) => (p.gewicht_kg = e.currentTarget.valueAsNumber / (p.imperial ? LB : 1))} /></label>
+      <h2>{t('Einstellungen')}</h2>
+      <label>{t('Sprache')}<select class="feld" data-feld="sprache" bind:value={p.sprache}><option value="system">{t('Wie das System')}</option>{#each Object.entries(SPRACHEN) as [id, name]}<option value={id} lang={id}>{name}</option>{/each}</select></label>
+      <label>{t('Einheiten')}<select class="feld" bind:value={p.imperial}><option value={false}>{t('Kilometer und Kilogramm')}</option><option value={true}>{t('Meilen und Pfund')}</option></select></label>
+      <label>{t('Darstellung')}<select class="feld" bind:value={p.thema}><option value="system">{t('Wie das System')}</option><option value="hell">{t('Hell')}</option><option value="dunkel">{t('Dunkel')}</option></select></label>
+      <label>{t('Leistung glätten, in Sekunden')}<input class="feld" type="number" min="1" max="30" inputmode="numeric" bind:value={p.mittel_s} /><small>{t('3 reagiert schnell, 10 zeigt eine ruhige Zahl. Möglich sind 1 bis 30. Aufgezeichnet wird immer jede Sekunde.')}</small></label>
+      <label class="haken"><input type="checkbox" bind:checked={p.toene} />{t('Signalton vor dem Intervallwechsel')}</label>
+      <fieldset><legend>{t('Beim Fahren anzeigen, wenn ein Sensor es misst')}</legend>
+        <label class="haken"><input type="checkbox" value="kerntemperatur" bind:group={p.extras} />{t('Körperkerntemperatur')}</label>
+        <label class="haken"><input type="checkbox" value="hauttemperatur" bind:group={p.extras} />{t('Hauttemperatur')}</label>
       </fieldset>
-      <label>Radumfang in mm<input class="feld" type="number" min="500" max="3500" bind:value={p.radumfang_mm} /><small>Nur für Geschwindigkeitssensoren am Rad.</small></label>
+      <label>{t('Radumfang in mm')}<input class="feld" type="number" min="500" max="3500" bind:value={p.radumfang_mm} /><small>{t('Nur für Geschwindigkeitssensoren am Rad.')}</small></label>
     </section>
     <section>
-      <h2>Leistungszonen</h2>
+      <h2>{t('Leistungszonen')}</h2>
       <table>
-        <thead><tr><th>Zone</th><th>bis % der FTP</th><th>Watt</th></tr></thead>
+        <thead><tr><th>{t('Zone')}</th><th>{t('bis % der FTP')}</th><th>{t('Watt')}</th></tr></thead>
         <tbody>
           {#each NAMEN as name, i}
-            <tr><td><i style:background="var(--z{i + 1})"></i>{i + 1} {name}</td>
-              <td>{#if i < 6}<input class="feld" type="number" aria-label="Obergrenze Zone {i + 1} in Prozent" min="20" max="400" bind:value={p.zonen[i]} />{:else}darüber{/if}</td>
-              <td>{i === 0 ? `bis ${watt(p.zonen[0])}` : i === 6 ? `ab ${watt(p.zonen[5]) + 1}` : `${watt(p.zonen[i - 1]) + 1} bis ${watt(p.zonen[i])}`}</td></tr>
+            <tr><td><i style:background="var(--z{i + 1})"></i>{i + 1} {t(name)}</td>
+              <td>{#if i < 6}<input class="feld" type="number" aria-label={t('Obergrenze Zone {nr} in Prozent', { nr: i + 1 })} min="20" max="400" bind:value={p.zonen[i]} />{:else}{t('darüber')}{/if}</td>
+              <td>{i === 0 ? t('bis {watt}', { watt: watt(p.zonen[0]) }) : i === 6 ? t('ab {watt}', { watt: watt(p.zonen[5]) + 1 }) : t('{von} bis {bis}', { von: watt(p.zonen[i - 1]) + 1, bis: watt(p.zonen[i]) })}</td></tr>
           {/each}
         </tbody>
       </table>
-      <h2>Tasten</h2>
-      <dl>{#each TASTEN as [t, was]}<dt><kbd>{t}</kbd></dt><dd>{was}</dd>{/each}</dl>
+      <h2>{t('Tasten')}</h2>
+      <dl>{#each TASTEN as [taste, was]}<dt><kbd>{taste}</kbd></dt><dd>{was}</dd>{/each}</dl>
     </section>
   </div>
-  <div class="zeile unten"><button class="platte" onclick={() => (z.geraeteOffen = true)}>Geräte und Quellen</button>{#if z.a!.geraete.some((g) => g.click)}<button class="platte" onclick={() => (z.anleitung = true)}>Anleitung zum Zwift Click</button>{/if}</div>
-  <p class="ueber">Tornante {__VERSION__}, freie Software unter der AGPL-3.0.
-    {#if plattform.art === 'browser'}<a href="https://github.com/lobmaierleo/Tornante" target="_blank" rel="noreferrer">Quellcode</a> und <a href="./lizenzen.txt" target="_blank">Lizenzen</a>{:else}Quellcode: github.com/lobmaierleo/Tornante{/if}</p>
+  <div class="zeile unten"><button class="platte" onclick={() => (z.geraeteOffen = true)}>{t('Geräte und Quellen')}</button>{#if z.a!.geraete.some((g) => g.click)}<button class="platte" onclick={() => (z.anleitung = true)}>{t('Anleitung zum Zwift Click')}</button>{/if}</div>
+  <p class="ueber">Tornante {__VERSION__}, {t('freie Software unter der AGPL-3.0')}.
+    {#if plattform.art === 'browser'}<a href="https://github.com/lobmaierleo/Tornante" target="_blank" rel="noreferrer">{t('Quellcode')}</a>, <a href="./lizenzen.txt" target="_blank">{t('Lizenzen')}</a>{:else}{t('Quellcode')}: github.com/lobmaierleo/Tornante{/if}</p>
 </main>
 
 <style>

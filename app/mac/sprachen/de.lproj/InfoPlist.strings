@@ -1,0 +1,2 @@
+NSBluetoothAlwaysUsageDescription = "Tornante verbindet sich über Bluetooth mit Trainer, Leistungsmesser und Pulsgurt.";
+NSAppleEventsUsageDescription = "Tornante zeigt im Player das Titelbild aus Spotify.";

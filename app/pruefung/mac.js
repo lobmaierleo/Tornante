@@ -60,7 +60,10 @@
       await bis(/Die Passhöhe/, 'Player');
       await klick('Nächster Titel');
       await bis(/Rückenwind/, 'Nächster Titel');
-      await melde('✓ Player mit nachgebautem Spotify');
+      const symbol = new Image();
+      symbol.src = navigator.userAgent.includes('Windows') ? 'http://huelle.localhost/1' : 'huelle://localhost/1';
+      await symbol.decode().catch(() => { throw new Error('Das Fenster lädt kein Bild aus der App'); });
+      await melde('✓ Player mit nachgebauter Musik, Bild aus der App');
       await taste('ArrowRight');
       await bis(/Intervall 1 von 3.*im Ziel/, 'Überspringen');
       await melde('✓ Workout läuft, Überspringen, Leistung im Ziel');

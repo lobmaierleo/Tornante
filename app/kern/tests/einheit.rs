@@ -1070,7 +1070,7 @@ fn leistung_wird_auf_wunsch_geglaettet() {
 }
 
 #[test]
-fn musik_auf_dem_mac() {
+fn musik_in_der_app() {
     let befehle = |s: &mut Stand| -> Vec<Value> { std::mem::take(&mut s.wirkungen).into_iter().filter(|w| w["art"] == "musik").map(|w| w["befehl"].clone()).collect() };
     let mut s = Stand::neu();
     assert!(s.tu("takt")["ansicht"]["musik"].is_null(), "im Browser gibt es keine Musik");
@@ -1080,12 +1080,12 @@ fn musik_auf_dem_mac() {
     };
     start(&mut s);
     assert_eq!(s.warte(5.0)["musik"]["verbunden"], false);
-    assert!(befehle(&mut s).is_empty(), "ungefragt spricht die App Spotify nie an");
+    assert!(befehle(&mut s).is_empty(), "ungefragt sieht die App nie nach, was läuft");
     s.ok(json!({ "art": "musik_verbinden", "an": true }));
     s.warte(5.0);
-    assert_eq!(befehle(&mut s), [json!({ "was": "stand" })], "wartet auf die Antwort, etwa während macOS um Erlaubnis fragt");
+    assert_eq!(befehle(&mut s), [json!({ "was": "stand" })], "wartet auf die Antwort");
     let titel = json!({ "name": "T", "interpret": "I", "bild": "https://example.com/x.jpg", "dauer_s": 200.0 });
-    let r = s.ok(json!({ "art": "musik_stand", "stand": { "lage": "laeuft", "titel": titel, "position_s": 3.0, "lautstaerke": 40 } }));
+    let r = s.ok(json!({ "art": "musik_stand", "stand": { "lage": "laeuft", "titel": titel, "position_s": 3.0, "lautstaerke": 40, "vor": true } }));
     assert_eq!((&r["ansicht"]["musik"]["titel"]["name"], &r["ansicht"]["musik"]["titel"]["bild"]), (&json!("T"), &Value::Null));
     s.ok(json!({ "art": "musik", "wunsch": "lauter" }));
     s.ok(json!({ "art": "musik", "wunsch": "naechster" }));
@@ -1094,4 +1094,29 @@ fn musik_auf_dem_mac() {
     start(&mut s);
     assert_eq!(s.warte(1.0)["musik"]["verbunden"], true);
     assert_eq!(befehle(&mut s).len(), 1);
+}
+#[test]
+fn sprache_folgt_dem_system_und_der_wahl() {
+    let mut s = Stand::neu();
+    let start = |sprache: &str| json!({ "art": "start", "sprache": sprache, "bluetooth": true, "zone_min": 60, "eintraege": [] });
+    assert_eq!(s.ok(start("de-AT"))["ansicht"]["sprache"], "de");
+    // Was es nicht gibt, wird Englisch.
+    assert_eq!(s.ok(start("nl"))["ansicht"]["sprache"], "en");
+    assert_eq!(s.ok(start("it-IT"))["ansicht"]["sprache"], "it");
+    let a = s.ok(json!({ "art": "demo", "an": true }))["ansicht"].clone();
+    assert_eq!(a["geraete"][0]["name"], "Rullo demo");
+    let fahrt = s.tu("frei_fahren")["ansicht"]["fahrt"].clone();
+    assert_eq!(fahrt["titel"], "Uscita libera");
+
+    // Die Wahl im Profil geht vor und wirkt sofort, auch mitten in der Fahrt.
+    let mut p = a["profil"].clone();
+    p["sprache"] = json!("fr");
+    let a = s.ok(json!({ "art": "profil", "profil": p }))["ansicht"].clone();
+    assert_eq!((&a["sprache"], &a["geraete"][0]["name"], &a["fahrt"]["titel"]), (&json!("fr"), &json!("Home-trainer démo"), &json!("Sortie libre")));
+    assert_eq!(s.roh(json!({ "art": "frei_fahren" }))["fehler"], "Une sortie est déjà en cours.");
+    p["sprache"] = json!("tlh");
+    assert_eq!(s.roh(json!({ "art": "profil", "profil": p }))["fehler"], "Langue inconnue.");
+    // Nach dem Neustart gilt sie weiter.
+    s.starte();
+    assert_eq!(s.tu("takt")["ansicht"]["sprache"], "fr");
 }

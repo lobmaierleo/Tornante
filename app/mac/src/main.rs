@@ -4,12 +4,13 @@
 
 mod bluetooth;
 #[cfg(any(target_os = "macos", windows))]
+mod bild;
 #[cfg_attr(windows, path = "musik_windows.rs")]
 mod musik;
 mod speicher;
 
 use bluetooth::Auftrag;
-use kern::app::App;
+use kern::{app::App, sprache::{self, t}};
 use serde_json::{json, Value};
 use speicher::Speicher;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
@@ -23,7 +24,8 @@ const TAKT: Duration = Duration::from_millis(250);
 
 enum Nachricht {
     Aufruf(String, Option<oneshot::Sender<String>>),
-    Starte(i32, oneshot::Sender<Result<(), String>>),
+    /// Zeitzone in Minuten und Sprache des Systems
+    Starte(i32, String, oneshot::Sender<Result<(), String>>),
     Stuecke(String, oneshot::Sender<Result<Vec<String>, String>>),
     /// Widerstand zurücknehmen; antwortet, sobald der Trainer frei ist.
     Ende(Sender<()>),
@@ -37,9 +39,9 @@ async fn aufruf(kern: State<'_, Kern>, eingabe: String) -> Result<String, String
     r.await.map_err(|e| e.to_string())
 }
 #[tauri::command]
-async fn starte(kern: State<'_, Kern>, zone_min: i32) -> Result<(), String> {
+async fn starte(kern: State<'_, Kern>, zone_min: i32, sprache: String) -> Result<(), String> {
     let (s, r) = oneshot::channel();
-    kern.0.send(Nachricht::Starte(zone_min, s)).map_err(|e| e.to_string())?;
+    kern.0.send(Nachricht::Starte(zone_min, sprache, s)).map_err(|e| e.to_string())?;
     r.await.map_err(|e| e.to_string())?
 }
 #[tauri::command]
@@ -55,7 +57,7 @@ async fn speichere_datei(app: AppHandle, name: String, daten: Vec<u8>) -> Result
         return std::fs::write(std::path::Path::new(&ordner).join(name), daten).map(|_| true).map_err(|e| e.to_string());
     }
     let (s, r) = oneshot::channel();
-    let (titel, endung) = if name.ends_with(".zwo") { ("ZWO-Workout", "zwo") } else { ("FIT-Datei", "fit") };
+    let (titel, endung) = if name.ends_with(".zwo") { ("ZWO", "zwo") } else { ("FIT", "fit") };
     app.dialog().file().set_file_name(name).add_filter(titel, &[endung]).save_file(move |p| {
         let _ = s.send(p);
     });
@@ -68,7 +70,7 @@ struct Laeufer {
     griff: AppHandle,
     speicher: Option<Speicher>,
     bt: UnboundedSender<Auftrag>,
-    /// Fehlt, wo es keine Spotify-Steuerung gibt.
+    /// Fehlt, wo es keine Musiksteuerung gibt.
     musik: Option<Sender<Value>>,
     beginn: Instant,
     /// Hält Bildschirm und App während der Fahrt wach.
@@ -123,7 +125,7 @@ impl Laeufer {
     fn wirke(&mut self, w: Value) {
         let id = || w["id"].as_str().unwrap_or_default().to_string();
         let an = w["an"].as_bool().unwrap_or_default();
-        // Die Prüffassung fasst nie echtes Bluetooth oder Spotify an, auch nicht für bekannte Geräte aus alten Daten.
+        // Die Prüffassung fasst nie echtes Bluetooth oder echte Musik an, auch nicht für bekannte Geräte aus alten Daten.
         #[cfg(feature = "selbsttest")]
         if matches!(w["art"].as_str(), Some("verbinde" | "trenne" | "schreibe" | "suche" | "musik")) {
             return;
@@ -139,7 +141,7 @@ impl Laeufer {
             "speichere" => {
                 let e = serde_json::from_value::<Vec<_>>(w["eintraege"].clone()).unwrap_or_default();
                 if !self.speicher.as_mut().is_some_and(|s| s.speichere(&e).is_ok()) {
-                    let _ = self.griff.emit("fehler", "Speichern fehlgeschlagen. Ist noch Platz auf der Festplatte?");
+                    let _ = self.griff.emit("fehler", t("Speichern fehlgeschlagen. Ist noch Platz auf der Festplatte?"));
                 }
             }
             _ => {}
@@ -155,7 +157,7 @@ impl Laeufer {
         }
         if an {
             let o = NSActivityOptions::UserInitiated | NSActivityOptions::IdleDisplaySleepDisabled | NSActivityOptions::LatencyCritical;
-            self.wach = Some(p.beginActivityWithOptions_reason(o, &NSString::from_str("Training läuft")));
+            self.wach = Some(p.beginActivityWithOptions_reason(o, &NSString::from_str("Tornante")));
         }
     }
     /// Gilt für den aufrufenden Faden, also bis zum Aufheben oder bis der Kern endet.
@@ -169,13 +171,18 @@ impl Laeufer {
     #[cfg(not(any(target_os = "macos", windows)))]
     fn bleibe_wach(&mut self, _: bool) {}
 
-    fn starte(&mut self, zone_min: i32) -> Result<(), String> {
+    fn starte(&mut self, zone_min: i32, sprache: &str) -> Result<(), String> {
+        // Die Prüfung sucht deutsche Texte, auch auf einem englischen Windows.
+        #[cfg(feature = "selbsttest")]
+        let sprache = &std::env::var("INDOOR_SPRACHE").unwrap_or(sprache.into());
+        // Bis der Kern das Profil kennt, zählt das System.
+        sprache::stelle(sprache::nummer(sprache));
         #[cfg(feature = "selbsttest")]
         let ordner = std::env::var("INDOOR_DATEN").map(std::path::PathBuf::from).map_err(|e| e.to_string())?;
         #[cfg(not(feature = "selbsttest"))]
         let ordner = self.griff.path().app_data_dir().map_err(|e| e.to_string())?;
         std::fs::create_dir_all(&ordner).map_err(|e| e.to_string())?;
-        let s = Speicher::oeffne(&ordner.join("indoor-cycling.sqlite")).map_err(|_| "Der Datenspeicher lässt sich nicht öffnen.")?;
+        let s = Speicher::oeffne(&ordner.join("indoor-cycling.sqlite")).map_err(|_| t("Der Datenspeicher lässt sich nicht öffnen."))?;
         let mut e = vec![];
         for t in ["einstellungen", "geraete", "workouts", "einheiten", "stand"] {
             e.extend(s.lade(t, "").map_err(|e| e.to_string())?);
@@ -185,7 +192,7 @@ impl Laeufer {
             e.extend(s.lade("punkte", &id).map_err(|e| e.to_string())?);
         }
         self.speicher = Some(s);
-        let r = self.rufe(&json!({ "art": "start", "bluetooth": true, "musik": self.musik.is_some(), "zone_min": zone_min, "eintraege": e }).to_string());
+        let r = self.rufe(&json!({ "art": "start", "sprache": sprache, "bluetooth": true, "musik": self.musik.is_some(), "zone_min": zone_min, "eintraege": e }).to_string());
         self.zeige(&r);
         Ok(())
     }
@@ -207,9 +214,9 @@ impl Laeufer {
                         None => self.zeige(&r),
                     }
                 }
-                Ok(Nachricht::Starte(z, antwort)) => {
+                Ok(Nachricht::Starte(z, sprache, antwort)) => {
                     // Neu geladene Oberfläche: Der Kern läuft weiter, nur die Ansicht wird neu gebraucht.
-                    let _ = antwort.send(if self.speicher.is_some() { Ok(()) } else { self.starte(z) });
+                    let _ = antwort.send(if self.speicher.is_some() { Ok(()) } else { self.starte(z, &sprache) });
                 }
                 Ok(Nachricht::Stuecke(id, antwort)) => {
                     let r = self.speicher.as_ref().map(|s| s.lade("punkte", &format!("{id}/"))).transpose();
@@ -283,9 +290,11 @@ fn main() {
         return;
     }
     let app = tauri::Builder::default();
-    #[cfg(windows)]
-    let app = app.register_uri_scheme_protocol(musik::SCHEMA, |_, frage| {
-        let bild = musik::bild(frage.uri().path());
+    // Die Prüfung sieht nach, ob das Fenster Bilder aus der App laden darf.
+    #[cfg(feature = "selbsttest")]
+    bild::setze(include_bytes!("../icons/32x32.png").to_vec());
+    let app = app.register_uri_scheme_protocol(bild::SCHEMA, |_, frage| {
+        let bild = bild::lies(frage.uri().path());
         tauri::http::Response::builder().status(if bild.is_empty() { 404 } else { 200 }).body(bild).unwrap_or_default()
     });
     let app = app

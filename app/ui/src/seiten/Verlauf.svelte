@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fest, ganz, minuten, stunden, tag, wochen } from '../format';
   import type { Einheit } from '../typen';
+  import { t } from '../sprache.svelte';
   import { tu, z } from '../zustand.svelte';
   import Profil from '../teile/Profil.svelte';
   import Umriss from '../teile/Umriss.svelte';
@@ -12,22 +13,22 @@
 </script>
 
 <main>
-  <h1>Verlauf</h1>
+  <h1>{t('Verlauf')}</h1>
   {#if alle && !alle.length}
-    <p class="unter">Noch keine Fahrten. Nach der ersten Einheit stehen sie hier.</p>
-    <button class="platte erste" onclick={() => (z.seite = 'start')}>Zum Start</button>
+    <p class="unter">{t('Noch keine Fahrten. Nach der ersten Einheit stehen sie hier.')}</p>
+    <button class="platte erste" onclick={() => (z.seite = 'start')}>{t('Zum Start')}</button>
   {/if}
   {#each gruppen as g}
     <section>
-      <div class="woche"><h2>{g.name}</h2><span>{g.einheiten.length} {g.einheiten.length === 1 ? 'Fahrt' : 'Fahrten'}, {stunden(g.einheiten.reduce((s, e) => s + e.werte.dauer_s, 0))}</span></div>
+      <div class="woche"><h2>{g.name}</h2><span>{t(g.einheiten.length === 1 ? '{zahl} Fahrt' : '{zahl} Fahrten', { zahl: g.einheiten.length })}, {stunden(g.einheiten.reduce((s, e) => s + e.werte.dauer_s, 0))}</span></div>
       <ul class="liste karte">
         {#each g.einheiten as e (e.id)}
           <li><button class="reihe" onclick={() => oeffne(e.id)}>
-            <span class="t">{tag(e)}</span><span class="name">{fest(e.name)}{#if e.demo}<small>Demo</small>{/if}</span>
+            <span class="t">{tag(e)}</span><span class="name">{fest(e.name)}{#if e.demo}<small>{t('Demo')}</small>{/if}</span>
             {#if e.workout}<Profil bloecke={e.workout.bloecke} mini />{:else}<Umriss watt={e.umriss} ftp={e.ftp} />{/if}
             <span class="z">{minuten(e.werte.dauer_s)}<small>min</small></span>
-            <span class="z">{ganz(e.werte.leistung)}<small>Ø W</small></span>
-            <span class="z">{ganz(e.werte.puls)}<small>{e.werte.puls == null ? 'kein Puls' : 'Ø bpm'}</small></span>
+            <span class="z">{ganz(e.werte.leistung)}<small>{t('Ø W')}</small></span>
+            <span class="z">{ganz(e.werte.puls)}<small>{e.werte.puls == null ? t('kein Puls') : t('Ø bpm')}</small></span>
           </button></li>
         {/each}
       </ul>
@@ -53,5 +54,5 @@
     .t { grid-column: 1/-1; margin-bottom: -10px; font-size: 16px; }
     .reihe :global(:is(.profil, .umriss)) { display: none; }
   }
-  @media (max-width: 560px) { .reihe { grid-template-columns: 1fr 44px 52px 60px; gap: 8px; font-size: 18px; } .name { font-size: 18px; } .woche { flex-wrap: wrap; gap: 2px 20px; } }
+  @media (max-width: 560px) { .reihe { grid-template-columns: 1fr 44px 52px 60px; gap: 8px; font-size: 18px; } .z small { white-space: normal; } .name { font-size: 18px; } .woche { flex-wrap: wrap; gap: 2px 20px; } }
 </style>

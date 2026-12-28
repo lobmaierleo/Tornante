@@ -11,4 +11,4 @@
 **Windows:** run the installer. It is not signed, so Windows shows a warning first.
 **Browser:** [open Tornante](https://lobmaierleo.github.io/Tornante/) in Chrome or Edge.
 
-Your rides and workouts are kept. The interface is in German.
+Your rides and workouts are kept. The interface is available in English, German, French, Italian and Spanish.

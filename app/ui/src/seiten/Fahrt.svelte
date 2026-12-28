@@ -1,8 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { ARTEN, ganz, grad, minuten, MODI, prozent, stellwert, STELLNAME, strecke, tempo, uhr } from '../format';
+  import { ARTEN, ganz, grad, komma, minuten, MODI, prozent, stellwert, STELLNAME, strecke, tempo, uhr } from '../format';
   import { entsperre } from '../toene';
   import type { Funktion, Knopf, Modus } from '../typen';
+  import { pz, t } from '../sprache.svelte';
   import { tu, z } from '../zustand.svelte';
   import { funktion } from '../teile/click';
   import Dialog from '../teile/Dialog.svelte';
@@ -13,7 +14,7 @@
 
   const a = $derived(z.a!), f = $derived(a.fahrt!), imperial = $derived(a.profil.imperial);
   let mehr = $state(false), menue = $state(false), endet = $state(false), wurzel: HTMLDivElement;
-  const GRUND = { nutzer: 'Pausiert', trainer_getrennt: 'Pausiert: Trainer getrennt', steuerfehler: 'Pausiert: Trainer reagiert nicht', unterbrochen: 'Pausiert', wiederhergestellt: 'Bereit zum Weiterfahren', stillstand: 'Tritt los' };
+  const GRUND = { nutzer: t('Pausiert'), trainer_getrennt: t('Pausiert: Trainer getrennt'), steuerfehler: t('Pausiert: Trainer reagiert nicht'), unterbrochen: t('Pausiert'), wiederhergestellt: t('Bereit zum Weiterfahren'), stillstand: t('Tritt los') };
   const fehlt = $derived(f.ziel_w != null && a.werte.leistung != null ? Math.abs(Math.round(f.ziel_w - a.werte.leistung)) : 0);
 
   const pause = () => { entsperre(); void tu(f.pausiert ? 'weiter' : 'pause'); };
@@ -23,7 +24,7 @@
   const schalte = (stufen: number) => void tu('schalte', { stufen });
   // Zeigt die App große Schalttasten, braucht die Leiste unten keine zweiten.
   const leiste = $derived(f.stellwert?.was === 'gang' ? null : f.stellwert);
-  const extras = $derived(([['kerntemperatur', 'Körperkern'], ['hauttemperatur', 'Haut']] as const).filter(([g]) => a.profil.extras.includes(g) && a.werte[g] != null));
+  const extras = $derived(([['kerntemperatur', t('Körperkern')], ['hauttemperatur', t('Haut')]] as const).filter(([g]) => a.profil.extras.includes(g) && a.werte[g] != null));
   const setze = (modus: Modus) => { menue = false; void tu('modus', { modus }); };
 
 
@@ -61,8 +62,8 @@
       alle[(i + (e.key === 'ArrowDown' ? 1 : -1) + alle.length) % alle.length]?.focus();
       return e.preventDefault();
     }
-    const t = tun[e.key.length === 1 ? e.key.toLowerCase() : e.key];
-    if (t && !(e.repeat && (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'ArrowLeft'))) { e.preventDefault(); t(); }
+    const los = tun[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+    if (los && !(e.repeat && (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'ArrowLeft'))) { e.preventDefault(); los(); }
   }
 </script>
 
@@ -70,89 +71,89 @@
 
 <div class="zeile zwischen kopf">
   <span aria-live="polite">{f.pausiert ? GRUND[f.pausiert] : f.titel}</span>
-  <span>{f.rest_s != null ? `noch ${uhr(f.rest_s)}` : f.runde.nr > 1 ? uhr(f.runde.dauer_s) : ''}</span>
+  <span>{f.rest_s != null ? t('noch {zeit}', { zeit: uhr(f.rest_s) }) : f.runde.nr > 1 ? uhr(f.runde.dauer_s) : ''}</span>
 </div>
 
 {#if a.musik?.verbunden}<div class="ecke"><Musik m={a.musik} /></div>{/if}
 
 <div class={['mitte', { ruht: f.pausiert, mitmusik: a.musik?.verbunden }]}>
   {#if f.schaltung}
-    <button class="platte gang leichter" disabled={f.schaltung.gang <= 1} aria-label="Leichterer Gang" aria-keyshortcuts="R" onclick={() => schalte(-1)}>−<Taste f="leichter" /></button>
-    <button class="platte gang schwerer" disabled={f.schaltung.gang >= f.schaltung.gaenge} aria-label="Schwererer Gang" aria-keyshortcuts="H" onclick={() => schalte(1)}>+<Taste f="schwerer" /></button>
+    <button class="platte gang leichter" disabled={f.schaltung.gang <= 1} aria-label={t('Leichterer Gang')} aria-keyshortcuts="R" onclick={() => schalte(-1)}>−<Taste f="leichter" /></button>
+    <button class="platte gang schwerer" disabled={f.schaltung.gang >= f.schaltung.gaenge} aria-label={t('Schwererer Gang')} aria-keyshortcuts="H" onclick={() => schalte(1)}>+<Taste f="schwerer" /></button>
   {/if}
   <div class="gross {f.abweichung ?? ''}">{ganz(a.werte.leistung)}<span>W</span></div>
   <p class="zeile zielzeile">
-    {#if f.ziel_w != null}Ziel {f.ziel_w} W{:else if f.ziel_steigung != null}Steigung {prozent(f.ziel_steigung)} %{:else if f.stellwert && f.stellwert.was !== 'intensitaet' && f.stellwert.was !== 'gang'}{STELLNAME[f.stellwert.was]} {stellwert(f.stellwert)}{:else}Ohne Zielleistung{/if}
-    {#if f.abweichung === 'im_ziel'}<Symbol name="haken" class="haken" /> im Ziel
-    {:else if f.abweichung === 'zu_niedrig'}<span class="zeile tief"><Symbol name="hoch" /> {fehlt} W mehr</span>
-    {:else if f.abweichung === 'zu_hoch'}<span class="zeile hoch"><Symbol name="tief" /> {fehlt} W weniger</span>{/if}
-    {#if f.schaltung}<span class="leise" aria-live="polite">Gang {f.schaltung.gang}</span>{/if}
+    {#if f.ziel_w != null}{t('Ziel {watt} W', { watt: f.ziel_w })}{:else if f.ziel_steigung != null}{t('Steigung')} {pz(prozent(f.ziel_steigung))}{:else if f.stellwert && f.stellwert.was !== 'intensitaet' && f.stellwert.was !== 'gang'}{t(STELLNAME[f.stellwert.was])} {stellwert(f.stellwert)}{:else}{t('Ohne Zielleistung')}{/if}
+    {#if f.abweichung === 'im_ziel'}<Symbol name="haken" class="haken" /> {t('im Ziel')}
+    {:else if f.abweichung === 'zu_niedrig'}<span class="zeile tief"><Symbol name="hoch" /> {t('{watt} W mehr', { watt: fehlt })}</span>
+    {:else if f.abweichung === 'zu_hoch'}<span class="zeile hoch"><Symbol name="tief" /> {t('{watt} W weniger', { watt: fehlt })}</span>{/if}
+    {#if f.schaltung}<span class="leise" aria-live="polite">{t('Gang {nr}', { nr: f.schaltung.gang })}</span>{/if}
     {#if f.ziel_tf}<span class="leise">{f.ziel_tf} rpm</span>{/if}
   </p>
   <div class="hinweise" role="status">
     {#each f.hinweise as h (h)}<p><Symbol name="warnung" />{h}</p>{/each}
     {#if a.meldung}<p><Symbol name="warnung" />{a.meldung}</p>{/if}
-    {#if f.hinweise.some((h) => h.includes('Geräte'))}<button class="link" onclick={() => (z.geraeteOffen = true)}>Geräte öffnen</button>{/if}
+    {#if a.geraete.some((g) => g.auswahl_noetig && g.gewollt)}<button class="link" onclick={() => (z.geraeteOffen = true)}>{t('Geräte öffnen')}</button>{/if}
     {#if f.text}<p class="text">{f.text}</p>{/if}
   </div>
 </div>
 
 <div>
   <div class="zeile werte">
-    <div class="wert"><b>{ganz(a.werte.trittfrequenz)}<small>rpm</small></b><span>Trittfrequenz</span></div>
-    <div class="wert"><b>{ganz(a.werte.puls)}<small>bpm</small></b><span>Puls</span></div>
-    <div class="wert"><b>{uhr(f.zeit_s)}</b><span>Fahrzeit</span></div>
+    <div class="wert"><b>{ganz(a.werte.trittfrequenz)}<small>rpm</small></b><span>{t('Trittfrequenz')}</span></div>
+    <div class="wert"><b>{ganz(a.werte.puls)}<small>bpm</small></b><span>{t('Puls')}</span></div>
+    <div class="wert"><b>{uhr(f.zeit_s)}</b><span>{t('Fahrzeit')}</span></div>
     {#each extras as [g, titel]}<div class="wert"><b>{grad(a.werte[g])}<small>°C</small></b><span>{titel}</span></div>{/each}
   </div>
   <div class="mehrzeile">
-    <button class="link leise" aria-expanded={mehr} aria-keyshortcuts="W" onclick={() => (mehr = !mehr)}>{mehr ? 'Weniger Werte' : 'Mehr Werte'}<Taste innen f="werte" /></button>
+    <button class="link leise" aria-expanded={mehr} aria-keyshortcuts="W" onclick={() => (mehr = !mehr)}>{mehr ? t('Weniger Werte') : t('Mehr Werte')}<Taste innen f="werte" /></button>
     {#if mehr}
       <dl>
-        <div><dt>Ø Leistung</dt><dd>{ganz(f.gesamt.leistung)} W</dd></div>
-        <div><dt>Ø {f.workout ? 'Abschnitt' : 'Runde'}</dt><dd>{ganz(f.runde.leistung)} W</dd></div>
-        <div><dt>Zone</dt><dd>{f.zone ?? '–'}</dd></div>
-        <div><dt>W/kg</dt><dd>{f.watt_pro_kg == null ? '–' : f.watt_pro_kg.toFixed(1).replace('.', ',')}</dd></div>
-        <div><dt>Arbeit</dt><dd>{Math.round(f.gesamt.arbeit_kj)} kJ</dd></div>
-        <div><dt>Tempo</dt><dd>{tempo(a.werte.tempo, imperial)}</dd></div>
-        <div><dt>Strecke</dt><dd>{strecke(f.gesamt.distanz_m, imperial)}</dd></div>
-        {#if f.danach}<div><dt>Danach</dt><dd>{ARTEN[f.danach.art]} {uhr(f.danach.dauer_s)}{f.danach.watt != null ? `, ${f.danach.watt} W` : ''}{f.danach.steigung != null ? `, ${prozent(f.danach.steigung)} %` : ''}</dd></div>{/if}
+        <div><dt>{t('Ø Leistung')}</dt><dd>{ganz(f.gesamt.leistung)} W</dd></div>
+        <div><dt>{t(f.workout ? 'Ø Abschnitt' : 'Ø Runde')}</dt><dd>{ganz(f.runde.leistung)} W</dd></div>
+        <div><dt>{t('Zone')}</dt><dd>{f.zone ?? '–'}</dd></div>
+        <div><dt>W/kg</dt><dd>{f.watt_pro_kg == null ? '–' : komma(f.watt_pro_kg)}</dd></div>
+        <div><dt>{t('Arbeit')}</dt><dd>{Math.round(f.gesamt.arbeit_kj)} kJ</dd></div>
+        <div><dt>{t('Tempo')}</dt><dd>{tempo(a.werte.tempo, imperial)}</dd></div>
+        <div><dt>{t('Strecke')}</dt><dd>{strecke(f.gesamt.distanz_m, imperial)}</dd></div>
+        {#if f.danach}<div><dt>{t('Danach')}</dt><dd>{t(ARTEN[f.danach.art])} {uhr(f.danach.dauer_s)}{f.danach.watt != null ? `, ${f.danach.watt} W` : ''}{f.danach.steigung != null ? `, ${pz(prozent(f.danach.steigung))}` : ''}</dd></div>{/if}
       </dl>
     {/if}
   </div>
 </div>
 
 {#if f.workout}
-  <Profil bloecke={f.workout.bloecke} hoehe="clamp(64px,19.3vh - 24px,230px)" position={f.position_s} spur={f.spur} ftp={f.ftp} label="Workout-Profil, {minuten(f.position_s ?? 0)} von {minuten(f.workout.dauer_s)} Minuten" />
+  <Profil bloecke={f.workout.bloecke} hoehe="clamp(64px,19.3vh - 24px,230px)" position={f.position_s} spur={f.spur} ftp={f.ftp} label={t('Workout-Profil, {jetzt} von {ganz} Minuten', { jetzt: minuten(f.position_s ?? 0), ganz: minuten(f.workout.dauer_s) })} />
 {/if}
 
 <div class="zeile zwischen steuer" bind:this={wurzel}>
   <div class="zeile">
     {#if leiste}
-      <button class="platte stufe" aria-label="{STELLNAME[leiste.was]} senken" aria-keyshortcuts="-" onclick={() => stelle(-1)}>−{#if !f.schaltung}<Taste f="leichter" />{/if}</button>
-      <span class="stand" aria-label="{STELLNAME[leiste.was]} {stellwert(leiste)}">{stellwert(leiste)}</span>
-      <button class="platte stufe" aria-label="{STELLNAME[leiste.was]} erhöhen" aria-keyshortcuts="+" onclick={() => stelle(1)}>+{#if !f.schaltung}<Taste f="schwerer" />{/if}</button>
+      <button class="platte stufe" aria-label={t('{name} senken', { name: t(STELLNAME[leiste.was]) })} aria-keyshortcuts="-" onclick={() => stelle(-1)}>−{#if !f.schaltung}<Taste f="leichter" />{/if}</button>
+      <span class="stand" aria-label="{t(STELLNAME[leiste.was])} {stellwert(leiste)}">{stellwert(leiste)}</span>
+      <button class="platte stufe" aria-label={t('{name} erhöhen', { name: t(STELLNAME[leiste.was]) })} aria-keyshortcuts="+" onclick={() => stelle(1)}>+{#if !f.schaltung}<Taste f="schwerer" />{/if}</button>
     {/if}
     <div class="wahl">
-      <button class="platte" aria-haspopup="menu" aria-expanded={menue} aria-keyshortcuts="M" onclick={() => (menue = !menue)}><span class="nurvorlesen">Betriebsart</span>{MODI[f.modus][0]} <Symbol name="runter" /><Taste f="modus" /></button>
+      <button class="platte" aria-haspopup="menu" aria-expanded={menue} aria-keyshortcuts="M" onclick={() => (menue = !menue)}><span class="nurvorlesen">{t('Betriebsart')}</span>{t(MODI[f.modus][0])} <Symbol name="runter" /><Taste f="modus" /></button>
       {#if menue}
-        <div class="menue" role="menu" aria-label="Betriebsart">
+        <div class="menue" role="menu" aria-label={t('Betriebsart')}>
           {#each f.modi as m}
-            <button role="menuitemradio" aria-checked={m === f.modus} onclick={() => setze(m)}><Symbol name={m === f.modus ? 'haken' : 'leer'} class={m === f.modus ? 'haken' : 'unsichtbar'} /><span>{MODI[m][0]}<small>{MODI[m][1]}</small></span></button>
+            <button role="menuitemradio" aria-checked={m === f.modus} onclick={() => setze(m)}><Symbol name={m === f.modus ? 'haken' : 'leer'} class={m === f.modus ? 'haken' : 'unsichtbar'} /><span>{t(MODI[m][0])}<small>{t(MODI[m][1])}</small></span></button>
           {/each}
         </div>
       {/if}
     </div>
-    <button class="haupt pause" aria-keyshortcuts="Space" onclick={pause}><Symbol name={f.pausiert ? 'start' : 'pause'} voll={!!f.pausiert} dick={!f.pausiert} />{f.pausiert ? 'Weiter' : 'Pause'}<Taste f="pause" /></button>
-    <button class="platte" aria-label={f.workout ? 'Überspringen' : 'Neue Runde'} aria-keyshortcuts="ArrowRight" onclick={ueberspringe}><Symbol name={f.workout ? 'weiter' : 'runde'} /><span class="lang">{f.workout ? 'Überspringen' : 'Runde'}</span><Taste f="ueberspringen" /></button>
-    {#if f.zurueck}<button class="platte" data-zurueck aria-label="Zurück vor das Überspringen" aria-keyshortcuts="ArrowLeft" onclick={zurueck}><span class="spiegel"><Symbol name="weiter" /></span><span class="lang">Zurück</span><Taste f="zurueck" /></button>{/if}
+    <button class="haupt pause" aria-keyshortcuts="Space" onclick={pause}><Symbol name={f.pausiert ? 'start' : 'pause'} voll={!!f.pausiert} dick={!f.pausiert} />{f.pausiert ? t('Weiter#Fahrt') : t('Pause')}<Taste f="pause" /></button>
+    <button class="platte" aria-label={f.workout ? t('Überspringen') : t('Neue Runde')} aria-keyshortcuts="ArrowRight" onclick={ueberspringe}><Symbol name={f.workout ? 'weiter' : 'runde'} /><span class="lang">{f.workout ? t('Überspringen') : t('Runde')}</span><Taste f="ueberspringen" /></button>
+    {#if f.zurueck}<button class="platte" data-zurueck aria-label={t('Zurück vor das Überspringen')} aria-keyshortcuts="ArrowLeft" onclick={zurueck}><span class="spiegel"><Symbol name="weiter" /></span><span class="lang">{t('Zurück')}</span><Taste f="zurueck" /></button>{/if}
   </div>
-  <button class={f.geschafft ? 'platte' : 'leise'} aria-keyshortcuts="Escape" onclick={() => (endet = true)}>Beenden<Taste f="beenden" /></button>
+  <button class={f.geschafft ? 'platte' : 'leise'} aria-keyshortcuts="Escape" onclick={() => (endet = true)}>{t('Beenden')}<Taste f="beenden" /></button>
 </div>
 
 {#if endet}
-  <Dialog titel="Fahrt beenden?" zu={() => (endet = false)}>
-    <p>Die Aufzeichnung wird gespeichert und der Widerstand zurückgenommen.</p>
-    <div class="zeile" style="margin-top:28px"><button class="haupt" onclick={() => { endet = false; void tu('beenden'); }}>Beenden</button><button class="platte" onclick={() => (endet = false)}>Weiterfahren</button></div>
+  <Dialog titel={t('Fahrt beenden?')} zu={() => (endet = false)}>
+    <p>{t('Die Aufzeichnung wird gespeichert und der Widerstand zurückgenommen.')}</p>
+    <div class="zeile" style="margin-top:28px"><button class="haupt" onclick={() => { endet = false; void tu('beenden'); }}>{t('Beenden')}</button><button class="platte" onclick={() => (endet = false)}>{t('Weiterfahren')}</button></div>
   </Dialog>
 {/if}
 

@@ -1,15 +1,15 @@
-//! Spotify auf diesem Rechner: was gerade läuft und die Befehle dafür.
+//! Was auf diesem Rechner gerade spielt, egal in welcher App, und die Befehle dafür.
 //! Rechnet mit der Uhrzeit statt mit der Fahrzeit, denn Musik läuft auch in der beschleunigten Demo normal schnell.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-/// Nach einem Befehl braucht Spotify einen Moment, bis der neue Titel dasteht.
+/// Nach einem Befehl braucht der Spieler einen Moment, bis der neue Titel dasteht.
 const NACHFRAGE_MS: f64 = 400.0;
-/// Bilder nur von Spotifys eigenen Servern oder, unter Windows, aus der App selbst.
+/// Bilder nur aus der App selbst oder von Spotifys eigenen Servern.
 /// Muss zur `csp` in `mac/tauri.conf.json` und `mac/tauri.windows.conf.json` passen.
 const BILDER: [&str; 2] = ["i.scdn.co", ".spotifycdn.com"];
-const EIGENE: &str = "http://huelle.localhost/";
+const EIGENE: [&str; 2] = ["huelle://localhost/", "http://huelle.localhost/"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(tag = "was", rename_all = "snake_case")]
@@ -19,9 +19,8 @@ pub enum Befehl {
     Umschalten,
     Naechster,
     Voriger,
+    /// Die des Geräts, wie mit den Tasten der Tastatur.
     Lautstaerke { prozent: u8 },
-    /// Startet Spotify im Hintergrund.
-    Oeffnen,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -31,18 +30,13 @@ pub enum Wunsch {
     Voriger,
     Lauter,
     Leiser,
-    Oeffnen,
 }
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Lage {
-    /// Spotify ist nicht installiert.
+    /// Das System gibt keine Auskunft.
     Fehlt,
-    /// Spotify ist nicht geöffnet.
-    Aus,
-    /// macOS erlaubt der App den Zugriff nicht.
-    Verweigert,
-    /// Offen, aber ohne Titel.
+    /// Nirgends ist etwas zum Abspielen offen.
     Leer,
     Pause,
     Laeuft,
@@ -62,8 +56,17 @@ pub struct Stand {
     pub titel: Option<Titel>,
     #[serde(default)]
     pub position_s: f64,
+    /// Null, wenn sie sich nicht stellen lässt, etwa bei manchen Bildschirmen.
     #[serde(default)]
-    pub lautstaerke: u8,
+    pub lautstaerke: Option<u8>,
+    /// Die App, in der es spielt.
+    #[serde(default)]
+    pub app: Option<String>,
+    /// Gibt es einen nächsten oder vorigen Titel? Ein einzelnes Video hat keinen.
+    #[serde(default)]
+    pub vor: bool,
+    #[serde(default)]
+    pub zurueck: bool,
 }
 
 #[derive(Debug, Default)]
@@ -85,16 +88,15 @@ impl Musik {
         Some(Befehl::Stand)
     }
     pub fn bedienbar(&self) -> bool {
-        self.stand.as_ref().is_some_and(|s| !matches!(s.lage, Lage::Fehlt | Lage::Verweigert))
+        self.stand.as_ref().is_some_and(|s| s.lage != Lage::Fehlt)
     }
     pub fn wuensche(&mut self, w: Wunsch, jetzt: f64) -> Option<Befehl> {
         let position = self.position(jetzt);
         let s = self.stand.as_mut()?;
         let b = match (s.lage, w) {
-            (Lage::Fehlt | Lage::Verweigert, _) => return None,
-            (Lage::Aus, Wunsch::Oeffnen | Wunsch::Umschalten) => Befehl::Oeffnen,
-            (Lage::Aus, _) | (_, Wunsch::Oeffnen) => return None,
-            // Sofort zeigen, nicht erst nach Spotifys Antwort.
+            // Ohne Spieler würde das System von sich aus einen öffnen.
+            (Lage::Fehlt, _) | (Lage::Leer, Wunsch::Umschalten | Wunsch::Naechster | Wunsch::Voriger) => return None,
+            // Sofort zeigen, nicht erst nach der Antwort.
             (l, Wunsch::Umschalten) => {
                 s.position_s = position;
                 self.seit = jetzt;
@@ -105,13 +107,14 @@ impl Musik {
                 };
                 Befehl::Umschalten
             }
-            (_, Wunsch::Naechster) => Befehl::Naechster,
-            (_, Wunsch::Voriger) => Befehl::Voriger,
-            // Runde Zehner: Spotify meldet oft 1 % weniger als eingestellt, die Stufen sollen trotzdem gleich bleiben.
+            (_, Wunsch::Naechster) => s.vor.then_some(Befehl::Naechster)?,
+            (_, Wunsch::Voriger) => s.zurueck.then_some(Befehl::Voriger)?,
+            // Runde Zehner: Das System meldet oft 1 % weniger als eingestellt, die Stufen sollen trotzdem gleich bleiben.
             (_, Wunsch::Lauter | Wunsch::Leiser) => {
-                let stufe = (s.lautstaerke as i32 + 5) / 10 + if w == Wunsch::Lauter { 1 } else { -1 };
-                s.lautstaerke = (stufe * 10).clamp(0, 100) as u8;
-                Befehl::Lautstaerke { prozent: s.lautstaerke }
+                let stufe = (s.lautstaerke? as i32 + 5) / 10 + if w == Wunsch::Lauter { 1 } else { -1 };
+                let prozent = (stufe * 10).clamp(0, 100) as u8;
+                s.lautstaerke = Some(prozent);
+                Befehl::Lautstaerke { prozent }
             }
         };
         self.unterwegs += 1;
@@ -127,11 +130,20 @@ impl Musik {
         }
         if let Some(t) = &mut neu.titel {
             t.bild = t.bild.take().filter(|b| erlaubt(b));
+            // Webseiten nennen oft keinen Interpreten, manche nicht einmal einen Titel. Dann sagt die App, was läuft.
+            for t in [&mut t.name, &mut t.interpret] {
+                if t.is_empty() {
+                    *t = neu.app.clone().unwrap_or_default();
+                }
+            }
+            if t.interpret == t.name {
+                t.interpret.clear();
+            }
         }
-        let anders = self.stand.as_ref().is_none_or(|s| s.lage != neu.lage || s.titel != neu.titel);
+        let anders = self.stand.as_ref().is_none_or(|s| s.lage != neu.lage || s.titel != neu.titel || (s.vor, s.zurueck) != (neu.vor, neu.zurueck));
         let warte = match neu.lage {
             _ if std::mem::take(&mut self.befohlen) => NACHFRAGE_MS,
-            Lage::Fehlt | Lage::Aus | Lage::Verweigert => 3000.0,
+            Lage::Fehlt => 3000.0,
             _ => 1000.0,
         };
         self.naechste_frage = jetzt + warte;
@@ -151,12 +163,14 @@ impl Musik {
             "lage": s.map(|s| s.lage),
             "titel": s.and_then(|s| s.titel.as_ref()),
             "position_s": self.position(jetzt),
-            "lautstaerke": s.map_or(0, |s| s.lautstaerke),
+            "lautstaerke": s.and_then(|s| s.lautstaerke),
+            "vor": s.is_some_and(|s| s.vor),
+            "zurueck": s.is_some_and(|s| s.zurueck),
         })
     }
 }
 fn erlaubt(bild: &str) -> bool {
-    if bild.starts_with(EIGENE) {
+    if EIGENE.iter().any(|e| bild.starts_with(e)) {
         return true;
     }
     let Some(rest) = bild.strip_prefix("https://") else { return false };
@@ -164,7 +178,7 @@ fn erlaubt(bild: &str) -> bool {
     BILDER.iter().any(|b| if b.starts_with('.') { server.ends_with(b) } else { server == *b })
 }
 
-/// Spielt für die Demo Spotify, mit erfundenen Titeln.
+/// Spielt für die Demo Musik, mit erfundenen Titeln.
 #[derive(Debug)]
 pub struct Nachbau {
     nr: usize,
@@ -193,10 +207,10 @@ impl Nachbau {
             Befehl::Naechster => (self.nr, self.position_s) = ((self.nr + 1) % n, 0.0),
             Befehl::Voriger => (self.nr, self.position_s) = ((self.nr + n - 1) % n, 0.0),
             Befehl::Lautstaerke { prozent } => self.lautstaerke = prozent,
-            Befehl::Stand | Befehl::Oeffnen => {}
+            Befehl::Stand => {}
         }
         let (name, interpret, dauer_s) = Self::TITEL[self.nr];
-        Stand { lage: if self.laeuft { Lage::Laeuft } else { Lage::Pause }, titel: Some(Titel { name: name.into(), interpret: interpret.into(), bild: None, dauer_s }), position_s: self.position_s, lautstaerke: self.lautstaerke }
+        Stand { lage: if self.laeuft { Lage::Laeuft } else { Lage::Pause }, titel: Some(Titel { name: name.into(), interpret: interpret.into(), bild: None, dauer_s }), position_s: self.position_s, lautstaerke: Some(self.lautstaerke), app: None, vor: true, zurueck: true }
     }
 }
 
@@ -204,7 +218,7 @@ impl Nachbau {
 mod tests {
     use super::*;
     fn stand(lage: Lage, lautstaerke: u8) -> Stand {
-        Stand { lage, titel: Some(Titel { name: "T".into(), interpret: "I".into(), bild: None, dauer_s: 100.0 }), position_s: 10.0, lautstaerke }
+        Stand { lage, titel: Some(Titel { name: "T".into(), interpret: "I".into(), bild: None, dauer_s: 100.0 }), position_s: 10.0, lautstaerke: Some(lautstaerke), app: Some("Browser".into()), vor: true, zurueck: false }
     }
     #[test]
     fn ueberholte_antwort_zaehlt_nicht() {
@@ -212,7 +226,7 @@ mod tests {
         assert_eq!(m.takt(0.0), Some(Befehl::Stand));
         assert_eq!(m.takt(5000.0), None, "nie zwei Fragen zugleich");
         assert!(m.antwort(stand(Lage::Laeuft, 49), 0.0));
-        // Spotify meldet 49 statt 50; die nächste Stufe ist trotzdem 60.
+        // Das System meldet 49 statt 50; die nächste Stufe ist trotzdem 60.
         m.takt(1000.0);
         assert_eq!(m.wuensche(Wunsch::Lauter, 1000.0), Some(Befehl::Lautstaerke { prozent: 60 }));
         assert!(!m.antwort(stand(Lage::Laeuft, 49), 1000.0), "Antwort von vor dem Befehl");
@@ -231,18 +245,35 @@ mod tests {
         assert_eq!((&m.ansicht(9000.0)["position_s"], &m.ansicht(0.0)["lage"]), (&json!(12.0), &json!("pause")));
     }
     #[test]
-    fn geschlossen_oder_verweigert() {
+    fn nur_was_der_spieler_kann() {
         let mut m = Musik::default();
-        m.antwort(Stand { titel: None, ..stand(Lage::Aus, 0) }, 0.0);
-        assert_eq!(m.wuensche(Wunsch::Naechster, 0.0), None);
-        assert_eq!(m.wuensche(Wunsch::Umschalten, 0.0), Some(Befehl::Oeffnen));
-        m.antwort(Stand { titel: None, ..stand(Lage::Verweigert, 0) }, 0.0);
+        m.antwort(stand(Lage::Laeuft, 50), 0.0);
+        assert_eq!((m.wuensche(Wunsch::Voriger, 0.0), m.wuensche(Wunsch::Naechster, 0.0)), (None, Some(Befehl::Naechster)));
+        // Nichts offen: Nur die Lautstärke des Geräts lässt sich stellen.
+        let mut m = Musik::default();
+        m.antwort(Stand { titel: None, ..stand(Lage::Leer, 50) }, 0.0);
+        assert_eq!((m.wuensche(Wunsch::Umschalten, 0.0), m.wuensche(Wunsch::Lauter, 0.0)), (None, Some(Befehl::Lautstaerke { prozent: 60 })));
+        let mut m = Musik::default();
+        m.antwort(Stand { lautstaerke: None, ..stand(Lage::Laeuft, 0) }, 0.0);
+        assert_eq!(m.wuensche(Wunsch::Lauter, 0.0), None);
+        m.antwort(Stand { titel: None, ..stand(Lage::Fehlt, 0) }, 0.0);
         assert!(!m.bedienbar() && m.wuensche(Wunsch::Umschalten, 0.0).is_none());
     }
     #[test]
-    fn nur_bilder_von_spotify() {
+    fn ohne_angaben_steht_die_app_da() {
+        let mut m = Musik::default();
+        let mut s = stand(Lage::Laeuft, 50);
+        s.titel.as_mut().unwrap().interpret.clear();
+        m.antwort(s.clone(), 0.0);
+        assert_eq!((&m.ansicht(0.0)["titel"]["name"], &m.ansicht(0.0)["titel"]["interpret"]), (&json!("T"), &json!("Browser")));
+        s.titel.as_mut().unwrap().name.clear();
+        m.antwort(s, 0.0);
+        assert_eq!((&m.ansicht(0.0)["titel"]["name"], &m.ansicht(0.0)["titel"]["interpret"]), (&json!("Browser"), &json!("")));
+    }
+    #[test]
+    fn nur_erlaubte_bilder() {
         assert!(erlaubt("https://i.scdn.co/image/ab67") && erlaubt("https://image-cdn-ak.spotifycdn.com/image/ab"));
-        assert!(erlaubt("http://huelle.localhost/3") && !erlaubt("http://huelle.localhost.example.com/3"));
+        assert!(erlaubt("huelle://localhost/3") && erlaubt("http://huelle.localhost/3") && !erlaubt("http://huelle.localhost.example.com/3"));
         assert!(!erlaubt("http://i.scdn.co/image/ab") && !erlaubt("https://i.scdn.co.example.com/x") && !erlaubt("https://example.com/i.scdn.co"));
     }
 }

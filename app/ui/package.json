@@ -9,7 +9,7 @@
     "dev": "npm run kern && vite",
     "build": "npm run kern && vite build",
     "preview": "vite preview",
-    "check": "svelte-check --fail-on-warnings"
+    "check": "svelte-check --fail-on-warnings && node ../pruefung/texte.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/archivo": "^6.0.0",

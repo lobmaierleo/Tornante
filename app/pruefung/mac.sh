@@ -11,7 +11,7 @@ rm -rf "$aus/daten" "$aus/fit"; mkdir -p "$aus/daten" "$aus/fit"
 cd "$hier/mac"
 CARGO_TARGET_DIR="$hier/target/selbsttest" ../ui/node_modules/.bin/tauri build --debug ${art[@]+"${art[@]}"} --features selbsttest >"$aus/bau.log" 2>&1 || { tail -30 "$aus/bau.log"; exit 1; }
 app="$hier/target/selbsttest/debug/$programm"
-export INDOOR_DATEN="$aus/daten" INDOOR_FIT="$aus/fit" INDOOR_TEMPO=20 INDOOR_SELBSTTEST="$hier/pruefung/mac.js"
+export INDOOR_DATEN="$aus/daten" INDOOR_FIT="$aus/fit" INDOOR_TEMPO=20 INDOOR_SPRACHE=de INDOOR_SELBSTTEST="$hier/pruefung/mac.js"
 # Speicher füllen, mit dem Tabellenaufbau von Version 1: lege_an <Ordner> <JSON mit Einträgen oder Workouts>
 lege_an() { "$python" - "$2" "$1/indoor-cycling.sqlite" <<'PY'
 import json, sqlite3, sys

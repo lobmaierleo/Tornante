@@ -1,6 +1,7 @@
 //! Entwurf im Workout-Editor: Abschnitte in Gruppen mit Wiederholungen. Gespeichert wird immer die flache
 //! Liste; die Gruppen erkennt der Kern beim Öffnen wieder.
 
+use crate::sprache::{t, tf};
 use crate::workout::*;
 use serde::{Deserialize, Serialize};
 
@@ -44,7 +45,7 @@ impl Entwurf {
         let b = |min: u32, art, a: f64, e: f64| Block { dauer: min * 60, art, leistung: Some([a, e]), steigung: None, trittfrequenz: None, texte: vec![] };
         Entwurf {
             id: None,
-            name: "Neues Workout".into(),
+            name: t("Neues Workout").into(),
             beschreibung: String::new(),
             watt: true,
             gruppen: vec![
@@ -68,7 +69,7 @@ impl Entwurf {
         let w = w.clone().fuer(ftp);
         let e = Entwurf {
             id: eigen.then(|| w.id.clone()),
-            name: if eigen { w.name.clone() } else { format!("{} (Kopie)", w.name) },
+            name: if eigen { w.name.clone() } else { tf("{} (Kopie)", &[&w.name]) },
             beschreibung: w.beschreibung.clone(),
             watt,
             gruppen: gruppiere(&w.bloecke),
@@ -79,13 +80,13 @@ impl Entwurf {
         let kurz = |t: &str, n: usize| t.trim().chars().take(n).collect::<String>();
         let name = kurz(&self.name, 120);
         if name.is_empty() {
-            return Err("Gib dem Workout einen Namen.".into());
+            return Err(t("Gib dem Workout einen Namen.").into());
         }
         if self.gruppen.iter().any(|g| !(1..=500).contains(&g.mal)) {
-            return Err("Wiederholungen müssen zwischen 1 und 500 liegen.".into());
+            return Err(t("Wiederholungen müssen zwischen 1 und 500 liegen.").into());
         }
         if self.gruppen.iter().map(|g| g.mal as usize * g.bloecke.len()).sum::<usize>() > HOECHSTZAHL {
-            return Err(format!("Das Workout hat zu viele Abschnitte (höchstens {HOECHSTZAHL})."));
+            return Err(tf("Das Workout hat zu viele Abschnitte (höchstens {}).", &[&HOECHSTZAHL]));
         }
         let mut bloecke: Vec<Block> = self.gruppen.iter().flat_map(|g| (0..g.mal).flat_map(|_| g.bloecke.iter().cloned())).collect();
         for b in &mut bloecke {
@@ -96,7 +97,7 @@ impl Entwurf {
             };
             b.trittfrequenz = b.trittfrequenz.filter(|t| *t > 0);
             if b.trittfrequenz.is_some_and(|t| !(20..=200).contains(&t)) {
-                return Err("Die Trittfrequenz muss zwischen 20 und 200 liegen.".into());
+                return Err(t("Die Trittfrequenz muss zwischen 20 und 200 liegen.").into());
             }
         }
         let w = Workout { id, name, beschreibung: kurz(&self.beschreibung, 1000), importiert: false, eigen: true, fest_ftp: self.watt.then_some(ftp), bloecke };
