@@ -54,7 +54,7 @@ async function geheDurch(code, system) {
   const groesse = (width, height) => c('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   const bild = async (name) => writeFileSync(`${aus}/${code}-${name}.png`, Buffer.from((await c('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   const schau = async (name) => {
-    for (const [b, h] of [[1440, 900], [720, 640], [390, 844]]) {
+    for (const [b, h] of [[1440, 900], [720, 640], [360, 780]]) {
       await groesse(b, h);
       await schlafe(150);
       befunde[`${name} ${b}`] = await js(SCHAU);

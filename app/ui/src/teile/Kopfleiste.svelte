@@ -24,5 +24,5 @@
   [aria-current] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 9px; }
   .rechts { display: flex; gap: 14px; }
   .rund { width: 48px; }
-  @media (max-width: 560px) { nav { gap: 16px; } button { font-size: 17px; } .rechts { gap: 4px; } .rund { width: 44px; } }
+  @media (max-width: 560px) { nav { gap: clamp(8px, 3vw, 16px); } button { font-size: clamp(13px, 3.9vw, 17px); } .rechts { gap: 4px; } .rund { width: 44px; } }
 </style>

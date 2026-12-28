@@ -149,5 +149,5 @@
   .feld { margin-top: 4px; }
   .art { flex: 1; min-width: 240px; }
   .demo { flex-wrap: wrap; gap: 8px; }
-  @media (max-width: 560px) { .quellen { grid-template-columns: 1fr; } li { flex-wrap: wrap; } }
+  @media (max-width: 560px) { .quellen { grid-template-columns: 1fr; } li { flex-wrap: wrap; } .wer { min-width: 90px; overflow-wrap: break-word; } }
 </style>
