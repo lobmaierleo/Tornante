@@ -1,6 +1,7 @@
 """Zeichnet den Hintergrund: ein Südtiroler Alpenpass als langes Panorama (4000 x 1000), jede Seite zeigt einen Ausschnitt.
-Aufruf in ui/: python3 pass.py schreibt public/pass-dunkel.svg und public/pass-hell.svg."""
-import math, pathlib, random
+Aufruf in ui/: python3 pass.py schreibt public/pass-dunkel.svg und public/pass-hell.svg.
+python3 pass.py --webseite schreibt den hochformatigen Pass der Webseite."""
+import json, math, pathlib, random, sys
 W, H = 4000, 1000
 DUNKEL = dict(himmel=("#0F171B", "#1B292D", "#34474A"), fern="#33454A", fels="#465559", licht="#5B6A6D", schatten="#344246", geroell="#40524F", wald2="#22392F", wald2b="#2B463A",
               alm=("#3F6B48", "#2A4C37"), almlicht="#4F7C52", strasse="#B9BDB2", mauer="#1D3428", wald="#14261F", vorn="#0E1A17", nebel="#5B7272", nd=.30)
@@ -11,7 +12,7 @@ def wellen(keim, teile):
     r = random.Random(keim); p = [(f, a, r.uniform(0, 6.28)) for f, a in teile]
     return lambda x: sum(a * math.sin(x / 1000 * f + q) for f, a, q in p)
 def pfad(pts): return "M" + "L".join(f"{x:.0f} {y:.0f}" for x, y in pts)
-def flaeche(pts, fuell): return f'<path fill="{fuell}" d="{pfad(pts)}L{pts[-1][0]:.0f} {H}L{pts[0][0]:.0f} {H}Z"/>'
+def flaeche(pts, fuell, unten=H): return f'<path fill="{fuell}" d="{pfad(pts)}L{pts[-1][0]:.0f} {unten}L{pts[0][0]:.0f} {unten}Z"/>'
 
 def kurve(punkte):
     """Weiche Linie durch Stützpunkte"""
@@ -46,13 +47,13 @@ def massiv(r, mitte, breite, hoehe, basis, c):
 def baum(x, y, h): return f"M{x:.0f} {y-h:.0f}l{h*.2:.0f} {h*.5:.0f}h{-h*.08:.0f}l{h*.17:.0f} {h*.55:.0f}h{-h*.58:.0f}l{h*.17:.0f} {-h*.55:.0f}h{-h*.08:.0f}Z"
 BODEN = kurve([(-200, 690), (420, 668), (1330, 405), (1960, 640), (2590, 372), (3180, 590), (3800, 345), (4100, 380)])
 KEHREN = [dict(oben=(1290, 420), unten=(890, 880), n=8, keim=3), dict(oben=(2560, 386), unten=(2230, 880), n=9, keim=9), dict(oben=(3770, 360), unten=(3420, 880), n=10, keim=4)]
-def kehren(oben, unten, n, keim, c):
+def kehren(oben, unten, n, keim, c, bogen=(26, 235), dicke=(2, 13)):
     r = random.Random(keim); weite = [r.uniform(.78, 1.2) for _ in range(n + 2)]; pts = []
     for k in range(n * 30 + 1):
         s = k / 30; q = (1 - s / n) ** 1.35
-        i = int(s); a = (26 + 235 * q) * (weite[i] + (weite[i + 1] - weite[i]) * (s - i))
+        i = int(s); a = (bogen[0] + bogen[1] * q) * (weite[i] + (weite[i + 1] - weite[i]) * (s - i))
         x = oben[0] + (unten[0] - oben[0]) * q + a * 2 / math.pi * math.asin(.955 * math.cos(math.pi * s))
-        pts.append((x, oben[1] + (unten[1] - oben[1]) * q - 5 * math.sin(2 * math.pi * s) * q, 2 + 13 * q))
+        pts.append((x, oben[1] + (unten[1] - oben[1]) * q - 5 * math.sin(2 * math.pi * s) * q, dicke[0] + dicke[1] * q))
     def band(d):
         l, e = [], []
         for j, (x, y, w) in enumerate(pts):
@@ -108,6 +109,73 @@ def panorama(dunkel):
     p += f'<path fill="{c["vorn"]}" d="' + "".join(baum(x + r.uniform(-9, 9), 892 + v(x), r.uniform(34, 78)) for x in range(0, W, 22)) + '"/>'
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}"><defs>{d}</defs>{p}</svg>'
 
+# ---- Webseite: derselbe Pass im Hochformat ----
+BREIT, HOCH = 1600, 5500
+# Fünf Hänge von unten nach oben: Höhe des Kamms, Neigung des Kamms, Felsen dahinter (Mitte, Breite, Höhe)
+HAENGE = [
+    dict(kamm=4840, neigung=-90, fels=((420, 560, 300), (1420, 420, 330))),
+    dict(kamm=3980, neigung=110, fels=((1330, 480, 330), (150, 420, 230))),
+    dict(kamm=3130, neigung=-80, fels=((330, 620, 340), (1500, 380, 260))),
+    dict(kamm=2290, neigung=90, fels=((1370, 460, 310), (520, 480, 230))),
+    dict(kamm=1500, neigung=-70, fels=((760, 520, 330), (180, 480, 240), (1440, 460, 290))),
+]
+def passfahrt(dunkel):
+    """Ein Hang über dem anderen, jeder verdeckt den Fuß des nächsten. Dazu die Straße als Punktliste vom Tal zur Passhöhe."""
+    c = DUNKEL if dunkel else HELL; r = random.Random(21); unten = HOCH
+    d = f'<linearGradient id="h" x1="0" x2="0" y1="0" y2="1"><stop offset=".22" stop-color="{c["himmel"][0]}"/><stop offset=".3" stop-color="{c["himmel"][1]}"/><stop offset=".4" stop-color="{c["himmel"][2]}"/></linearGradient>'
+    # Straße zuerst: Jeder Abschnitt beginnt dort, wo der untere über den Kamm geht.
+    abschnitte, ende = [], None
+    for i, h in enumerate(HAENGE):
+        u = wellen(60 + i, ((5, 9), (13, 5), (31, 2)))
+        y = lambda x, h=h, u=u: h["kamm"] + h["neigung"] * math.cos((x - 1060) / 1600 * math.pi) + 60 * abs(x - 1060) / 1060 + u(x)
+        fuss = HOCH - 110 if i == 0 else HAENGE[i - 1]["y"](ende) + 6
+        n, xo, xu, ziel = 6 if i == 0 else 5, 1100 if i % 2 else 1040, 1090, 1240 if i == 0 else ende
+        for _ in range(4):  # Anfang trifft das Ende des unteren Abschnitts; der Kamm hängt vom Ort ab, an dem die Straße ihn erreicht.
+            band, pts = kehren((xo, y(ende_neu) + 6 if _ else y(xo)), (xu, fuss), n, 30 + i, c, (70, 150), (6, 9))
+            xu += ziel - pts[0][0]; ende_neu = pts[-1][0]
+        ende = pts[-1][0]; h["y"] = y; abschnitte.append((band, pts))
+    p = f'<rect width="{BREIT}" height="{HOCH}" fill="url(#h)"/>'
+    fern = wellen(3, ((3.1, 30), (7.3, 20), (17, 9))); p += flaeche([(x, 1480 + fern(x)) for x in range(0, BREIT + 1, 14)], c["fern"], 1900)
+    for i in range(len(HAENGE) - 1, -1, -1):
+        h, y = HAENGE[i], HAENGE[i]["y"]; unten = HOCH if i == 0 else HAENGE[i - 1]["kamm"] + 230
+        for m, b, hoch in h["fels"]: p += massiv(r, m, b, hoch, lambda x: y(x) + 10, c)
+        w = wellen(80 + i, ((9, 14), (23, 7))); kante = lambda x: y(x) + 4 + w(x) - 16
+        p += f'<path fill="{c["wald2"]}" d="' + "".join(baum(x + r.uniform(-4, 4), kante(x) + 26, r.uniform(16, 38)) for x in range(0, BREIT, 10) if abs(x - abschnitte[i][1][-1][0]) > 150 + r.uniform(0, 90)) + '"/>'
+        d += f'<linearGradient id="a{i}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="{h["kamm"]}" y2="{unten}"><stop offset="0" stop-color="{c["alm"][0]}"/><stop offset="1" stop-color="{c["alm"][1]}"/></linearGradient>'
+        p += flaeche([(x, y(x)) for x in range(0, BREIT + 1, 10)], f"url(#a{i})", unten)
+        for _ in range(26):
+            mx, l = r.uniform(0, BREIT), r.uniform(50, 170); my = y(mx) + r.uniform(40, 560)
+            if my - 22 > max(y(mx - l), y(mx + l)): p += f'<path fill="{c["almlicht"]}" opacity=".4" d="M{mx-l:.0f} {my+9:.0f}Q{mx:.0f} {my-13:.0f} {mx+l:.0f} {my+5:.0f}Q{mx:.0f} {my+5:.0f} {mx-l:.0f} {my+9:.0f}Z"/>'
+        band, pts = abschnitte[i]; p += band
+        dichte = wellen(90 + i, ((6, .5), (15, .45))); quer = wellen(70 + i, ((13, .5), (31, .3))); baeume = []
+        for _ in range(1500):
+            x = r.uniform(0, BREIT); yy = r.uniform(y(x) + 8, unten); tief = (yy - y(x)) / 620
+            if dichte(x) + quer(yy * 1.6 + x * .4) + tief - .42 < .34 + r.uniform(-.25, .25): continue
+            hoch = 18 + min(1, tief) * 38
+            if any(abs(x - a) < b * 1.1 + hoch * .3 and yy - hoch * 1.05 < e < yy + 8 for a, e, b in pts): continue
+            baeume.append((yy, x, hoch))
+        baeume.sort()
+        for g in range(4):
+            teil = baeume[g * len(baeume) // 4:(g + 1) * len(baeume) // 4]
+            p += f'<path fill="{misch(c["wald"], c["alm"][1], .6 + g * .1)}" d="' + "".join(baum(x, yy, k * r.uniform(.8, 1.15)) for yy, x, k in teil) + '"/>'
+        if i:  # Nebelmeer über dem Fuß des Hangs: Der nächste Hang davor steht wieder vor Himmel.
+            k = unten - 230
+            d += f'<linearGradient id="n{i}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="{k-590}" y2="{k}"><stop offset="0" stop-color="{c["himmel"][0]}" stop-opacity="0"/><stop offset=".5" stop-color="{c["himmel"][0]}" stop-opacity=".94"/><stop offset=".62" stop-color="{c["himmel"][0]}"/><stop offset="1" stop-color="{c["himmel"][2]}"/></linearGradient>'
+            p += f'<rect y="{k-590}" width="{BREIT}" height="820" fill="url(#n{i})"/>'
+    v = wellen(31, ((3, 16), (8, 9))); p += flaeche([(x, HOCH - 70 + v(x)) for x in range(0, BREIT + 1, 16)], c["vorn"], HOCH)
+    p += f'<path fill="{c["vorn"]}" d="' + "".join(baum(x + r.uniform(-9, 9), HOCH - 62 + v(x), r.uniform(34, 78)) for x in range(0, BREIT, 22)) + '"/>'
+    strasse, tafeln = [], []
+    for h, (_, pts) in zip(HAENGE, abschnitte):
+        if h is not HAENGE[0]:  # Tafel an der äußersten rechten Kehre im oberen, nebelfreien Teil
+            oben = range(len(pts) * 11 // 20, len(pts)); tafeln.append(len(strasse) + max(oben, key=lambda k: pts[k][0]) // 2)
+        strasse += [[round(x), round(e)] for x, e, _ in pts[::2]] + ([[round(pts[-1][0]), round(pts[-1][1])]] if len(pts) % 2 != 1 else [])
+    bild = f'<svg xmlns="http://www.w3.org/2000/svg" width="{BREIT}" height="{HOCH}" viewBox="0 0 {BREIT} {HOCH}"><defs>{d}</defs>{p}</svg>'
+    return bild, dict(breite=BREIT, hoehe=HOCH, himmel=1090, strasse=strasse, kehren=tafeln)
+
 if __name__ == "__main__":
+    ui = pathlib.Path(__file__).parent; web = ui.parents[1] / "webseite"
     for name, dunkel in (("dunkel", True), ("hell", False)):
-        (pathlib.Path(__file__).parent / f"public/pass-{name}.svg").write_text(panorama(dunkel))
+        if "--webseite" in sys.argv:
+            bild, angaben = passfahrt(dunkel); (web / f"static/passfahrt-{name}.svg").write_text(bild)
+            (web / "src/lib/pass.json").write_text(json.dumps(angaben, separators=(",", ":")) + "\n")
+        else: (ui / f"public/pass-{name}.svg").write_text(panorama(dunkel))
