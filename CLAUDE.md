@@ -56,6 +56,6 @@ Gründe für das meiste davon stehen in `docs/entscheidungen.md`.
 
 ## Veröffentlichen
 
-Jeder Push auf `main` ist öffentlich und erneuert die Demo auf GitHub Pages. Für eine Mac-Version die Nummer in `app/Cargo.toml`, `app/mac/tauri.conf.json` und `app/ui/package.json` erhöhen, `.github/release.md` anpassen und die Marke `vX.Y.Z` pushen; sie muss zu `tauri.conf.json` passen.
+`main` ist geschützt: Änderungen kommen nur über einen Pull Request mit grüner CI hinein, danach den Zweig löschen. Jede Übernahme ist öffentlich und erneuert die Demo auf GitHub Pages. Für eine neue Version (Mac und Windows) die Nummer in `app/Cargo.toml`, `app/mac/tauri.conf.json` und `app/ui/package.json` erhöhen, `.github/release.md` anpassen und die Marke `vX.Y.Z` pushen; sie muss zu `tauri.conf.json` passen.
 
 `app/neue-version.sh` tauscht die lokal benutzte App gegen den Bau in `app/target/neu` (mit `CARGO_TARGET_DIR` dorthin bauen). Eine laufende App nie beenden.
