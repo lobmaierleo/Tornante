@@ -337,5 +337,7 @@
   .angaben .haken { display: flex; align-items: center; gap: 12px; font-size: 18px; }
   .haken input { width: 22px; height: 22px; flex: none; }
   .angaben .feld { margin-top: 4px; }
-  @media (max-width: 620px) { header .haupt { min-height: 52px; padding: 0 24px; font-size: 18px; } header .zeile { flex-wrap: nowrap; gap: 4px; } header { flex-direction: column; align-items: stretch; } .name { font-size: 34px; } .angaben { grid-template-columns: 1fr; } .knoepfe { margin-left: 0; } }
+  /* Schmal bekommt der Name eine eigene Zeile, sonst schneiden ihn die Knöpfe ab. */
+  @media (max-width: 1080px) { header { flex-direction: column; align-items: stretch; gap: 12px; } header .zeile { flex-wrap: nowrap; } }
+  @media (max-width: 620px) { header .haupt { min-height: 52px; padding: 0 24px; font-size: 18px; } header .zeile { gap: 4px; } .name { font-size: 34px; } .angaben { grid-template-columns: 1fr; } .knoepfe { margin-left: 0; } }
 </style>
