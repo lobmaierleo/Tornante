@@ -1,0 +1,2 @@
+NSBluetoothAlwaysUsageDescription = "Tornante connects to your trainer, power meter and heart rate strap over Bluetooth.";
+NSAppleEventsUsageDescription = "Tornante shows the cover art from Spotify in its player.";

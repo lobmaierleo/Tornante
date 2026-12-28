@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fest, fitName, ganz, grad, komma, minuten, strecke, tag, tempo, titelgroesse, uhr } from '../format';
   import type { Auswertung } from '../typen';
+  import { t } from '../sprache.svelte';
   import { exportiereFit, melde, plattform, tu, z } from '../zustand.svelte';
   import Dialog from '../teile/Dialog.svelte';
   import Kurve from '../teile/Kurve.svelte';
@@ -18,47 +19,47 @@
   const zurueck = () => (z.seite = frisch ? 'start' : 'verlauf');
   async function verwirf() {
     fragt = false;
-    if (!(await tu('verwerfen', { id })).fehler) { melde('Einheit gelöscht.'); zurueck(); }
+    if (!(await tu('verwerfen', { id })).fehler) { melde(t('Einheit gelöscht.')); zurueck(); }
   }
   async function fit() { arbeitet = true; await exportiereFit(id, fitName(d!.einheit)); arbeitet = false; }
 </script>
 
 {#if d}
   {const w = $derived(d.werte)}
-  <header><h1 style:font-size={titelgroesse(d.einheit.name, '100vw - 96px', 34, 76)}>{fest(d.einheit.name)}</h1><p class="unter"><Symbol name="haken" class="haken" /> {tag(d.einheit)}, {minuten(w.dauer_s)} min, gespeichert{d.einheit.demo ? ', Demo' : ''}</p></header>
+  <header><h1 style:font-size={titelgroesse(d.einheit.name, '100vw - 96px', 34, 76)}>{fest(d.einheit.name)}</h1><p class="unter"><Symbol name="haken" class="haken" /> {tag(d.einheit)}, {minuten(w.dauer_s)} min, {t('gespeichert')}{d.einheit.demo ? `, ${t('Demo')}` : ''}</p></header>
   <div class="zeile werte">
-    <div class="wert"><b>{uhr(w.dauer_s)}</b><span>Dauer</span></div>
-    <div class="wert"><b>{ganz(w.leistung)} W</b><span>Ø Leistung</span></div>
-    <div class="wert"><b>{ganz(w.puls)} bpm</b><span>Ø Puls</span></div>
-    <div class="wert"><b>{ganz(w.trittfrequenz)} rpm</b><span>Ø Trittfrequenz</span></div>
+    <div class="wert"><b>{uhr(w.dauer_s)}</b><span>{t('Dauer')}</span></div>
+    <div class="wert"><b>{ganz(w.leistung)} W</b><span>{t('Ø Leistung')}</span></div>
+    <div class="wert"><b>{ganz(w.puls)} bpm</b><span>{t('Ø Puls')}</span></div>
+    <div class="wert"><b>{ganz(w.trittfrequenz)} rpm</b><span>{t('Ø Trittfrequenz')}</span></div>
   </div>
-  <div class="karte bild"><Kurve {d} /><Zonen sekunden={d.zonen} titel="Zeit je Leistungszone" /></div>
+  <div class="karte bild"><Kurve {d} /><Zonen sekunden={d.zonen} titel={t('Zeit je Leistungszone')} /></div>
   <details class="karte">
-    <summary>Mehr Details</summary>
+    <summary>{t('Mehr Details')}</summary>
     <div class="mehr">
       <dl>
-        <dt>Höchste Leistung</dt><dd>{ganz(w.leistung_max)} W</dd>
-        <dt>Arbeit</dt><dd>{Math.round(w.arbeit_kj)} kJ</dd>
-        <dt>Höchster Puls</dt><dd>{ganz(w.puls_max)} bpm</dd>
-        <dt>Strecke</dt><dd>{strecke(w.distanz_m, imperial)}</dd>
-        <dt>Ø Tempo</dt><dd>{tempo(w.dauer_s && w.distanz_m ? (w.distanz_m / w.dauer_s) * 3.6 : null, imperial)}</dd>
-        {#if w.kern != null}<dt>Körperkern Ø, höchstens</dt><dd>{grad(w.kern)}, {grad(w.kern_max)} °C</dd>{/if}
-        {#if w.rr}<dt>RR-Intervalle in der FIT-Datei</dt><dd>{w.rr}</dd>{/if}
-        <dt>Mit Pausen</dt><dd>{uhr(w.vergangen_s)}</dd>
+        <dt>{t('Höchste Leistung')}</dt><dd>{ganz(w.leistung_max)} W</dd>
+        <dt>{t('Arbeit')}</dt><dd>{Math.round(w.arbeit_kj)} kJ</dd>
+        <dt>{t('Höchster Puls')}</dt><dd>{ganz(w.puls_max)} bpm</dd>
+        <dt>{t('Strecke')}</dt><dd>{strecke(w.distanz_m, imperial)}</dd>
+        <dt>{t('Ø Tempo')}</dt><dd>{tempo(w.dauer_s && w.distanz_m ? (w.distanz_m / w.dauer_s) * 3.6 : null, imperial)}</dd>
+        {#if w.kern != null}<dt>{t('Körperkern Ø, höchstens')}</dt><dd>{grad(w.kern)}, {grad(w.kern_max)} °C</dd>{/if}
+        {#if w.rr}<dt>{t('RR-Intervalle in der FIT-Datei')}</dt><dd>{w.rr}</dd>{/if}
+        <dt>{t('Mit Pausen')}</dt><dd>{uhr(w.vergangen_s)}</dd>
       </dl>
       <table>
-        <thead><tr><th>Runde</th><th>Zeit</th><th>Ø W</th><th>Ø bpm</th><th>Ø rpm</th></tr></thead>
+        <thead><tr><th>{t('Runde')}</th><th>{t('Zeit')}</th><th>{t('Ø W')}</th><th>{t('Ø bpm')}</th><th>{t('Ø rpm')}</th></tr></thead>
         <tbody>{#each d.runden as r, i}<tr><td>{i + 1}</td><td>{uhr(r.werte.dauer_s)}</td><td>{ganz(r.werte.leistung)}</td><td>{ganz(r.werte.puls)}</td><td>{ganz(r.werte.trittfrequenz)}</td></tr>{/each}</tbody>
       </table>
     </div>
-    <p class="leise klein">FTP bei dieser Fahrt: {komma(d.einheit.ftp, 0)} W</p>
+    <p class="leise klein">{t('FTP bei dieser Fahrt: {ftp} W', { ftp: komma(d.einheit.ftp, 0) })}</p>
   </details>
-  <div class="zeile fuss"><button class="haupt" onclick={zurueck}>{frisch ? 'Fertig' : 'Zurück'}</button><button class="platte" disabled={arbeitet} onclick={fit}><Symbol name="export" />FIT exportieren</button><button class="leise weg" onclick={() => (fragt = true)}>Verwerfen</button></div>
+  <div class="zeile fuss"><button class="haupt" onclick={zurueck}>{frisch ? t('Fertig') : t('Zurück')}</button><button class="platte" disabled={arbeitet} onclick={fit}><Symbol name="export" />{t('FIT exportieren')}</button><button class="leise weg" onclick={() => (fragt = true)}>{t('Verwerfen')}</button></div>
 {/if}
 {#if fragt}
-  <Dialog titel="Einheit verwerfen?" zu={() => (fragt = false)}>
-    <p>Die Aufzeichnung wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.</p>
-    <div class="zeile" style="margin-top:28px"><button class="platte" onclick={() => (fragt = false)}>Behalten</button><button class="warnung" onclick={verwirf}>Endgültig löschen</button></div>
+  <Dialog titel={t('Einheit verwerfen?')} zu={() => (fragt = false)}>
+    <p>{t('Die Aufzeichnung wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.')}</p>
+    <div class="zeile" style="margin-top:28px"><button class="platte" onclick={() => (fragt = false)}>{t('Behalten')}</button><button class="warnung" onclick={verwirf}>{t('Endgültig löschen')}</button></div>
   </Dialog>
 {/if}
 

@@ -115,13 +115,23 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - **Im Workout-Editor ist die Bedienung mit dem Click aus** (Wunsch des Nutzers): Dort sitzt man am Rechner. Auch Text, Zahlen und die Datei- und Gerätewahl des Browsers brauchen Maus oder Tastatur.
 - Der ältere Click hat nur + und −. Damit lässt sich schalten, aber nichts auswählen.
 
-## Spotify
-- **Nur in der App, über die Spotify-App selbst** (auf dem Mac Apple-Events aus Spotifys Skript-Wörterbuch, unter Windows die Mediensteuerung des Systems). Spotifys Web-Schnittstelle könnte auch Handy und Lautsprecher steuern. Ohne Freigabe als Unternehmen sind dort aber nur fünf Nutzer je Entwickler-Kennung erlaubt; jeder andere müsste sich eine eigene anlegen.
-- Die App spricht Spotify erst an, wenn der Nutzer es verbindet, und startet es nie von selbst. macOS fragt einmal um Erlaubnis. Weil die App nicht beglaubigt ist, kann die Frage nach einem Update wiederkommen.
-- Das Albumbild lädt das Fenster von Spotifys Bildservern (`i.scdn.co`, `spotifycdn.com`), sonst nichts. Andere Adressen verwirft der Kern. Unter Windows liefert die Mediensteuerung das Bild selbst, das Fenster lädt es dann von `huelle.localhost` aus der App.
-- Die Mediensteuerung von Windows kennt keine Lautstärke. Dort stellt die App Spotifys Regler im Lautstärkemixer.
+## Musik
+- **Der Player zeigt und steuert, was auf dem Rechner gerade spielt**, egal ob Spotify, Apple Music oder ein Video im Browser. Welche App das ist, entscheidet das System, wie bei den Medientasten der Tastatur. Zuerst ging nur Spotify; das war dem Nutzer zu eng.
+- **Windows** hat dafür die Mediensteuerung, samt Bild.
+- **Mac:** Apple bietet keine dokumentierte Schnittstelle. Die App fragt MediaRemote, das zu macOS gehört und seit macOS 15.4 nur noch Apples eigenen Programmen antwortet. Deshalb läuft `musik.js` in `osascript` neben der App. Ein Update von macOS kann das jederzeit beenden; dann meldet der Player „nicht verfügbar“, das Training läuft weiter.
+- Das Bild liefert dieser Weg nicht. Von Spotify holt die App es über ein Apple-Event (macOS fragt einmal), sonst zeigt sie das Symbol der App. Das Fenster lädt Bilder nur aus der App selbst (`huelle`) und von Spotifys Bildservern; andere Adressen verwirft der Kern.
+- **+ und − stellen die Lautstärke des Geräts.** Eine eigene je App gibt es auf dem Mac nicht für alle.
+- Die App sieht erst nach, wenn der Nutzer die Musik verbindet, speichert nichts davon und öffnet nie von selbst einen Spieler.
 - Der Player steht nur auf dem Fahrbildschirm: groß in der Ecke, in kleinen Fenstern als Zeile unter der Überschrift.
 - Demo und Prüfungen nutzen einen nachgebauten Spieler mit erfundenen Titeln.
+
+## Sprachen
+- **Deutsch, Englisch, Französisch, Italienisch und Spanisch.** Voreingestellt ist die Sprache des Systems, gewählt wird im Profil. Kennt die App die Systemsprache nicht, zeigt sie Englisch.
+- **Der deutsche Text ist der Schlüssel.** So bleibt der Code lesbar, und eine fehlende Übersetzung fällt schon beim Prüfen auf statt beim Nutzer. Eine Bibliothek braucht es dafür nicht.
+- Hinweise, Fehler und Abschnittsnamen entstehen im Kern und werden dort übersetzt. Er nennt der Oberfläche auch die geltende Sprache, deshalb sind beide nie verschieden.
+- Umschalten wirkt sofort, auch während einer Fahrt. Namen von Fahrten und Workouts gehören dem Nutzer und bleiben, wie sie gespeichert sind.
+- Zahlen und Datum folgen der Sprache und der Region des Systems.
+- Die Übersetzungen hat noch niemand mit der jeweiligen Muttersprache geprüft.
 
 ## Eigene Gruppen, leere Bibliothek
 - Die App bringt keine Workouts mehr mit. Die alten leben nur als Testdaten in `kern/tests/daten/workouts.json`.

@@ -4,6 +4,7 @@
 //! `Low` und `High` am Ende auch als Rampe. Exportiert wird eine Steigung als `FreeRide` mit `Slope`:
 //! Apps, die das Attribut nicht kennen, machen daraus einen freien Abschnitt.
 
+use crate::sprache::{t, tf};
 use crate::workout::*;
 use roxmltree::{Document, Node};
 
@@ -17,19 +18,19 @@ const HOECHSTGROESSE: usize = 5 * 1024 * 1024;
 
 pub fn importiere(text: &str, id: String, dateiname: &str) -> Result<Import, String> {
     if text.len() > HOECHSTGROESSE {
-        return Err("Die Datei ist zu groß für ein Workout.".into());
+        return Err(t("Die Datei ist zu groß für ein Workout.").into());
     }
-    let dok = Document::parse(text.trim_start_matches('\u{feff}').trim_start()).map_err(|_| "Das ist keine lesbare ZWO-Datei.".to_string())?;
+    let dok = Document::parse(text.trim_start_matches('\u{feff}').trim_start()).map_err(|_| t("Das ist keine lesbare ZWO-Datei.").to_string())?;
     let wurzel = dok.root_element();
     if !wurzel.has_tag_name("workout_file") {
-        return Err("Das ist keine ZWO-Datei: Das Element „workout_file“ fehlt.".into());
+        return Err(t("Das ist keine ZWO-Datei: Das Element „workout_file“ fehlt.").into());
     }
     let kind = |n: &str| wurzel.children().find(|k| k.tag_name().name().eq_ignore_ascii_case(n));
     let inhalt = |n: &str| kind(n).and_then(|k| k.text()).map(str::trim).filter(|t| !t.is_empty());
     if inhalt("sportType").is_some_and(|s| !s.eq_ignore_ascii_case("bike")) {
-        return Err("Das Workout ist nicht fürs Radfahren.".into());
+        return Err(t("Das Workout ist nicht fürs Radfahren.").into());
     }
-    let plan = kind("workout").ok_or("Die Datei enthält kein Workout.")?;
+    let plan = kind("workout").ok_or(t("Die Datei enthält kein Workout."))?;
 
     let mut bloecke = vec![];
     let mut uebersprungen = vec![];
@@ -42,11 +43,11 @@ pub fn importiere(text: &str, id: String, dateiname: &str) -> Result<Import, Str
     }
     benenne(&mut bloecke);
     let ohne_endung = dateiname.rsplit_once('.').map_or(dateiname, |(a, _)| a).trim();
-    let name = inhalt("name").unwrap_or(if ohne_endung.is_empty() { "Importiertes Workout" } else { ohne_endung });
+    let name = inhalt("name").unwrap_or(if ohne_endung.is_empty() { t("Importiertes Workout") } else { ohne_endung });
     let workout = Workout {
         id,
         name: kuerze(name, 120),
-        beschreibung: kuerze(inhalt("description").unwrap_or("Aus einer ZWO-Datei importiert."), 1000),
+        beschreibung: kuerze(inhalt("description").unwrap_or(t("Aus einer ZWO-Datei importiert.")), 1000),
         importiert: true,
         eigen: false, fest_ftp: None,
         bloecke,
@@ -61,7 +62,7 @@ fn kuerze(t: &str, n: usize) -> String {
 fn zahl(n: Node, namen: &[&str]) -> Result<Option<f64>, String> {
     for a in n.attributes() {
         if namen.iter().any(|x| a.name().eq_ignore_ascii_case(x)) {
-            return a.value().trim().parse::<f64>().ok().filter(|z| z.is_finite()).map(Some).ok_or(format!("Unlesbarer Wert „{}“ in {}.", kuerze(a.value(), 30), n.tag_name().name()));
+            return a.value().trim().parse::<f64>().ok().filter(|z| z.is_finite()).map(Some).ok_or_else(|| tf("Unlesbarer Wert „{}“ in {}.", &[&kuerze(a.value(), 30), &n.tag_name().name()]));
         }
     }
     Ok(None)
@@ -69,7 +70,7 @@ fn zahl(n: Node, namen: &[&str]) -> Result<Option<f64>, String> {
 fn dauer(n: Node, namen: &[&str]) -> Result<u32, String> {
     match zahl(n, namen)? {
         Some(d) if (0.5..=86_400.0).contains(&d) => Ok(d.round() as u32),
-        _ => Err(format!("Im Abschnitt {} fehlt eine gültige Dauer.", n.tag_name().name())),
+        _ => Err(tf("Im Abschnitt {} fehlt eine gültige Dauer.", &[&n.tag_name().name()])),
     }
 }
 /// Einzelwert oder Mittel aus unterem und oberem Wert.
@@ -94,7 +95,7 @@ fn steigung(n: Node) -> Result<Option<[f64; 2]>, String> {
 
 fn abschnitt(n: Node, aus: &mut Vec<Block>, uebersprungen: &mut Vec<String>) -> Result<(), String> {
     let name = n.tag_name().name();
-    let fehlt = || format!("Im Abschnitt {name} fehlt die Leistung.");
+    let fehlt = || tf("Im Abschnitt {} fehlt die Leistung.", &[&name]);
     let tf = zahl(n, &["Cadence"])?.filter(|c| (20.0..=200.0).contains(c)).map(|c| c.round() as u16);
     let block = |dauer, art, l: Option<[f64; 2]>, trittfrequenz| Block { dauer, art, leistung: l, steigung: None, trittfrequenz, texte: vec![] };
     let art = name.to_ascii_lowercase();
@@ -109,7 +110,7 @@ fn abschnitt(n: Node, aus: &mut Vec<Block>, uebersprungen: &mut Vec<String>) -> 
             return Ok(());
         }
         // Beides zugleich kann kein Trainer halten; die Leistung geht vor.
-        uebersprungen.push("Steigung neben einer Zielleistung".into());
+        uebersprungen.push(t("Steigung neben einer Zielleistung").into());
     }
     match art.as_str() {
         "steadystate" | "solidstate" => {
@@ -131,7 +132,7 @@ fn abschnitt(n: Node, aus: &mut Vec<Block>, uebersprungen: &mut Vec<String>) -> 
         "intervalst" => {
             let mal = zahl(n, &["Repeat"])?.unwrap_or(1.0);
             if !(1.0..=500.0).contains(&mal) {
-                return Err("Die Zahl der Wiederholungen ist ungültig.".into());
+                return Err(t("Die Zahl der Wiederholungen ist ungültig.").into());
             }
             let an = leistung(n, &["OnPower", "PowerOn"], "PowerOnLow", "PowerOnHigh")?.ok_or_else(fehlt)?;
             let ab = leistung(n, &["OffPower", "PowerOff"], "PowerOffLow", "PowerOffHigh")?.ok_or_else(fehlt)?;
@@ -209,12 +210,12 @@ pub fn exportiere(w: &Workout) -> String {
             plan += &format!("    </{name}>\n");
         }
     };
-    let tf = |name: &str, b: &Block| b.trittfrequenz.map_or(String::new(), |t| format!(" {name}=\"{t}\""));
+    let tritt = |name: &str, b: &Block| b.trittfrequenz.map_or(String::new(), |t| format!(" {name}=\"{t}\""));
     let fest = |b: &Block, art: Blockart| b.leistung.filter(|[a, e]| b.art == art && a == e).map(|l| l[0]);
     for g in crate::entwurf::gruppiere(&w.bloecke) {
         if let [an, ab] = &g.bloecke[..] {
             if let (Some(p), Some(q), true) = (fest(an, Blockart::Intervall), fest(ab, Blockart::Pause), g.mal > 1) {
-                let kopf = format!("IntervalsT Repeat=\"{}\" OnDuration=\"{}\" OffDuration=\"{}\" OnPower=\"{p}\" OffPower=\"{q}\"{}{}", g.mal, an.dauer, ab.dauer, tf("Cadence", an), tf("CadenceResting", ab));
+                let kopf = format!("IntervalsT Repeat=\"{}\" OnDuration=\"{}\" OffDuration=\"{}\" OnPower=\"{p}\" OffPower=\"{q}\"{}{}", g.mal, an.dauer, ab.dauer, tritt("Cadence", an), tritt("CadenceResting", ab));
                 let runde = an.dauer + ab.dauer;
                 let texte = (0..g.mal).flat_map(|i| {
                     let ab_an = an.texte.iter().map(move |(s, t)| (i * runde + s, t.as_str()));
@@ -241,7 +242,7 @@ pub fn exportiere(w: &Workout) -> String {
                 (None, Some([a, e])) => format!("FreeRide Duration=\"{d}\" SlopeLow=\"{a}\" SlopeHigh=\"{e}\""),
                 (None, None) => format!("FreeRide Duration=\"{d}\""),
             };
-            element(kopf + &tf("Cadence", b), b.texte.iter().map(|(s, t)| (*s, t.as_str())).collect());
+            element(kopf + &tritt("Cadence", b), b.texte.iter().map(|(s, t)| (*s, t.as_str())).collect());
         }
     }
     format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<workout_file>\n  <author>Tornante</author>\n  <name>{}</name>\n  <description>{}</description>\n  <sportType>bike</sportType>\n  <workout>\n{plan}  </workout>\n</workout_file>\n", xml(&w.name), xml(&w.beschreibung))

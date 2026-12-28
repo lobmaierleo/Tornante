@@ -1,6 +1,7 @@
 //! Workout-Format, Prüfung und Kennzahlen. Leistungen sind Anteile der FTP (1.0 = 100 %); mit `fest_ftp`
 //! bezieht sich der Anteil immer auf diese FTP, das Workout behält also seine Watt.
 
+use crate::sprache::{t, tf};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -110,24 +111,24 @@ impl Workout {
     }
     pub fn pruefe(&self) -> Result<(), String> {
         if self.bloecke.is_empty() {
-            return Err("Das Workout enthält keine Abschnitte.".into());
+            return Err(t("Das Workout enthält keine Abschnitte.").into());
         }
         if self.bloecke.len() > HOECHSTZAHL || self.bloecke.iter().map(|b| b.dauer as u64).sum::<u64>() > 24 * 3600 {
-            return Err("Das Workout ist zu lang (höchstens 24 Stunden).".into());
+            return Err(t("Das Workout ist zu lang (höchstens 24 Stunden).").into());
         }
         let hoechstens = self.fest_ftp.map_or(HOECHSTANTEIL, |f| HOECHSTLEISTUNG / f);
         for (i, b) in self.bloecke.iter().enumerate() {
             if b.dauer == 0 {
-                return Err(format!("Abschnitt {} hat keine Dauer.", i + 1));
+                return Err(tf("Abschnitt {} hat keine Dauer.", &[&(i + 1)]));
             }
             if b.leistung.into_iter().flatten().any(|l| !l.is_finite() || !(0.0..=hoechstens).contains(&l)) {
-                return Err(format!("Abschnitt {} hat eine unmögliche Leistung.", i + 1));
+                return Err(tf("Abschnitt {} hat eine unmögliche Leistung.", &[&(i + 1)]));
             }
             if b.steigung.into_iter().flatten().any(|s| !STEIGUNG.contains(&s)) {
-                return Err(format!("Abschnitt {}: Die Steigung muss zwischen −10 und 20 % liegen.", i + 1));
+                return Err(tf("Abschnitt {}: Die Steigung muss zwischen −10 und 20 % liegen.", &[&(i + 1)]));
             }
             if b.leistung.is_some() && b.steigung.is_some() {
-                return Err(format!("Abschnitt {} hat Leistung und Steigung zugleich.", i + 1));
+                return Err(tf("Abschnitt {} hat Leistung und Steigung zugleich.", &[&(i + 1)]));
             }
         }
         Ok(())

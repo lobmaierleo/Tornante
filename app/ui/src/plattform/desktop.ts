@@ -21,7 +21,7 @@ export function desktop(t: Tauri): Plattform {
       await t.event.listen<string>('ansicht', (x) => e.ansicht(JSON.parse(x.payload)));
       await t.event.listen<Ton>('ton', (x) => e.ton(x.payload));
       await t.event.listen<string>('fehler', (x) => e.fehler(x.payload));
-      await t.core.invoke('starte', { zoneMin: -new Date().getTimezoneOffset() });
+      await t.core.invoke('starte', { zoneMin: -new Date().getTimezoneOffset(), sprache: navigator.language });
     },
     rufe,
     stuecke: (id) => t.core.invoke<string[]>('stuecke', { id }),

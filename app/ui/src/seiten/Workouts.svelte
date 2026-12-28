@@ -2,6 +2,7 @@
   import { fest, minuten, spanne, titelgroesse } from '../format';
   import { entsperre } from '../toene';
   import type { Sammlung, Workout } from '../typen';
+  import { t } from '../sprache.svelte';
   import { exportiereZwo, melde, tu, z } from '../zustand.svelte';
   import Dialog from '../teile/Dialog.svelte';
   import Gruppendialog from '../teile/Gruppendialog.svelte';
@@ -10,7 +11,7 @@
   import Zonen from '../teile/Zonen.svelte';
   import { zonenzeit } from '../zonen';
 
-  const DAUERN = [['Jede Dauer', 0, null], ['Bis 45 min', 0, 45], ['46 bis 75 min', 46, 75], ['Über 75 min', 76, null]] as const;
+  const DAUERN = [[t('Jede Dauer'), 0, null], [t('Bis 45 min'), 0, 45], [t('46 bis 75 min'), 46, 75], [t('Über 75 min'), 76, null]] as const;
   let suche = $state(''), gruppe = $state<string | null>(null), dauer = $state(0), wahl = $state(z.workout ?? z.a?.vorschlag?.id ?? '');
   let liste = $state.raw<Workout[] | null>(null), stand = $state(0), loeschen = $state.raw<Workout | null>(null), datei: HTMLInputElement;
   let dialog = $state.raw<{ gruppe: Sammlung | null; vorab?: string[] } | null>(null);
@@ -41,7 +42,7 @@
       const { id, name, schon_da, uebersprungen } = r.antwort;
       zuruecksetzen();
       wahl = id;
-      melde(schon_da ? `„${name}“ ist schon in der Bibliothek.` : `„${name}“ importiert.${uebersprungen.length ? ` Nicht unterstützt und ausgelassen: ${[...new Set(uebersprungen)].join(', ')}.` : ''}`);
+      melde(schon_da ? t('„{name}“ ist schon in der Bibliothek.', { name }) : `${t('„{name}“ importiert.', { name })}${uebersprungen.length ? ` ${t('Nicht unterstützt und ausgelassen: {was}.', { was: [...new Set(uebersprungen)].join(', ') })}` : ''}`);
     }
     datei.value = '';
     stand++;
@@ -57,7 +58,7 @@
     if ((await tu('workout_loeschen', { id: x.id })).fehler) return;
     if (w?.id === x.id) wahl = (alle[i + 1] ?? alle[i - 1])?.id ?? '';
     stand++;
-    melde(`„${x.name}“ gelöscht.`);
+    melde(t('„{name}“ gelöscht.', { name: x.name }));
   }
   function pfeil(e: KeyboardEvent) {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -69,67 +70,67 @@
 
 <svelte:window ondrop={(e) => { e.preventDefault(); void importiere(e.dataTransfer?.files ?? null); }} />
 
-<div class="zeile zwischen fest"><h1>Workouts</h1><div class="zeile">{#if !leer}<button class="platte" onclick={() => bearbeite(null)}><Symbol name="plus" />Neues Workout</button>{/if}<button class="platte" data-maus onclick={() => datei.click()}><Symbol name="import" />ZWO importieren</button></div>
+<div class="zeile zwischen fest"><h1>{t('Workouts')}</h1><div class="zeile">{#if !leer}<button class="platte" onclick={() => bearbeite(null)}><Symbol name="plus" />{t('Neues Workout')}</button>{/if}<button class="platte" data-maus onclick={() => datei.click()}><Symbol name="import" />{t('ZWO importieren')}</button></div>
   <input bind:this={datei} type="file" accept=".zwo,.xml" multiple hidden onchange={() => importiere(datei.files)} /></div>
 {#if leer}
   <main class="karte leer">
-    <h2>Noch keine Workouts</h2>
-    <p class="unter">Bau dir dein erstes selbst oder zieh eine ZWO-Datei in dieses Fenster.</p>
-    <button class="haupt" onclick={() => bearbeite(null)}><Symbol name="plus" />Workout bauen</button>
+    <h2>{t('Noch keine Workouts')}</h2>
+    <p class="unter">{t('Bau dir dein erstes selbst oder zieh eine ZWO-Datei in dieses Fenster.')}</p>
+    <button class="haupt" onclick={() => bearbeite(null)}><Symbol name="plus" />{t('Workout bauen')}</button>
   </main>
 {:else}
 <div class="zeile filter">
-  <label class="platte suche"><Symbol name="suche" /><input type="search" placeholder="Workout suchen" aria-label="Workout suchen" bind:value={suche} /></label>
+  <label class="platte suche"><Symbol name="suche" /><input type="search" placeholder={t('Workout suchen')} aria-label={t('Workout suchen')} bind:value={suche} /></label>
   {#if gruppen.length}
-    <div class="platte gruppen" role="group" aria-label="Gruppe">
-      <button aria-pressed={gruppe === null} onclick={() => (gruppe = null)}>Alle</button>
+    <div class="platte gruppen" role="group" aria-label={t('Gruppe')}>
+      <button aria-pressed={gruppe === null} onclick={() => (gruppe = null)}>{t('Alle')}</button>
       {#each gruppen as g (g.name)}<button aria-pressed={gruppe === g.name} onclick={() => (gruppe = g.name)}><span>{g.name}</span></button>{/each}
     </div>
   {/if}
-  <label class="platte zeit"><select aria-label="Dauer" bind:value={dauer}>{#each DAUERN as [name], i}<option value={i}>{name}</option>{/each}</select></label>
-  {#if gruppe !== null}<button class="platte" onclick={() => (dialog = { gruppe: gruppen.find((g) => g.name === gruppe) ?? null })}>Gruppe ändern</button>{/if}
-  <button class="leise" onclick={() => (dialog = { gruppe: null })}><Symbol name="plus" />Neue Gruppe</button>
+  <label class="platte zeit"><select aria-label={t('Dauer')} bind:value={dauer}>{#each DAUERN as [name], i}<option value={i}>{name}</option>{/each}</select></label>
+  {#if gruppe !== null}<button class="platte" onclick={() => (dialog = { gruppe: gruppen.find((g) => g.name === gruppe) ?? null })}>{t('Gruppe ändern')}</button>{/if}
+  <button class="leise" onclick={() => (dialog = { gruppe: null })}><Symbol name="plus" />{t('Neue Gruppe')}</button>
 </div>
 <main class="teil">
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <ul class="liste karte" onkeydown={pfeil}>
     {#each liste ?? [] as x (x.id)}
-      <li><button class="reihe" aria-pressed={x === w} onclick={() => (wahl = x.id)}><span class="name">{fest(x.name)}<small>{gruppen.filter((g) => g.workouts.includes(x.id)).map((g) => g.name).join(', ')}</small></span><Profil bloecke={x.bloecke} mini /><b>{minuten(x.dauer_s)} min</b></button><button class="rund leise" data-maus aria-label="„{x.name}“ löschen" title="Löschen" onclick={() => (loeschen = x)}><Symbol name="muell" /></button></li>
+      <li><button class="reihe" aria-pressed={x === w} onclick={() => (wahl = x.id)}><span class="name">{fest(x.name)}<small>{gruppen.filter((g) => g.workouts.includes(x.id)).map((g) => g.name).join(', ')}</small></span><Profil bloecke={x.bloecke} mini /><b>{minuten(x.dauer_s)} min</b></button><button class="rund leise" data-maus aria-label={t('„{name}“ löschen', { name: x.name })} title={t('Löschen')} onclick={() => (loeschen = x)}><Symbol name="muell" /></button></li>
     {/each}
   </ul>
   <section class="karte" aria-live="polite">
     {#if w}
       <h2 style:font-size={titelgroesse(w.name, '50vw - 100px', 30, 50)}>{fest(w.name)}</h2>
-      <p class="unter">{minuten(w.dauer_s)} min{w.hoechst_w ? `${w.steigung ? '' : `, Ø ${w.mittel_w} W`}, höchstens ${w.hoechst_w} W` : ''}{w.steigung ? `, Steigung ${spanne(w.steigung)}` : ''}</p>
+      <p class="unter">{minuten(w.dauer_s)} min{w.hoechst_w ? `${w.steigung ? '' : `, ${t('Ø {watt} W', { watt: w.mittel_w })}`}, ${t('höchstens {watt} W', { watt: w.hoechst_w })}` : ''}{w.steigung ? `, ${t('Steigung {wert}', { wert: spanne(w.steigung) })}` : ''}</p>
       <div class="bild"><Profil bloecke={w.bloecke} hoehe="100%" /></div>
-      <Zonen sekunden={zonenzeit(w.bloecke, z.a!.profil.zonen)} titel="Geplante Zeit je Zone" />
+      <Zonen sekunden={zonenzeit(w.bloecke, z.a!.profil.zonen)} titel={t('Geplante Zeit je Zone')} />
       {#if w.beschreibung}<p class="schritte">{w.beschreibung}</p>{/if}
-      <div class="marken" role="group" aria-label="In Gruppen">
+      <div class="marken" role="group" aria-label={t('In Gruppen')}>
         {#each gruppen as g (g.name)}<button aria-pressed={g.workouts.includes(w.id)} onclick={() => ordne(g, w.id)}>{#if g.workouts.includes(w.id)}<Symbol name="haken" />{/if}<span>{g.name}</span></button>{/each}
-        <button class="leise" onclick={() => (dialog = { gruppe: null, vorab: [w.id] })}><Symbol name="plus" />In neue Gruppe</button>
+        <button class="leise" onclick={() => (dialog = { gruppe: null, vorab: [w.id] })}><Symbol name="plus" />{t('In neue Gruppe')}</button>
       </div>
-      <div class="zeile"><button class="haupt" onclick={() => { entsperre(); void tu('losfahren', { workout: w.id }); }}><Symbol name="start" voll />Losfahren</button>
-        <button class="platte" onclick={() => bearbeite(w.id)}>Ändern</button>
-        <button class="platte" onclick={() => bearbeite(w.id, true)}>Kopieren</button></div>
-      <div class="zeile klein"><button class="leise" onclick={() => exportiereZwo(w.id)}><Symbol name="export" />Als ZWO exportieren</button>
-        <button class="leise" onclick={() => (loeschen = w)}><Symbol name="muell" />Löschen</button></div>
+      <div class="zeile"><button class="haupt" onclick={() => { entsperre(); void tu('losfahren', { workout: w.id }); }}><Symbol name="start" voll />{t('Losfahren')}</button>
+        <button class="platte" onclick={() => bearbeite(w.id)}>{t('Ändern')}</button>
+        <button class="platte" onclick={() => bearbeite(w.id, true)}>{t('Kopieren')}</button></div>
+      <div class="zeile klein"><button class="leise" onclick={() => exportiereZwo(w.id)}><Symbol name="export" />{t('Als ZWO exportieren')}</button>
+        <button class="leise" onclick={() => (loeschen = w)}><Symbol name="muell" />{t('Löschen')}</button></div>
     {:else if liste && gruppe !== null && !suche && !dauer}
-      <h2>Hier ist noch nichts</h2>
-      <p class="unter">Leg Workouts in die Gruppe „{gruppe}“.</p>
-      <button class="platte weg" onclick={() => (dialog = { gruppe: gruppen.find((g) => g.name === gruppe) ?? null })}>Workouts auswählen</button>
+      <h2>{t('Hier ist noch nichts')}</h2>
+      <p class="unter">{t('Leg Workouts in die Gruppe „{name}“.', { name: gruppe })}</p>
+      <button class="platte weg" onclick={() => (dialog = { gruppe: gruppen.find((g) => g.name === gruppe) ?? null })}>{t('Workouts auswählen')}</button>
     {:else if liste}
-      <h2>Kein Workout gefunden</h2>
-      <p class="unter">Mit diesen Filtern gibt es keine Treffer.</p>
-      <button class="platte weg" onclick={zuruecksetzen}>Filter zurücksetzen</button>
+      <h2>{t('Kein Workout gefunden')}</h2>
+      <p class="unter">{t('Mit diesen Filtern gibt es keine Treffer.')}</p>
+      <button class="platte weg" onclick={zuruecksetzen}>{t('Filter zurücksetzen')}</button>
     {/if}
   </section>
 </main>
 {/if}
 {#if dialog}<Gruppendialog {...dialog} zu={gruppeFertig} />{/if}
 {#if loeschen}
-  <Dialog titel="Workout löschen?" zu={() => (loeschen = null)}>
-    <p>„{loeschen.name}“ verschwindet aus der Bibliothek. Gefahrene Einheiten bleiben erhalten. Das lässt sich nicht rückgängig machen.</p>
-    <div class="zeile weg"><button class="platte" onclick={() => (loeschen = null)}>Behalten</button><button class="warnung" onclick={loesche}>Löschen</button></div>
+  <Dialog titel={t('Workout löschen?')} zu={() => (loeschen = null)}>
+    <p>{t('„{name}“ verschwindet aus der Bibliothek. Gefahrene Einheiten bleiben erhalten. Das lässt sich nicht rückgängig machen.', { name: loeschen.name })}</p>
+    <div class="zeile weg"><button class="platte" onclick={() => (loeschen = null)}>{t('Behalten')}</button><button class="warnung" onclick={loesche}>{t('Löschen')}</button></div>
   </Dialog>
 {/if}
 

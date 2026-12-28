@@ -1,14 +1,23 @@
-//! Steuert die Spotify-App auf diesem Mac über Apple-Events, wie sie Spotifys Skript-Wörterbuch beschreibt.
-//! Ohne Konto und ohne Netz. macOS fragt beim ersten Mal, ob die App das darf; so lange wartet nur dieser Faden.
+//! Zeigt und steuert, was auf diesem Mac gerade spielt, egal in welcher App. Das weiß macOS selbst; gefragt wird es
+//! über `musik.js`. Nur das Titelbild kennt das System hier nicht: Von Spotify kommt es über ein Apple-Event,
+//! sonst zeigt der Player das Symbol der App.
 
+use crate::bild;
 use objc2::rc::{autoreleasepool, Retained};
-use objc2_app_kit::{NSRunningApplication, NSWorkspace};
-use objc2_foundation::{NSAppleEventDescriptor as Wert, NSAppleEventSendOptions, NSString};
+use objc2::AnyThread;
+use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSRunningApplication, NSWorkspace};
+use objc2_foundation::{NSAppleEventDescriptor as Wert, NSAppleEventSendOptions, NSDictionary, NSPoint, NSRect, NSSize, NSString};
 use serde_json::{json, Value};
-use std::sync::mpsc::{channel, Sender};
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::time::Duration;
 
 const SPOTIFY: &str = "com.spotify.client";
 const FRIST_S: f64 = 5.0;
+const FRIST: Duration = Duration::from_secs(5);
+/// Kantenlänge des App-Symbols in Bildpunkten
+const SYMBOL: f64 = 128.0;
 /// errAEEventNotPermitted und errAEEventWouldRequireUserConsent
 const VERBOTEN: [isize; 2] = [-1743, -1744];
 
@@ -46,69 +55,92 @@ fn lies(ziel: &Wert, was: &Wert) -> Ergebnis {
     sende(&e)?.paramDescriptorForKeyword(code(b"----")).ok_or(UNKLAR)
 }
 
-#[derive(Default)]
-struct Spotify {
-    /// Kennung und Angaben des letzten Titels; nur bei einem neuen wird alles gelesen.
-    titel: Option<(String, Value)>,
+/// Adresse des Titelbilds aus Spotify. macOS fragt beim ersten Mal, ob die App das darf; so lange wartet nur dieser Faden.
+fn spotify_bild() -> Result<Option<String>, isize> {
+    // Über die laufende App adressiert, damit die Frage Spotify nie von selbst startet.
+    let laufend = NSRunningApplication::runningApplicationsWithBundleIdentifier(&NSString::from_str(SPOTIFY));
+    let Some(app) = laufend.iter().next() else { return Ok(None) };
+    let ziel = Wert::descriptorWithProcessIdentifier(app.processIdentifier());
+    let titel = eigenschaft(b"pTrk", None)?;
+    Ok(lies(&ziel, &*eigenschaft(b"aUrl", Some(&titel))?)?.stringValue().map(|t| t.to_string()))
 }
-impl Spotify {
-    fn ziel() -> Option<Retained<Wert>> {
-        // Über die laufende App adressiert, damit eine Abfrage Spotify nie von selbst startet.
-        let laufend = NSRunningApplication::runningApplicationsWithBundleIdentifier(&NSString::from_str(SPOTIFY));
-        laufend.iter().next().map(|a| Wert::descriptorWithProcessIdentifier(a.processIdentifier()))
+/// Das Symbol einer App als PNG.
+fn symbol(kennung: &str) -> Option<Vec<u8>> {
+    let platz = NSWorkspace::sharedWorkspace();
+    let ort = platz.URLForApplicationWithBundleIdentifier(&NSString::from_str(kennung))?.path()?;
+    let bild = platz.iconForFile(&ort);
+    let mut flaeche = NSRect::new(NSPoint::ZERO, NSSize::new(SYMBOL, SYMBOL));
+    // SAFETY: `flaeche` lebt länger als der Aufruf; ohne Zeichenumgebung und Hinweise sind Nullwerte erlaubt.
+    let punkte = unsafe { bild.CGImageForProposedRect_context_hints(&mut flaeche, None, None) }?;
+    let punkte = NSBitmapImageRep::initWithCGImage(NSBitmapImageRep::alloc(), &punkte);
+    // SAFETY: ein leeres Verzeichnis hat keine Werte mit falschem Typ.
+    unsafe { punkte.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new()) }.map(|d| d.to_vec())
+}
+
+/// `musik.js` in einem eigenen Prozess. Er endet, wenn seine Eingabe schließt, also auch mit der App.
+struct Helfer {
+    prozess: Child,
+    ein: ChildStdin,
+    zeilen: Receiver<String>,
+}
+impl Helfer {
+    fn neu() -> std::io::Result<Self> {
+        let mut prozess = Command::new("/usr/bin/osascript").args(["-l", "JavaScript", "-e", include_str!("musik.js")]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+        let (Some(ein), Some(aus)) = (prozess.stdin.take(), prozess.stdout.take()) else { return Err(std::io::ErrorKind::BrokenPipe.into()) };
+        let (s, zeilen) = channel();
+        std::thread::spawn(move || BufReader::new(aus).lines().map_while(Result::ok).try_for_each(|z| s.send(z)));
+        Ok(Helfer { prozess, ein, zeilen })
     }
+    fn frage(&mut self, befehl: &Value) -> Option<Value> {
+        writeln!(self.ein, "{befehl}").ok()?;
+        serde_json::from_str(&self.zeilen.recv_timeout(FRIST).ok()?).ok()
+    }
+}
+impl Drop for Helfer {
+    fn drop(&mut self) {
+        let _ = self.prozess.kill();
+        let _ = self.prozess.wait();
+    }
+}
+
+#[derive(Default)]
+struct Spieler {
+    helfer: Option<Helfer>,
+    /// App und Titel, zu denen das Bild gehört, und seine Adresse.
+    bild: Option<(String, Option<String>)>,
+    /// Der Nutzer erlaubt den Zugriff auf Spotify nicht; dann bleibt es beim Symbol.
+    verboten: bool,
+}
+impl Spieler {
     fn wirke(&mut self, befehl: &Value) -> Value {
-        let was = befehl["was"].as_str().unwrap_or_default();
-        if was == "oeffnen" {
-            // -g: im Hintergrund, das Training bleibt vorn.
-            let _ = std::process::Command::new("/usr/bin/open").args(["-g", "-b", SPOTIFY]).status();
+        if self.helfer.is_none() {
+            self.helfer = Helfer::neu().ok();
         }
-        let Some(ziel) = Self::ziel() else {
-            let da = NSWorkspace::sharedWorkspace().URLForApplicationWithBundleIdentifier(&NSString::from_str(SPOTIFY)).is_some();
-            return json!({ "lage": if da { "aus" } else { "fehlt" } });
+        let Some(mut stand) = self.helfer.as_mut().and_then(|h| h.frage(befehl)) else {
+            // Beim nächsten Mal mit einem frischen Prozess
+            self.helfer = None;
+            return json!({ "lage": "fehlt" });
         };
-        let r = match was {
-            "umschalten" => sende(&ereignis(&ziel, b"spfy", b"PlPs")).map(drop),
-            "naechster" => sende(&ereignis(&ziel, b"spfy", b"Next")).map(drop),
-            "voriger" => sende(&ereignis(&ziel, b"spfy", b"Prev")).map(drop),
-            "lautstaerke" => Self::stelle_lautstaerke(&ziel, befehl["prozent"].as_i64().unwrap_or(50).clamp(0, 100) as i32),
-            _ => Ok(()),
-        };
-        match r.and_then(|_| self.stand(&ziel)) {
-            Ok(s) => s,
-            Err(f) if VERBOTEN.contains(&f) => json!({ "lage": "verweigert" }),
-            // Spotify startet oder beendet sich gerade.
-            Err(_) => json!({ "lage": "aus" }),
+        if stand["titel"].is_object() {
+            let kennung = stand["kennung"].as_str().unwrap_or_default().to_string();
+            let titel = if kennung == SPOTIFY { format!("{kennung} {} {}", stand["titel"]["name"], stand["titel"]["interpret"]) } else { kennung.clone() };
+            if self.bild.as_ref().is_none_or(|b| b.0 != titel) {
+                self.bild = Some((titel, self.finde_bild(&kennung)));
+            }
+            stand["titel"]["bild"] = json!(self.bild.as_ref().and_then(|b| b.1.as_ref()));
         }
+        stand
     }
-    fn stelle_lautstaerke(ziel: &Wert, prozent: i32) -> Result<(), isize> {
-        let e = ereignis(ziel, b"core", b"setd");
-        e.setParamDescriptor_forKeyword(&*eigenschaft(b"pVol", None)?, code(b"----"));
-        e.setParamDescriptor_forKeyword(&Wert::descriptorWithInt32(prozent), code(b"data"));
-        sende(&e).map(drop)
-    }
-    fn stand(&mut self, ziel: &Wert) -> Result<Value, isize> {
-        let app = |n: &[u8; 4]| lies(ziel, &*eigenschaft(n, None)?);
-        let lautstaerke = app(b"pVol")?.int32Value().clamp(0, 100);
-        let zustand = app(b"pPlS")?.enumCodeValue();
-        let titel = eigenschaft(b"pTrk", None)?;
-        let text = |n: &[u8; 4]| -> Option<String> { Some(lies(ziel, &*eigenschaft(n, Some(&titel)).ok()?).ok()?.stringValue()?.to_string()) };
-        // Ohne geladenen Titel antwortet Spotify hier mit einem Fehler.
-        let Some(id) = text(b"ID  ").filter(|id| !id.is_empty() && zustand != code(b"kPSS")) else {
-            return Ok(json!({ "lage": "leer", "lautstaerke": lautstaerke }));
-        };
-        if self.titel.as_ref().is_none_or(|t| t.0 != id) {
-            // Entgegen dem Wörterbuch in Millisekunden.
-            let dauer = eigenschaft(b"pDur", Some(&titel)).and_then(|d| lies(ziel, &d)).map_or(0.0, |d| d.doubleValue() / 1000.0);
-            let angaben = json!({ "name": text(b"pnam").unwrap_or_default(), "interpret": text(b"pArt").unwrap_or_default(), "bild": text(b"aUrl"), "dauer_s": dauer });
-            self.titel = Some((id, angaben));
+    fn finde_bild(&mut self, kennung: &str) -> Option<String> {
+        if kennung == SPOTIFY && !self.verboten {
+            match spotify_bild() {
+                Ok(Some(b)) if !b.is_empty() => return Some(b),
+                Err(f) if VERBOTEN.contains(&f) => self.verboten = true,
+                _ => {}
+            }
         }
-        Ok(json!({
-            "lage": if zustand == code(b"kPSP") { "laeuft" } else { "pause" },
-            "titel": self.titel.as_ref().map(|t| &t.1),
-            "position_s": app(b"pPos")?.doubleValue().max(0.0),
-            "lautstaerke": lautstaerke,
-        }))
+        bild::setze(symbol(kennung).unwrap_or_default());
+        bild::adresse()
     }
 }
 
@@ -116,9 +148,9 @@ impl Spotify {
 pub fn starte(melde: impl Fn(Value) + Send + 'static) -> std::io::Result<Sender<Value>> {
     let (s, r) = channel::<Value>();
     std::thread::Builder::new().name("musik".into()).spawn(move || {
-        let mut spotify = Spotify::default();
+        let mut spieler = Spieler::default();
         for befehl in r {
-            let stand = autoreleasepool(|_| spotify.wirke(&befehl));
+            let stand = autoreleasepool(|_| spieler.wirke(&befehl));
             melde(json!({ "art": "musik_stand", "stand": stand }));
         }
     })?;
@@ -141,5 +173,24 @@ mod tests {
         assert_eq!((teil(&o, b"want").typeCodeValue(), teil(&o, b"form").enumCodeValue(), teil(&o, b"seld").typeCodeValue()), (code(b"prop"), code(b"prop"), code(b"pnam")));
         let von = teil(&o, b"from");
         assert_eq!((von.descriptorType(), teil(&von, b"seld").typeCodeValue(), teil(&von, b"from").descriptorType()), (code(b"obj "), code(b"pTrk"), code(b"null")));
+    }
+    #[test]
+    fn helfer_antwortet_auf_jede_frage() {
+        // Nur nachsehen: Der Test verstellt nichts, was gerade läuft.
+        let mut h = Helfer::neu().unwrap();
+        for _ in 0..3 {
+            let s = h.frage(&json!({ "was": "stand" })).unwrap();
+            assert!(matches!(s["lage"].as_str(), Some("leer" | "pause" | "laeuft")), "{}", s["grund"]);
+        }
+    }
+    #[test]
+    fn symbol_ist_ein_kleines_png() {
+        let b = symbol("com.apple.finder").unwrap();
+        assert!(b.starts_with(b"\x89PNG") && b.len() < 200_000, "{} Bytes", b.len());
+        assert!(symbol("local.gibt-es-nicht").is_none());
+        bild::setze(b.clone());
+        let ort = bild::adresse().unwrap();
+        assert_eq!(bild::lies(&ort["huelle://localhost".len()..]), b);
+        assert!(bild::lies("/99999").is_empty());
     }
 }

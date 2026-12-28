@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import type { Knopf } from '../typen';
   import { zone } from '../zonen';
+  import { pz, t } from '../sprache.svelte';
   import { tu, z } from '../zustand.svelte';
   import { funktion, LINKS, RECHTS, tasten, TUT, ZEICHEN } from './click';
   import Clickteil from './Clickteil.svelte';
@@ -15,9 +16,11 @@
   let zweiteilig = $state(z.a?.click?.zweiteilig ?? z.a?.geraete.some((g) => g.click && g.dienste.includes(0xfc82)) ?? false);
   $effect(() => { if (c) zweiteilig = c.zweiteilig; });
   const gesperrt = $derived(!!c?.teile.some((t) => t.gesperrt)), leichterTaste = $derived(c?.belegung.leichter ?? 'minus');
-  const fehlt = $derived(zweiteilig && c && c.teile.length === 1 ? (c.teile[0].seite === 'links' ? 'rechte' : c.teile[0].seite === 'rechts' ? 'linke' : 'zweite') : null);
+  const fehlt = $derived(zweiteilig && c && c.teile.length === 1 ? (c.teile[0].seite === 'links' ? t('Der rechte Teil ist noch nicht verbunden. Drück dort eine Taste und verbinde ihn unter „Geräte“.')
+    : c.teile[0].seite === 'rechts' ? t('Der linke Teil ist noch nicht verbunden. Drück dort eine Taste und verbinde ihn unter „Geräte“.')
+    : t('Der zweite Teil ist noch nicht verbunden. Drück dort eine Taste und verbinde ihn unter „Geräte“.')) : null);
 
-  const titel = $derived(['Kette einmal gerade stellen', 'Am Lenker schalten', ...(zweiteilig ? ['Jede Taste tut genau eines'] : []), 'So wirkt es im Training']);
+  const titel = $derived([t('Kette einmal gerade stellen'), t('Am Lenker schalten'), ...(zweiteilig ? [t('Jede Taste tut genau eines')] : []), t('So wirkt es im Training')]);
   let seite = $state(0);
   const letzte = $derived(seite === titel.length - 1), was = $derived(!zweiteilig && seite === 2 ? 3 : seite);
 
@@ -54,93 +57,93 @@
 <Dialog titel={titel[seite]} {zu}>
   <div class="inhalt" bind:this={inhalt}>
     {#if was === 0}
-      <p>Der Zwift Cog hat nur ein Ritzel. Ab jetzt ändert der Trainer den Widerstand, die Schaltung am Rad bleibt stehen.</p>
+      <p>{t('Der Zwift Cog hat nur ein Ritzel. Ab jetzt ändert der Trainer den Widerstand, die Schaltung am Rad bleibt stehen.')}</p>
       <div class="paar">
         {#each [false, true] as gerade}
           <figure>
-            <svg viewBox="0 0 400 190" role="img" aria-label={gerade ? 'Kette von oben: läuft gerade vom Kettenblatt zum Cog' : 'Kette von oben: läuft schräg'}>
+            <svg viewBox="0 0 400 190" role="img" aria-label={gerade ? t('Kette von oben: läuft gerade vom Kettenblatt zum Cog') : t('Kette von oben: läuft schräg')}>
               <g class="rad"><rect x="78" y="36" width="8" height="118" rx="4" /><rect x="44" y="70" width="76" height="10" rx="5" /></g>
               <text x="82" y="26">Cog</text>
               <g class="blaetter"><rect x="258" y="46" width="120" height="9" rx="4.5" /><rect x="274" y="70" width="90" height="10" rx="5" /></g>
-              <text x="318" y="32">Kettenblätter</text>
+              <text x="318" y="32">{t('Kettenblätter')}</text>
               <path class="kette" d={gerade ? 'M82 75 L318 75' : 'M82 75 L142 128 L318 51'} />
               <rect class="werk" x="126" y={gerade ? 63 : 116} width="32" height="24" rx="7" />
-              <text x="142" y={gerade ? 112 : 164}>Schaltwerk</text>
+              <text x="142" y={gerade ? 112 : 164}>{t('Schaltwerk')}</text>
             </svg>
-            <figcaption><Symbol name={gerade ? 'haken' : 'zu'} />{gerade ? 'Gerade: läuft leise' : 'Schräg: rattert und verschleißt'}</figcaption>
+            <figcaption><Symbol name={gerade ? 'haken' : 'zu'} />{gerade ? t('Gerade: läuft leise') : t('Schräg: rattert und verschleißt')}</figcaption>
           </figure>
         {/each}
       </div>
       <ol>
-        <li>Schalte vorn auf das kleine Kettenblatt, falls du zwei hast.</li>
-        <li>Schalte hinten, bis das Schaltwerk genau unter dem Cog steht.</li>
-        <li>Kurbel langsam und hör hin. Rattert es, einen Gang weiter probieren.</li>
-        <li>Fass die Schaltung am Rad danach nicht mehr an.</li>
+        <li>{t('Schalte vorn auf das kleine Kettenblatt, falls du zwei hast.')}</li>
+        <li>{t('Schalte hinten, bis das Schaltwerk genau unter dem Cog steht.')}</li>
+        <li>{t('Kurbel langsam und hör hin. Rattert es, einen Gang weiter probieren.')}</li>
+        <li>{t('Fass die Schaltung am Rad danach nicht mehr an.')}</li>
       </ol>
     {:else if was === 1}
-      <p aria-live="polite">{#if !c}Drück eine Taste am Click, damit er aufwacht.{:else if schwerer && leichter}Das war’s schon. Drück ruhig noch ein paar Mal.{:else if !schwerer}Drück jetzt <b>+</b> am Lenker.{:else}Und jetzt <b>{ZEICHEN[leichterTaste]}</b>.{/if}{#if tippe}{' '}In der Demo tippst du auf die Tasten im Bild.{/if}</p>
-      <svg class="lenker" viewBox="0 0 860 300" role={tippe ? undefined : 'img'} aria-label={zweiteilig ? 'Lenker von vorn: Minus sitzt links, Plus rechts' : 'Lenker von vorn mit dem Click neben dem Vorbau'}>
+      <p aria-live="polite">{#if !c}{t('Drück eine Taste am Click, damit er aufwacht.')}{:else if schwerer && leichter}{t('Das war’s schon. Drück ruhig noch ein paar Mal.')}{:else if !schwerer}{@html t('Drück jetzt <b>+</b> am Lenker.')}{:else}{@html t('Und jetzt <b>{taste}</b>.', { taste: ZEICHEN[leichterTaste] })}{/if}{#if tippe}{' '}{t('In der Demo tippst du auf die Tasten im Bild.')}{/if}</p>
+      <svg class="lenker" viewBox="0 0 860 300" role={tippe ? undefined : 'img'} aria-label={zweiteilig ? t('Lenker von vorn: Minus sitzt links, Plus rechts') : t('Lenker von vorn mit dem Click neben dem Vorbau')}>
         <path class="rohr" d="M120 276 C70 262 74 190 118 160 C150 138 176 128 220 128 H640 C684 128 710 138 742 160 C786 190 790 262 740 276" />
         <rect class="vorbau" x="396" y="104" width="68" height="48" rx="14" />
         {#if zweiteilig}
           <g transform="translate(212 24)"><Clickteil teil="links" {an} {ruft} {tippe} /></g>
           <g transform="translate(488 24)"><Clickteil teil="rechts" {an} {ruft} {tippe} /></g>
-          <text x="180" y="60" text-anchor="end">Leichter</text><text x="680" y="60">Schwerer</text>
+          <text x="180" y="60" text-anchor="end">{t('Leichter')}</text><text x="680" y="60">{t('Schwerer')}</text>
         {:else}
           <g transform="translate(500 24)"><Clickteil teil="beide" {an} {ruft} {tippe} /></g>
-          <text x="680" y="92">Schwerer</text><text x="680" y="230">Leichter</text>
+          <text x="680" y="92">{t('Schwerer')}</text><text x="680" y="230">{t('Leichter')}</text>
         {/if}
       </svg>
       <div class="gaenge">
-        <strong>Gang {gang}</strong>
+        <strong>{t('Gang {nr}', { nr: gang })}</strong>
         <div class="stufen" aria-hidden="true">{#each { length: GAENGE } as _, i}<i class={{ aktiv: i + 1 === gang, mitte: i + 1 === MITTE }} style:height="{22 + i * 3.9}%"></i>{/each}</div>
-        <span>von {GAENGE}</span>
+        <span>{t('von {zahl}', { zahl: GAENGE })}</span>
       </div>
       <ul class="erledigt">
-        <li class={{ ok: schwerer }}><Symbol name={schwerer ? 'haken' : 'leer'} />Schwerer geschaltet</li>
-        <li class={{ ok: leichter }}><Symbol name={leichter ? 'haken' : 'leer'} />Leichter geschaltet</li>
+        <li class={{ ok: schwerer }}><Symbol name={schwerer ? 'haken' : 'leer'} />{t('Schwerer geschaltet')}</li>
+        <li class={{ ok: leichter }}><Symbol name={leichter ? 'haken' : 'leer'} />{t('Leichter geschaltet')}</li>
       </ul>
     {:else if was === 2}
-      <p>{c?.nur_rechts ? 'Solange nur der rechte Teil geht, übernimmt er das Wichtigste.' : 'Beim Fahren bleibt die Belegung immer gleich, und jeder Knopf auf dem Bildschirm zeigt seine Taste.'} Drück jede einmal, sie leuchtet hier auf.</p>
+      <p>{t(c?.nur_rechts ? 'Solange nur der rechte Teil geht, übernimmt er das Wichtigste. Drück jede einmal, sie leuchtet hier auf.' : 'Beim Fahren bleibt die Belegung immer gleich, und jeder Knopf auf dem Bildschirm zeigt seine Taste. Drück jede einmal, sie leuchtet hier auf.')}</p>
       <div class="belegung">
         {#each [['links', LINKS], ['rechts', RECHTS]] as const as [teil, tasten]}
           {const aus = $derived(teil === 'links' && !!c?.nur_rechts)}
           <section class={{ aus }}>
-            <svg viewBox="0 0 160 220" role={tippe ? undefined : 'img'} aria-label={teil === 'links' ? 'Linker Teil' : 'Rechter Teil'}><Clickteil {teil} {an} {tippe} /></svg>
-            {#if aus}<p>{gesperrt ? 'Von Zwift gesperrt' : 'Nicht verbunden'}</p>{:else}<dl>{#each tasten as k}{const tut = $derived(funktion(c, k))}<div class={{ an: an.has(k) }}><dt>{ZEICHEN[k]}</dt><dd><span>{tut ? TUT[tut] : ''}{#if tut === 'modus'}<small>ERG, Steigung, Widerstand</small>{/if}{#if (tut === 'musik' || tut === 'titel') && !a.musik?.verbunden}<small>sobald Spotify verbunden ist</small>{/if}{#if tut === 'ueberspringen'}<small>frei gefahren: neue Runde</small>{/if}</span>{#if probiert.has(k)}<Symbol name="haken" />{/if}</dd></div>{/each}</dl>{/if}
+            <svg viewBox="0 0 160 220" role={tippe ? undefined : 'img'} aria-label={teil === 'links' ? t('Linker Teil') : t('Rechter Teil')}><Clickteil {teil} {an} {tippe} /></svg>
+            {#if aus}<p>{gesperrt ? t('Von Zwift gesperrt') : t('Nicht verbunden')}</p>{:else}<dl>{#each tasten as k}{const tut = $derived(funktion(c, k))}<div class={{ an: an.has(k) }}><dt>{ZEICHEN[k]}</dt><dd><span>{tut ? t(TUT[tut]) : ''}{#if tut === 'modus'}<small>{t('ERG, Steigung, Widerstand')}</small>{/if}{#if (tut === 'musik' || tut === 'titel') && !a.musik?.verbunden}<small>{t('sobald der Player verbunden ist')}</small>{/if}{#if tut === 'ueberspringen'}<small>{t('frei gefahren: neue Runde')}</small>{/if}</span>{#if probiert.has(k)}<Symbol name="haken" />{/if}</dd></div>{/each}</dl>{/if}
           </section>
         {/each}
       </div>
-      <p class="klein">Ist ein Menü oder eine Rückfrage offen, gilt überall dasselbe: <b>+</b> {c?.nur_rechts ? '' : 'und − '}wählt, <b>A</b> drückt, <b>B</b> geht zurück. So bedienst du auch die Seiten vor und nach der Fahrt.</p>
+      <p class="klein">{@html t(c?.nur_rechts ? 'Ist ein Menü oder eine Rückfrage offen, gilt überall dasselbe: <b>+</b> wählt, <b>A</b> drückt, <b>B</b> geht zurück. So bedienst du auch die Seiten vor und nach der Fahrt.' : 'Ist ein Menü oder eine Rückfrage offen, gilt überall dasselbe: <b>+</b> und − wählt, <b>A</b> drückt, <b>B</b> geht zurück. So bedienst du auch die Seiten vor und nach der Fahrt.')}</p>
     {:else}
-      <p>Drück + und − und schau, was sich bewegt.</p>
+      <p>{t('Drück + und − und schau, was sich bewegt.')}</p>
       <div class="paar">
         <figure class="kachel">
-          <h3>Frei fahren und Anstiege</h3>
+          <h3>{t('Frei fahren und Anstiege')}</h3>
           <svg viewBox="0 0 400 150" aria-hidden="true"><path class="berg" d="M0 150 L0 126 L120 112 L300 44 L400 30 L400 150 Z" /></svg>
-          <strong>Gang {gang}</strong>
-          <figcaption>+ macht das Treten schwerer, − leichter. Wie am Berg auf der Straße.</figcaption>
+          <strong>{t('Gang {nr}', { nr: gang })}</strong>
+          <figcaption>{t('+ macht das Treten schwerer, − leichter. Wie am Berg auf der Straße.')}</figcaption>
         </figure>
         <figure class="kachel">
-          <h3>Intervalle nach Watt</h3>
+          <h3>{t('Intervalle nach Watt')}</h3>
           <div class="plan" aria-hidden="true">{#each PLAN as p}<i style:height="{((p * prozent) / 165) * 100}%" style:background="var(--z{zone((p * prozent) / 100, a.profil.zonen)})"></i>{/each}</div>
-          <strong>{prozent} %</strong>
-          <figcaption>Der Trainer hält die Watt von selbst. + und − ändern das ganze Workout um 5 %.</figcaption>
+          <strong>{pz(prozent)}</strong>
+          <figcaption>{t('Der Trainer hält die Watt von selbst. + und − ändern das ganze Workout um {wert}.', { wert: pz(5) })}</figcaption>
         </figure>
       </div>
-      <p class="klein">Schläft der Click unterwegs ein, weckt ihn ein Tastendruck. Nach wenigen Sekunden ist er wieder da.</p>
+      <p class="klein">{t('Schläft der Click unterwegs ein, weckt ihn ein Tastendruck. Nach wenigen Sekunden ist er wieder da.')}</p>
     {/if}
 
-    {#if fehlt && was !== 0}<p class="hinweis"><Symbol name="warnung" /><span>Der {fehlt} Teil ist noch nicht verbunden. Drück dort eine Taste und verbinde ihn unter „Geräte“. <button class="link" onclick={() => { zu(); z.geraeteOffen = true; }}>Geräte öffnen</button></span></p>{/if}
+    {#if fehlt && was !== 0}<p class="hinweis"><Symbol name="warnung" /><span>{fehlt} <button class="link" onclick={() => { zu(); z.geraeteOffen = true; }}>{t('Geräte öffnen')}</button></span></p>{/if}
     {#if zweiteilig && (was === 2 || (gesperrt && was === 1))}
-      <p class="hinweis"><Symbol name="warnung" /><span>{gesperrt ? 'Der linke Teil ist gerade gesperrt.' : 'Links reagiert nicht?'} Zwift gibt ihn immer nur für etwa einen Tag frei. Verbinde ihn kurz in der Zwift-App und schließ sie wieder. Bis dahin schaltest du rechts mit B leichter und überspringst mit Z.</span></p>
+      <p class="hinweis"><Symbol name="warnung" /><span>{gesperrt ? t('Der linke Teil ist gerade gesperrt.') : t('Links reagiert nicht?')} {t('Zwift gibt ihn immer nur für etwa einen Tag frei. Verbinde ihn kurz in der Zwift-App und schließ sie wieder. Bis dahin schaltest du rechts mit B leichter und überspringst mit Z.')}</span></p>
     {/if}
   </div>
   <div class="zeile fuss">
-    <span class="leise">{seite + 1} von {titel.length}</span>
-    {#if seite}<button class="platte" onclick={() => geh(seite - 1)}>Zurück</button>{/if}
+    <span class="leise">{t('{nr} von {zahl}', { nr: seite + 1, zahl: titel.length })}</span>
+    {#if seite}<button class="platte" onclick={() => geh(seite - 1)}>{t('Zurück')}</button>{/if}
     <!-- svelte-ignore a11y_autofocus -->
-    <button class="haupt" autofocus onclick={() => (letzte ? zu() : geh(seite + 1))}>{letzte ? 'Fertig' : 'Weiter'}{#if blaettert && !a.fahrt}<Taste innen knopf="a" />{/if}</button>
+    <button class="haupt" autofocus onclick={() => (letzte ? zu() : geh(seite + 1))}>{letzte ? t('Fertig') : t('Weiter')}{#if blaettert && !a.fahrt}<Taste innen knopf="a" />{/if}</button>
   </div>
 </Dialog>
 </div>

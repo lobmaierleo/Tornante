@@ -2,6 +2,7 @@
 //! Lizenzlage und genutzte Teile des Protokolls stehen in `docs/fit-lizenz.md`.
 
 use crate::aufzeichnung::*;
+use crate::sprache::t;
 
 /// FIT zählt Sekunden ab dem 31.12.1989 00:00 UTC.
 const EPOCHE: i64 = 631_065_600;
@@ -131,9 +132,9 @@ fn mm_s(t: u16) -> u16 {
 
 pub fn schreibe(e: &Einheit, p: &[Punkt]) -> Result<Vec<u8>, String> {
     let (Some(erster), Some(letzter)) = (p.first(), p.last()) else {
-        return Err("Diese Einheit enthält keine Messpunkte.".into());
+        return Err(t("Diese Einheit enthält keine Messpunkte.").into());
     };
-    let beginn = u32::try_from(e.start - EPOCHE).map_err(|_| "Die Uhrzeit der Einheit ist ungültig.")?;
+    let beginn = u32::try_from(e.start - EPOCHE).map_err(|_| t("Die Uhrzeit der Einheit ist ungültig."))?;
     // Der Punkt mit Sekunde v steht für die Sekunde, die bei v endet.
     let zeit = |v: u32| W::U32(Some(beginn + v));
     let hat_tempo = p.iter().any(|x| x.4.is_some());

@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { uhr } from './format';
   import { entsperre } from './toene';
+  import { t } from './sprache.svelte';
   import { melde, tu, z } from './zustand.svelte';
   import Dialog from './teile/Dialog.svelte';
   import Clickwahl from './teile/Clickwahl.svelte';
@@ -40,7 +41,7 @@
   let verwerfen = $state(false);
   async function verwirf(id: string) {
     verwerfen = false;
-    if (!(await tu('verwerfen', { id })).fehler) melde('Fahrt verworfen.');
+    if (!(await tu('verwerfen', { id })).fehler) melde(t('Fahrt verworfen.'));
   }
 
   function taste(e: KeyboardEvent) {
@@ -63,7 +64,7 @@
 
 <Pass {ort} {dunkel} />
 {#if z.startfehler}
-  <div class="seite"><main class="fehler"><h1>Start nicht möglich</h1><p class="unter">{z.startfehler}</p><button class="platte" onclick={() => location.reload()}>Erneut versuchen</button></main></div>
+  <div class="seite"><main class="fehler"><h1>{t('Start nicht möglich')}</h1><p class="unter">{z.startfehler}</p><button class="platte" onclick={() => location.reload()}>{t('Erneut versuchen')}</button></main></div>
 {:else if z.a}
   {#if z.a.fahrt}
     <div class="seite"><Fahrt /></div>
@@ -82,23 +83,23 @@
   {#if z.anleitung}<ClickAnleitung />{/if}
   <Clickwahl />
   {#if z.a.meldung && !z.a.fahrt}
-    <Dialog titel="Trainer prüfen" zu={() => tu('meldung_gelesen')}>
-      <p>{z.a.meldung} Tritt vorsichtig an. Bleibt er schwer, zieh kurz seinen Netzstecker.</p>
-      <button class="haupt" style="margin-top:28px" onclick={() => tu('meldung_gelesen')}>Verstanden</button>
+    <Dialog titel={t('Trainer prüfen')} zu={() => tu('meldung_gelesen')}>
+      <p>{z.a.meldung} {t('Tritt vorsichtig an. Bleibt er schwer, zieh kurz seinen Netzstecker.')}</p>
+      <button class="haupt" style="margin-top:28px" onclick={() => tu('meldung_gelesen')}>{t('Verstanden')}</button>
     </Dialog>
   {/if}
   {#if z.a.offen && verwerfen}
     {const id = z.a.offen.id}
-    <Dialog titel="Fahrt verwerfen?" zu={() => (verwerfen = false)}>
-      <p>Die Aufzeichnung wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.</p>
-      <div class="zeile" style="margin-top:28px"><button class="platte" onclick={() => (verwerfen = false)}>Behalten</button><button class="warnung" onclick={() => verwirf(id)}>Endgültig löschen</button></div>
+    <Dialog titel={t('Fahrt verwerfen?')} zu={() => (verwerfen = false)}>
+      <p>{t('Die Aufzeichnung wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.')}</p>
+      <div class="zeile" style="margin-top:28px"><button class="platte" onclick={() => (verwerfen = false)}>{t('Behalten')}</button><button class="warnung" onclick={() => verwirf(id)}>{t('Endgültig löschen')}</button></div>
     </Dialog>
   {:else if z.a.offen}
-    <Dialog titel="Eine Fahrt ist noch offen" pflicht>
-      <p>„{z.a.offen.name}“ wurde nach {uhr(z.a.offen.dauer_s)} unterbrochen. Alles bis dahin ist gesichert.</p>
-      <div class="zeile" style="margin-top:28px"><button class="haupt" onclick={() => { entsperre(); void tu('fortsetzen'); }}><Symbol name="start" voll />Fortsetzen</button>
-        <button class="platte" onclick={async () => { await tu('sichern'); if (z.a?.zuletzt) { z.einheit = z.a.zuletzt; z.seite = 'einheit'; } }}>Speichern</button>
-        <button class="leise" onclick={() => (verwerfen = true)}>Verwerfen</button></div>
+    <Dialog titel={t('Eine Fahrt ist noch offen')} pflicht>
+      <p>{t('„{name}“ wurde nach {zeit} unterbrochen. Alles bis dahin ist gesichert.', { name: z.a.offen.name, zeit: uhr(z.a.offen.dauer_s) })}</p>
+      <div class="zeile" style="margin-top:28px"><button class="haupt" onclick={() => { entsperre(); void tu('fortsetzen'); }}><Symbol name="start" voll />{t('Fortsetzen')}</button>
+        <button class="platte" onclick={async () => { await tu('sichern'); if (z.a?.zuletzt) { z.einheit = z.a.zuletzt; z.seite = 'einheit'; } }}>{t('Speichern')}</button>
+        <button class="leise" onclick={() => (verwerfen = true)}>{t('Verwerfen')}</button></div>
     </Dialog>
   {/if}
 {/if}

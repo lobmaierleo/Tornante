@@ -7,7 +7,8 @@ Issues and pull requests are welcome in English or German. The most useful contr
 - **Do not copy code from other training apps**, and do not translate it either. Protocol knowledge comes from specifications and public descriptions, and every source goes into [`docs/quellen.md`](docs/quellen.md).
 - **Logic belongs in the core** (`app/kern`). The interface only shows the view and carries out effects.
 - **Resistance is a safety topic.** Any change to trainer commands needs a test that shows the load is released on pause, stop and errors.
-- Code, comments and interface texts are in German. If that is a hurdle, write in English and we will sort it out in review.
+- Code and comments are in German. If that is a hurdle, write in English and we will sort it out in review.
+- Interface texts are keyed by their German wording and translated in `app/ui/src/sprachen/` and `app/kern/src/sprache.rs`. Corrections from native speakers are welcome.
 - For larger changes, please open an issue first.
 
 Contributions are licensed under [AGPL-3.0](LICENSE), like the rest of the project.

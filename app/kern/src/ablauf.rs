@@ -1,5 +1,6 @@
 //! Fortschritt durch ein Workout. Kennt nur gefahrene Zeit; Pausen macht der Aufrufer, indem er nicht weiterzählt.
 
+use crate::sprache::{t, tf};
 use crate::workout::*;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -84,22 +85,22 @@ impl Ablauf {
     }
     /// „Intervall 2 von 3“, „Einfahren“, …
     pub fn titel(&self) -> String {
-        let Some(b) = self.aktuell() else { return "Geschafft".into() };
+        let Some(b) = self.aktuell() else { return t("Geschafft").into() };
         match b.art {
             Blockart::Intervall => {
                 let zaehle = |bs: &[Block]| bs.iter().filter(|b| b.art == Blockart::Intervall).count();
-                format!("Intervall {} von {}", zaehle(&self.workout.bloecke[..=self.block]), zaehle(&self.workout.bloecke))
+                tf("Intervall {} von {}", &[&zaehle(&self.workout.bloecke[..=self.block]), &zaehle(&self.workout.bloecke)])
             }
-            Blockart::Einfahren => "Einfahren".into(),
-            Blockart::Pause => "Pause".into(),
+            Blockart::Einfahren => t("Einfahren").into(),
+            Blockart::Pause => t("Pause").into(),
             Blockart::Fahren => match b.steigung.map(|[a, e]| (a + e) / 2.0) {
-                Some(s) if s >= 1.0 => "Anstieg".into(),
-                Some(s) if s <= -1.0 => "Abfahrt".into(),
-                Some(_) => "Flach".into(),
-                None => "Gleichmäßig".into(),
+                Some(s) if s >= 1.0 => t("Anstieg").into(),
+                Some(s) if s <= -1.0 => t("Abfahrt").into(),
+                Some(_) => t("Flach").into(),
+                None => t("Gleichmäßig").into(),
             },
-            Blockart::Ausfahren => "Ausfahren".into(),
-            Blockart::Frei => "Frei fahren".into(),
+            Blockart::Ausfahren => t("Ausfahren").into(),
+            Blockart::Frei => t("Frei fahren").into(),
         }
     }
     /// Hinweistext, der gerade gilt (zehn Sekunden lang).

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import type { Knopf } from '../typen';
+  import { t } from '../sprache.svelte';
   import { tu, z, type Seite } from '../zustand.svelte';
   import { tasten, ZEICHEN } from './click';
   /** Bedient Seiten und Dialoge mit dem Zwift Click: Eine Marke wandert von Knopf zu Knopf, A drückt ihn.
@@ -115,9 +116,9 @@
   });
 
   const hilfe = $derived<[Knopf[], string][]>([
-    [da.has('minus') ? ['minus', 'plus'] : ['plus'], 'Wählen'], [['a'], 'Drücken'],
-    ...(zurueckGeht ? [[['b'], 'Zurück'] as [Knopf[], string]] : []),
-    ...(blaettert && da.has('links') ? [[['links', 'rechts'], 'Seite'] as [Knopf[], string]] : []),
+    [da.has('minus') ? ['minus', 'plus'] : ['plus'], t('Wählen')], [['a'], t('Drücken')],
+    ...(zurueckGeht ? [[['b'], t('Zurück')] as [Knopf[], string]] : []),
+    ...(blaettert && da.has('links') ? [[['links', 'rechts'], t('Seite')] as [Knopf[], string]] : []),
   ]);
 </script>
 

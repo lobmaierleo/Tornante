@@ -8,6 +8,7 @@
   // Zeichenfläche des Editors: Blöcke anfassen, ziehen, einfügen. Rechnet nur Mausweg in Werte um; ändern darf allein der Entwurf.
   import { hoehen, spanne, uhr } from '../format';
   import { farbe, zone } from '../zonen';
+  import { pz, t } from '../sprache.svelte';
   import { z } from '../zustand.svelte';
   import type { Block, Entwurf, Gruppe } from '../typen';
   import Profil from './Profil.svelte';
@@ -52,7 +53,7 @@
 
   const linien = $derived.by(() => {
     const oben = watt ? skala * ftp : skala * 100, schritt = [25, 50, 100, 200, 250, 500, 1000].find((s) => oben / s <= 5) ?? 2000;
-    return Array.from({ length: Math.floor(oben / schritt) }, (_, i) => ({ y: ((i + 1) * schritt) / oben, text: `${(i + 1) * schritt} ${watt ? 'W' : '%'}` }));
+    return Array.from({ length: Math.floor(oben / schritt) }, (_, i) => ({ y: ((i + 1) * schritt) / oben, text: watt ? `${(i + 1) * schritt} W` : pz((i + 1) * schritt) }));
   });
   const zeiten = $derived.by(() => {
     const min = [1, 2, 5, 10, 15, 30, 60, 120].find((m) => m * 60 * pxPro >= 76) ?? 240;
@@ -61,9 +62,9 @@
 
   const wert = (b: Block) => {
     if (b.steigung) return spanne(b.steigung);
-    if (!b.leistung) return 'frei';
+    if (!b.leistung) return t('frei');
     const [v, n] = b.leistung.map((l) => Math.round(l * (watt ? ftp : 100)));
-    return `${v === n ? v : `${v} bis ${n}`} ${watt ? 'W' : '% FTP'}`;
+    return `${v === n ? v : t('{von} bis {bis}', { von: v, bis: n })} ${watt ? 'W' : '% FTP'}`;
   };
   const form = (b: Block) => {
     const [v, n] = hoehen(b), max = Math.max(v, n, 0.02);
@@ -156,7 +157,7 @@
 
 <svelte:window onpointermove={bewege} onpointerup={loslassen} onpointercancel={() => (zug = null)} />
 
-<div class="palette" role="group" aria-label="Block einfügen">
+<div class="palette" role="group" aria-label={t('Block einfügen')}>
   {#each vorlagen as v}
     <button class="platte" onpointerdown={(t) => nimmVorlage(t, v)} onclick={() => { if (!klickSperre) fuege(v); klickSperre = false; }}>
       <span class="bildchen"><Profil bloecke={Array.from({ length: Math.min(v.mal, 3) }, v.bloecke).flat()} mini /></span>{v.name}
@@ -166,7 +167,7 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 <div class="rolle" bind:clientWidth={aussen} onpointerdown={(t) => { if (t.target === t.currentTarget || t.target === flaeche) wahl = null; }}>
-  <div class={['flaeche', { zieht: zug?.los }]} bind:this={flaeche} style:width="{Math.max(breite, gesamt * pxPro)}px" style:height="{HOEHE}px" role="group" aria-label="Plan">
+  <div class={['flaeche', { zieht: zug?.los }]} bind:this={flaeche} style:width="{Math.max(breite, gesamt * pxPro)}px" style:height="{HOEHE}px" role="group" aria-label={t('Plan')}>
     {#each linien as l}<span class="linie" style:bottom="{l.y * 100}%"><b>{l.text}</b></span>{/each}
     {#each stuecke as s (`${s.b.k}.${s.runde}`)}
       {const f = $derived(form(s.b))}
@@ -194,7 +195,7 @@
       {/if}
     {/each}
     {#if (zug?.art === 'rutsch' || zug?.art === 'neu') && zug.los && zug.ziel}<span class="marke" style:left="{zug.ziel.x * pxPro}px"></span>{/if}
-    {#if !stuecke.length}<p class="leer">Tippe oben auf einen Block oder zieh ihn hierher.</p>{/if}
+    {#if !stuecke.length}<p class="leer">{t('Tippe oben auf einen Block oder zieh ihn hierher.')}</p>{/if}
   </div>
   <div class="achse" style:width="{Math.max(breite, gesamt * pxPro)}px">
     {#each klammern as k}<span class="klammer" style:left="{k.start * pxPro}px" style:width="{k.dauer * pxPro - 3}px"><b>{k.g.mal} ×</b></span>{/each}

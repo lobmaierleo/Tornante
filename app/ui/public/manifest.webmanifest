@@ -1,8 +1,8 @@
 {
   "name": "Tornante",
   "short_name": "Tornante",
-  "description": "Strukturiertes Training auf dem Rollentrainer",
-  "lang": "de",
+  "description": "Structured training on a smart trainer",
+  "lang": "en",
   "id": "./",
   "start_url": "./",
   "scope": "./",

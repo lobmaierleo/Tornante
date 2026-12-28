@@ -1,6 +1,7 @@
 import { browser } from './plattform/browser';
 import { desktop } from './plattform/desktop';
 import { dateiname } from './format';
+import { stelleSprache, t } from './sprache.svelte';
 import { spiele } from './toene';
 import type { Ansicht, Ergebnis } from './typen';
 
@@ -35,6 +36,7 @@ export function melde(text: string, fehler = false) {
 
 function zeige(a: Ansicht) {
   const vorher = z.a;
+  stelleSprache(a.sprache);
   z.a = a;
   // Fahrt zu Ende: direkt zur Zusammenfassung
   if (vorher?.fahrt && !a.fahrt) {
@@ -43,7 +45,7 @@ function zeige(a: Ansicht) {
       z.seite = 'einheit';
     } else {
       z.seite = 'start';
-      melde('Die Fahrt war zu kurz zum Speichern.');
+      melde(t('Die Fahrt war zu kurz zum Speichern.'));
     }
   }
   if (a.fahrt && !vorher?.fahrt) z.geraeteOffen = false;
@@ -58,7 +60,7 @@ export async function tu(art: string, daten: object = {}): Promise<Ergebnis> {
 
 export async function starte() {
   try {
-    await plattform.starte({ ansicht: zeige, ton: spiele, fehler: (t) => melde(t, true) });
+    await plattform.starte({ ansicht: zeige, ton: spiele, fehler: (text) => melde(text, true) });
   } catch (e) {
     z.startfehler = e instanceof Error ? e.message : String(e);
   }
@@ -68,9 +70,9 @@ export async function exportiereZwo(id: string) {
   const r = await tu('workout_export', { id });
   if (r.fehler) return;
   try {
-    if (await plattform.speichereDatei(`${dateiname(r.antwort.name)}.zwo`, new TextEncoder().encode(r.antwort.text))) melde('ZWO-Datei gespeichert.');
+    if (await plattform.speichereDatei(`${dateiname(r.antwort.name)}.zwo`, new TextEncoder().encode(r.antwort.text))) melde(t('ZWO-Datei gespeichert.'));
   } catch {
-    melde('Die Datei ließ sich nicht speichern.', true);
+    melde(t('Die Datei ließ sich nicht speichern.'), true);
   }
 }
 
@@ -78,8 +80,8 @@ export async function exportiereFit(id: string, name: string) {
   const r = await tu('fit', { id, stuecke: await plattform.stuecke(id) });
   if (r.fehler) return;
   try {
-    if (await plattform.speichereDatei(name, new Uint8Array(r.antwort.bytes))) melde('FIT-Datei gespeichert.');
+    if (await plattform.speichereDatei(name, new Uint8Array(r.antwort.bytes))) melde(t('FIT-Datei gespeichert.'));
   } catch {
-    melde('Die Datei ließ sich nicht speichern.', true);
+    melde(t('Die Datei ließ sich nicht speichern.'), true);
   }
 }

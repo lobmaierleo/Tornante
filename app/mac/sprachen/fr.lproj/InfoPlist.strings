@@ -1,0 +1,2 @@
+NSBluetoothAlwaysUsageDescription = "Tornante se connecte en Bluetooth au home-trainer, au capteur de puissance et à la ceinture cardio.";
+NSAppleEventsUsageDescription = "Tornante affiche dans son lecteur la pochette fournie par Spotify.";

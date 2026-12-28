@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { minuten } from '../format';
   import type { Sammlung, Workout } from '../typen';
+  import { t } from '../sprache.svelte';
   import { plattform } from '../zustand.svelte';
   import Dialog from './Dialog.svelte';
   import Symbol from './Symbol.svelte';
@@ -26,22 +27,22 @@
   }
 </script>
 
-<Dialog titel={alt === null ? 'Neue Gruppe' : 'Gruppe ändern'} zu={() => zu()}>
+<Dialog titel={alt === null ? t('Neue Gruppe') : t('Gruppe ändern')} zu={() => zu()}>
   <form onsubmit={sichere}>
     <!-- svelte-ignore a11y_autofocus -->
-    <label class="name">Name<input class="feld" maxlength="40" autocomplete="off" autofocus bind:value={name} oninput={() => (fehler = null)} aria-invalid={!!fehler} /></label>
+    <label class="name">{t('Name')}<input class="feld" maxlength="40" autocomplete="off" autofocus bind:value={name} oninput={() => (fehler = null)} aria-invalid={!!fehler} /></label>
     {#if fehler}<p class="warnung zeile" role="alert"><Symbol name="warnung" />{fehler}</p>{/if}
     {#if alle.length}
       <fieldset>
-        <legend>Workouts in dieser Gruppe</legend>
+        <legend>{t('Workouts in dieser Gruppe')}</legend>
         {#each alle as w (w.id)}<label class="wahl"><input type="checkbox" value={w.id} bind:group={drin} /><span>{w.name}</span><small>{minuten(w.dauer_s)} min</small></label>{/each}
       </fieldset>
     {/if}
     <div class="zeile fuss">
-      <button class="haupt">Speichern</button><button type="button" class="platte" onclick={() => zu()}>Abbrechen</button>
-      {#if alt !== null}<button type="button" class="warnung weg" onclick={loesche}>{sicher ? 'Wirklich löschen' : 'Gruppe löschen'}</button>{/if}
+      <button class="haupt">{t('Speichern')}</button><button type="button" class="platte" onclick={() => zu()}>{t('Abbrechen')}</button>
+      {#if alt !== null}<button type="button" class="warnung weg" onclick={loesche}>{sicher ? t('Wirklich löschen') : t('Gruppe löschen')}</button>{/if}
     </div>
-    {#if sicher}<p role="status">Nur die Gruppe verschwindet, die Workouts bleiben.</p>{/if}
+    {#if sicher}<p role="status">{t('Nur die Gruppe verschwindet, die Workouts bleiben.')}</p>{/if}
   </form>
 </Dialog>
 

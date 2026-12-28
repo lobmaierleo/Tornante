@@ -33,6 +33,7 @@ jobs:
         working-directory: app/ui
       - run: cargo test --locked -p tornante
       - run: node pruefung/browser.mjs "$RUNNER_TEMP/bilder"
+      - run: node pruefung/sprachen.mjs "$RUNNER_TEMP/bilder"
       - if: failure()
         uses: actions/upload-artifact@v7
         with: { name: bilder, path: "${{ runner.temp }}/bilder/*.png" }

@@ -20,7 +20,9 @@ Läuft auf dem Mac, unter Windows und im Browser. Ohne Konto.
 - Funktioniert mit Zwift Cog und Click: virtuelle Gänge und Bedienung am Lenker
 - Fahrten werden laufend gesichert und lassen sich nach einem Absturz fortsetzen
 - Verlauf und FIT-Export; deine Daten bleiben auf deinem Gerät
-- Steuert die Spotify-App auf demselben Rechner (Mac- und Windows-App)
+- Zeigt und steuert, was auf dem Rechner gerade spielt, etwa Spotify, Apple Music oder ein Browser-Tab (Mac- und Windows-App)
+
+Die Oberfläche gibt es auf Deutsch, Englisch, Französisch, Italienisch und Spanisch. Sie folgt dem System und lässt sich im Profil umstellen.
 
 <img src="docs/bilder/editor.webp" alt="Workout-Editor: Blöcke ziehen, um Leistung und Dauer zu ändern" width="100%">
 
