@@ -20,10 +20,18 @@ class Pass(unittest.TestCase):
         _, a = P.passfahrt(False); y = [a["strasse"][i][1] for i in a["kehren"]]
         self.assertEqual(len(y), 4); self.assertEqual(y, sorted(y, reverse=True))
         self.assertTrue(all(d > 400 for d in (y[i] - y[i + 1] for i in range(3))))
+    def test_nebel_liegt_zwischen_den_haengen(self):
+        _, a = P.passfahrt(False)
+        self.assertEqual(len(a["nebel"]), 4)
+        for kuppe, dicht, klar in a["nebel"]:
+            self.assertGreater(kuppe, dicht); self.assertGreater(dicht, klar)
+            self.assertIn(kuppe, [p[1] for p in a["strasse"]])
+            self.assertFalse(any(klar < a["strasse"][i][1] < kuppe for i in a["kehren"]), "Tafel im Nebel")
     def test_oben_liegt_ein_fenster_reiner_himmel(self):
         self.assertGreater(P.passfahrt(False)[1]["himmel"], 1000)
     def test_dateien_sind_aktuell_und_klein(self):
         for name, dunkel in (("dunkel", True), ("hell", False)):
             d = (SEITE / f"static/passfahrt-{name}.svg").read_bytes()
             self.assertEqual(d.decode(), P.passfahrt(dunkel)[0]); self.assertLess(len(gzip.compress(d)), 150_000)
+            self.assertEqual((SEITE / f"static/passhoehe-{name}.svg").read_text(), P.panorama(dunkel))
 if __name__ == "__main__": unittest.main()

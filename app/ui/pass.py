@@ -170,12 +170,15 @@ def passfahrt(dunkel):
             oben = range(len(pts) * 11 // 20, len(pts)); tafeln.append(len(strasse) + max(oben, key=lambda k: pts[k][0]) // 2)
         strasse += [[round(x), round(e)] for x, e, _ in pts[::2]] + ([[round(pts[-1][0]), round(pts[-1][1])]] if len(pts) % 2 != 1 else [])
     bild = f'<svg xmlns="http://www.w3.org/2000/svg" width="{BREIT}" height="{HOCH}" viewBox="0 0 {BREIT} {HOCH}"><defs>{d}</defs>{p}</svg>'
-    return bild, dict(breite=BREIT, hoehe=HOCH, himmel=1090, strasse=strasse, kehren=tafeln)
+    gipfel = [[round(x), round(e)] for x, e, _ in kehren(c=c, **KEHREN[2])[1][::3]]
+    # Wo der Nebel die Straße verdeckt: Kuppe des unteren Hangs, darüber dicht, dann wieder klar. Werte wie im Verlauf n{i}.
+    nebel = [[round(abschnitte[i][1][-1][1]), h["kamm"] - 300, h["kamm"] - 590] for i, h in enumerate(HAENGE[:-1])]
+    return bild, dict(nebel=nebel, breite=BREIT, hoehe=HOCH, himmel=1090, strasse=strasse, kehren=tafeln, gipfel=gipfel)
 
 if __name__ == "__main__":
     ui = pathlib.Path(__file__).parent; web = ui.parents[1] / "webseite"
     for name, dunkel in (("dunkel", True), ("hell", False)):
         if "--webseite" in sys.argv:
-            bild, angaben = passfahrt(dunkel); (web / f"static/passfahrt-{name}.svg").write_text(bild)
+            bild, angaben = passfahrt(dunkel); (web / f"static/passfahrt-{name}.svg").write_text(bild); (web / f"static/passhoehe-{name}.svg").write_text(panorama(dunkel))
             (web / "src/lib/pass.json").write_text(json.dumps(angaben, separators=(",", ":")) + "\n")
         else: (ui / f"public/pass-{name}.svg").write_text(panorama(dunkel))

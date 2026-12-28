@@ -1,0 +1,42 @@
+// Verlangt einen Bau mit PUBLIC_ANMELDUNG=an, siehe `npm run pruefung`.
+import { expect, test } from '@playwright/test';
+
+for (const breite of [375, 1440, 2560]) test(`das Gipfelbild füllt die ganze Breite bei ${breite} px`, async ({ page }) => {
+  await page.setViewportSize({ width: breite, height: 900 }); await page.goto('/');
+  const k = (await page.locator('.gipfel .bild').boundingBox())!;
+  expect(k.x).toBeLessThanOrEqual(0); expect(k.x + k.width).toBeGreaterThanOrEqual(breite);
+});
+
+test.describe('Anmeldung', () => {
+  test('nach dem Eintragen steht da, was jetzt zu tun ist', async ({ page }) => {
+    let gesendet = 0;
+    await page.route('**/anmelden', async (r) => { gesendet++; await new Promise((f) => setTimeout(f, 300)); await r.fulfill({ json: { text: 'Schau in dein Postfach und bestätige deine Adresse.' } }); });
+    await page.goto('/'); await page.waitForLoadState('networkidle');
+    await page.getByLabel('E-Mail-Adresse').fill('rad@tornante.test');
+    await page.getByRole('button', { name: 'Eintragen' }).dblclick();
+    await expect(page.getByText('Schau in dein Postfach')).toBeVisible();
+    expect(gesendet).toBe(1);
+  });
+  test('ohne eingerichteten Dienst kommt eine klare Meldung und die Eingabe bleibt', async ({ page }) => {
+    await page.goto('/'); await page.waitForLoadState('networkidle');
+    await page.getByLabel('E-Mail-Adresse').fill('rad@tornante.test');
+    await page.getByRole('button', { name: 'Eintragen' }).click();
+    await expect(page.getByText('Die Anmeldung ist noch nicht eingerichtet.')).toBeVisible();
+    await expect(page.getByLabel('E-Mail-Adresse')).toHaveValue('rad@tornante.test');
+  });
+  test.describe('ohne JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+    test('führt das Formular auf eine Antwortseite', async ({ page }) => {
+      await page.goto('/');
+      await page.getByLabel('E-Mail-Adresse').fill('rad@tornante.test');
+      await page.getByRole('button', { name: 'Eintragen' }).click();
+      await expect(page).toHaveURL(/\/anmelden\/fehler$/);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Das hat nicht geklappt.');
+    });
+  });
+});
+
+for (const [pfad, titel] of [['impressum', 'Impressum'], ['datenschutz', 'Datenschutz']]) test(`${titel} ist erreichbar`, async ({ page }) => {
+  await page.goto('/'); await page.locator('footer').getByRole('link', { name: titel }).click();
+  await expect(page).toHaveURL(new RegExp(`/${pfad}$`)); await expect(page.getByRole('heading', { level: 1 })).toHaveText(titel);
+});
