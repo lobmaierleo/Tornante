@@ -227,6 +227,7 @@
     .gang { position: static; width: 44%; height: 72px; margin: 0 2% 20px; font-size: 36px; }
     .steuer { flex-wrap: wrap; justify-content: center; }
     .steuer .zeile { display: contents; }
-    .menue { min-width: 270px; }
+    .menue { min-width: 0; width: min(300px, calc(100vw - 90px)); }
+    .menue small { white-space: normal; }
   }
 </style>

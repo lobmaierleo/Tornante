@@ -39,6 +39,7 @@ select,select.feld{appearance:none;-webkit-appearance:none;padding-right:44px;ba
 option{color:#1A1C1E;background:#fff}
 input[type=checkbox]{accent-color:var(--tinte)}
 dialog{color:var(--tinte);background:var(--voll);border:1px solid var(--linie);border-radius:14px;padding:32px;margin:auto;width:min(680px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto}
+@media(max-width:560px){dialog{padding:24px 20px}}
 dialog::backdrop{background:#0a1210a6}
 dialog h2{font-size:32px;font-weight:650;font-stretch:108%;letter-spacing:-.025em;margin-bottom:10px}
 dialog p{font-size:18px;line-height:1.5}
