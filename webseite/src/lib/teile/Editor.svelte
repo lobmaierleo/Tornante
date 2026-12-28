@@ -4,11 +4,11 @@
   import { DAUER, FTP, WATT, hoehe, spanne, wattBei, zieheDauer, zieheWatt, zone, type Block } from '../editor.ts';
 
   let bloecke = $state<Block[]>([{ watt: 120, dauer: 300 }, { watt: 230, dauer: 360 }, { watt: 120, dauer: 180 }, { watt: 230, dauer: 360 }, { watt: 100, dauer: 300 }]);
-  let flaeche: HTMLElement, wahl = $state(1), zug = $state<{ art: 'watt' | 'dauer'; versatz: number; ab: number } | null>(null);
+  let flaeche: HTMLElement, wahl = $state(1), zug = $state<{ art: 'watt' | 'dauer'; versatz: number; ab: number; achse: number } | null>(null);
   const gesamt = $derived(bloecke.reduce((s, b) => s + b.dauer, 0));
-  // Die Zeitachse wächst nur, wenn das Workout nicht mehr hineinpasst. So bleibt der Griff beim Ziehen unter dem Finger.
-  let achse = $state(1620);
-  $effect(() => { if (gesamt > achse) achse = gesamt; });
+  // Die Zeitachse wächst erst, wenn das Workout nicht mehr hineinpasst. Gerechnet wird beim Ziehen mit dem Maßstab vom Greifen,
+  // sonst triebe die wachsende Achse die Dauer von selbst weiter.
+  const achse = $derived(Math.max(1620, gesamt));
 
   function greif(e: PointerEvent, i: number, art: 'watt' | 'dauer') {
     if (e.button) return;
@@ -16,14 +16,14 @@
     wahl = i;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     const r = flaeche.getBoundingClientRect(), ab = bloecke.slice(0, i).reduce((s, b) => s + b.dauer, 0);
-    zug = { art, ab, versatz: art === 'watt' ? e.clientY - (r.bottom - hoehe(bloecke[i].watt) * r.height) : e.clientX - (r.left + ((ab + bloecke[i].dauer) / achse) * r.width) };
+    zug = { art, ab, achse, versatz: art === 'watt' ? e.clientY - (r.bottom - hoehe(bloecke[i].watt) * r.height) : e.clientX - (r.left + ((ab + bloecke[i].dauer) / achse) * r.width) };
   }
   function ziehe(e: PointerEvent, i: number) {
     if (!zug || wahl !== i) return;
     const r = flaeche.getBoundingClientRect();
     bloecke[i] = zug.art === 'watt'
       ? zieheWatt(bloecke[i], wattBei((r.bottom - (e.clientY - zug.versatz)) / r.height))
-      : zieheDauer(bloecke[i], ((e.clientX - zug.versatz - r.left) / r.width) * achse - zug.ab);
+      : zieheDauer(bloecke[i], ((e.clientX - zug.versatz - r.left) / r.width) * zug.achse - zug.ab);
   }
   const lass = () => (zug = null);
   function taste(e: KeyboardEvent, i: number, art: 'watt' | 'dauer') {

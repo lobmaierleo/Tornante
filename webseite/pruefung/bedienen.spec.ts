@@ -18,6 +18,20 @@ test.describe('Editor', () => {
     // Der Griff bleibt unter der Maus.
     expect(Math.abs((await dauer(page, 1).boundingBox())!.x + k.width / 2 - (k.x + 80))).toBeLessThan(30);
   });
+  test('die Dauer folgt der Maus auch, wenn das Workout länger wird, und bleibt ohne Bewegung stehen', async ({ page }) => {
+    await bereit(page);
+    await page.locator('.zeichnung').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    const breite = (await page.locator('.zeichnung').boundingBox())!.width, k = (await dauer(page, 2).boundingBox())!, x = k.x + k.width / 2, y = k.y + k.height / 2;
+    const wert = async () => Number(await dauer(page, 2).getAttribute('aria-valuenow'));
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + breite / 4, y, { steps: 20 });
+    // Ein Viertel der Achse von 27 Minuten sind 405 s.
+    expect(Math.abs(await wert() - 765)).toBeLessThanOrEqual(30);
+    for (let i = 0; i < 10; i++) await page.mouse.move(x + breite / 4 + (i % 2), y);
+    expect(Math.abs(await wert() - 765)).toBeLessThanOrEqual(30);
+    await page.mouse.up();
+    const letzter = (await dauer(page, 5).boundingBox())!, f = (await page.locator('.zeichnung').boundingBox())!;
+    expect(letzter.x + letzter.width / 2).toBeLessThanOrEqual(f.x + f.width + 2);
+  });
   test('Pfeiltasten ändern um einen Schritt', async ({ page }) => {
     await bereit(page);
     await watt(page, 2).focus(); await page.keyboard.press('ArrowUp');

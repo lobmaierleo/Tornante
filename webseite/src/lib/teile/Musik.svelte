@@ -36,7 +36,7 @@
       </div>
       <span class="nurvorlesen" role="status">{an ? (s.laeuft ? 'Click steuert die Musik, Wiedergabe läuft' : 'Click steuert die Musik, angehalten') : ''}</span>
     </div>
-    <p class="stand flaeche"><strong>Gang {s.gang}</strong> <span class="leise">{an ? 'A Play und Pause, Z nächster, B voriger Titel, + lauter' : begonnen ? 'Nach fünf Sekunden schaltest du wieder' : 'Drück Y'}</span></p>
+    <p class="stand flaeche"><strong>Gang {s.gang}</strong> <span class="leise">{an ? 'A Play und Pause, Z nächster, B voriger Titel, + und − Lautstärke' : begonnen ? 'Nach fünf Sekunden schaltest du wieder' : 'Drück Y'}</span></p>
   </div>
   <p class="klein flaeche">{hinweis}</p>
 </div>

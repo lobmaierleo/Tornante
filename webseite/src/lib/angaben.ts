@@ -13,5 +13,6 @@ export const GERAETE: [geraet: string, wie: string][] = [
   ['Tacx und ältere Wahoo-Trainer ohne FTMS', 'Ihre eigenen Bluetooth-Protokolle, höchstens 400 W'],
   ['Leistungsmesser, Puls, Trittfrequenz, Tempo', 'Bluetooth-Standard, du wählst die Quelle für jeden Wert'],
   ['Zwift Click', 'Die ältere einteilige und die neuere zweiteilige Fassung'],
+  ['Lenkertasten', 'OpenBikeControl'],
   ['CORE', 'Kern- und Hauttemperatur'],
 ];

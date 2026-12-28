@@ -12,7 +12,7 @@
 html { background: var(--himmel); -webkit-text-size-adjust: 100%; }
 body { font: 500 clamp(18px, 1.46vw, 21px) / 1.42 var(--schrift); color: var(--tinte); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 h1, h2 { font-weight: 650; font-stretch: 112%; letter-spacing: -.035em; line-height: 1; text-wrap: balance; }
-h1 { font-size: clamp(54px, 7.8vw, 124px); }
+h1 { font-size: clamp(min(54px, 15.5vw), 7.8vw, 124px); }
 h2 { font-size: clamp(42px, 5vw, 78px); }
 h3 { font-size: clamp(27px, 2.4vw, 34px); font-weight: 650; font-stretch: 108%; letter-spacing: -.025em; line-height: 1.1; }
 p { text-wrap: pretty; }

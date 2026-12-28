@@ -7,6 +7,18 @@ for (const breite of [375, 1440, 2560]) test(`das Gipfelbild füllt die ganze Br
   expect(k.x).toBeLessThanOrEqual(0); expect(k.x + k.width).toBeGreaterThanOrEqual(breite);
 });
 
+for (const breite of [768, 1024, 1200, 1280, 1440, 1920, 2560]) test(`die Straße läuft bei ${breite} px nicht durch den Anmeldetext`, async ({ page }) => {
+  await page.setViewportSize({ width: breite, height: 1000 }); await page.goto('/'); await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => {
+    const weg = document.querySelector<SVGPathElement>('.gipfel path')!, m = weg.getScreenCTM()!, l = weg.getTotalLength();
+    const punkte = Array.from({ length: 1500 }, (_, i) => weg.getPointAtLength((l * i) / 1499).matrixTransform(m));
+    return [...document.querySelectorAll('.online :is(h2, p, label:not(.falle), .zeile)')].filter((e) => {
+      const b = document.createRange(); b.selectNodeContents(e);
+      return [...b.getClientRects()].some((r) => punkte.some((p) => p.x > r.left - 4 && p.x < r.right + 4 && p.y > r.top && p.y < r.bottom));
+    }).map((e) => e.textContent!.trim().slice(0, 30));
+  })).toEqual([]);
+});
+
 test.describe('Anmeldung', () => {
   test('nach dem Eintragen steht da, was jetzt zu tun ist', async ({ page }) => {
     let gesendet = 0;

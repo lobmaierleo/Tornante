@@ -43,7 +43,7 @@
       </section>
       <section class="kehre" id="musik" data-kehre="3">
         <div class="kopf"><h2>Deine Musik, am Lenker.</h2><p>Y drücken, und der Click steuert Spotify.</p></div>
-        <Musik hinweis={`${MIT_SPOTIFY ? '' : 'Kommt mit der nächsten Version. '}Mit der Mac-App und dem zweiteiligen Click. Hier ist es nur nachgespielt.`} />
+        <Musik hinweis={`${MIT_SPOTIFY ? '' : 'Kommt mit der nächsten Version. '}Mit der Mac-App und dem zweiteiligen Click, der ältere hat nur + und −. Hier ist es nur nachgespielt.`} />
       </section>
       <section class="kehre" id="absicherung" data-kehre="4">
         <div class="kopf"><h2>Und wenn etwas schiefgeht?</h2></div>

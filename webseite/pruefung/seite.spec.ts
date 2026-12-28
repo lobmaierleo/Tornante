@@ -46,7 +46,7 @@ test('bei weniger Bewegung ist die Linie ganz gezeichnet', async ({ page }) => {
   await expect.poll(() => gefahren(page)).toBeGreaterThan(0.99);
 });
 
-for (const breite of [375, 768, 1440]) test(`nichts ragt bei ${breite} px über den Rand`, async ({ page }) => {
+for (const breite of [320, 375, 768, 1440]) test(`nichts ragt bei ${breite} px über den Rand`, async ({ page }) => {
   await page.setViewportSize({ width: breite, height: 812 });
   await bereit(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

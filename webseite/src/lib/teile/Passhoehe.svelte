@@ -68,7 +68,8 @@
   dt { font-weight: 600; } dd { margin: 0; color: var(--tinte2); }
   .geraete .klein { max-width: 52em; }
   .gipfel { position: relative; overflow: hidden; min-height: 1180px; padding: 0 var(--rand) 28px; display: flex; flex-direction: column; justify-content: flex-end; background: linear-gradient(var(--himmel) 50%, var(--vorn) 50%); }
-  .bild { position: absolute; right: 0; bottom: 0; height: max(1180px, 45vw); aspect-ratio: 4; }
+  /* Unter 1440 px rückt das Bild nach rechts hinaus, damit die Straße neben dem Text bleibt. */
+  .bild { position: absolute; right: min(0px, 100vw - 1440px); bottom: 0; height: max(1180px, 45vw); aspect-ratio: 4; }
   .bild :is(img, svg) { position: absolute; inset: 0; width: 100%; height: 100%; }
   path { fill: none; stroke: var(--tinte); stroke-width: 3.6; stroke-linejoin: round; stroke-linecap: round; }
   circle { fill: var(--tinte); stroke: var(--himmel); stroke-width: 3; }
@@ -81,6 +82,8 @@
   footer p { margin-top: 8px; max-width: 58em; }
   @media (max-width: 760px) {
     .zwei { grid-template-columns: minmax(0, 1fr); } dl div { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 1239px) {
     /* Schmal liegt die Landschaft über dem Text statt dahinter. */
     .gipfel { min-height: 0; padding-top: 640px; background: linear-gradient(var(--himmel) 300px, var(--vorn) 300px); }
     .bild { top: 0; bottom: auto; right: -86px; height: 640px; }
