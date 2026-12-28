@@ -53,7 +53,9 @@
     zurueckGeht = w instanceof HTMLDialogElement ? !!w.querySelector('.kopf .rund') : z.seite !== 'start' || !!a.fahrt;
     blaettert = w === document.getElementById('app') && REIHE.includes(z.seite);
     const r = el?.getBoundingClientRect();
-    marke = r ? { x: r.left, y: r.top, b: r.width, h: r.height } : null;
+    // Läuft bei jedem Bild; neu gezeichnet wird nur, wenn sich etwas bewegt hat.
+    if (!r) marke = null;
+    else if (marke?.x !== r.left || marke.y !== r.top || marke.b !== r.width || marke.h !== r.height) marke = { x: r.left, y: r.top, b: r.width, h: r.height };
   }
 
   $effect(() => {

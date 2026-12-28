@@ -34,8 +34,21 @@ export function melde(text: string, fehler = false) {
   ausblenden = setTimeout(() => (z.toast = null), fehler ? 9000 : 5000);
 }
 
-function zeige(a: Ansicht) {
-  const vorher = z.a;
+/** Gibt `neu` zurück, aber mit den alten Objekten überall, wo sich nichts geändert hat.
+    Der Kern schickt viermal in der Sekunde alles; so rechnet und zeichnet die Oberfläche nur, was wirklich anders ist. */
+function behalte<T>(alt: T, neu: T): T {
+  if (Object.is(alt, neu) || !alt || !neu || typeof alt !== 'object' || typeof neu !== 'object' || Array.isArray(alt) !== Array.isArray(neu)) return neu;
+  const k = Object.keys(neu) as (keyof T)[];
+  let gleich = k.length === Object.keys(alt).length;
+  for (const x of k) {
+    neu[x] = behalte(alt[x], neu[x]);
+    gleich &&= x in alt && Object.is(alt[x], neu[x]);
+  }
+  return gleich ? alt : neu;
+}
+
+function zeige(neu: Ansicht) {
+  const vorher = z.a, a = behalte(vorher, neu)!;
   stelleSprache(a.sprache);
   z.a = a;
   // Fahrt zu Ende: direkt zur Zusammenfassung

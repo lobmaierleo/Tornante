@@ -17,7 +17,8 @@ const s = $state<{ code: Sprache }>({ code: kurz in SPRACHEN ? (kurz as Sprache)
 export const sprache = () => s.code;
 export function stelleSprache(code: Sprache) {
   s.code = code;
-  document.documentElement.lang = code;
+  // Kommt mit jeder Ansicht, also viermal in der Sekunde
+  if (document.documentElement.lang !== code) document.documentElement.lang = code;
 }
 /** Für Zahlen und Datum: die Region des Systems, wenn sie zur Sprache passt. */
 export const region = () => (navigator.language.slice(0, 2).toLowerCase() === s.code ? navigator.language : s.code);
