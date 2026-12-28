@@ -1,5 +1,5 @@
 import { browser } from './plattform/browser';
-import { mac } from './plattform/mac';
+import { desktop } from './plattform/desktop';
 import { dateiname } from './format';
 import { spiele } from './toene';
 import type { Ansicht, Ergebnis } from './typen';
@@ -22,7 +22,9 @@ class Zustand {
   anleitung = $state(false);
 }
 export const z = new Zustand();
-export const plattform = window.__TAURI__ ? mac(window.__TAURI__) : browser();
+export const plattform = window.__TAURI__ ? desktop(window.__TAURI__) : browser();
+/** Nur für Texte, die Tasten oder Einstellungen des Systems nennen. */
+export const MAC = /Mac/.test(navigator.userAgent);
 
 let ausblenden: ReturnType<typeof setTimeout>;
 export function melde(text: string, fehler = false) {

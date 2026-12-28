@@ -1,9 +1,10 @@
-//! Mac-App. Der Kern lebt in einem eigenen Faden mit Uhr und SQLite; er läuft weiter, wenn das Fenster
+//! App für Mac und Windows. Der Kern lebt in einem eigenen Faden mit Uhr und SQLite; er läuft weiter, wenn das Fenster
 //! verdeckt ist. Die Oberfläche ruft ihn über `aufruf` und bekommt jede neue Ansicht als Ereignis.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bluetooth;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
+#[cfg_attr(windows, path = "musik_windows.rs")]
 mod musik;
 mod speicher;
 
@@ -157,7 +158,15 @@ impl Laeufer {
             self.wach = Some(p.beginActivityWithOptions_reason(o, &NSString::from_str("Training läuft")));
         }
     }
-    #[cfg(not(target_os = "macos"))]
+    /// Gilt für den aufrufenden Faden, also bis zum Aufheben oder bis der Kern endet.
+    #[cfg(windows)]
+    fn bleibe_wach(&mut self, an: bool) {
+        use windows::Win32::System::Power::{SetThreadExecutionState, ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED};
+        let was = if an { ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED } else { ES_CONTINUOUS };
+        // SAFETY: ohne Voraussetzungen
+        unsafe { SetThreadExecutionState(was) };
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     fn bleibe_wach(&mut self, _: bool) {}
 
     fn starte(&mut self, zone_min: i32) -> Result<(), String> {
@@ -244,8 +253,42 @@ fn selbsttest_melde(app: AppHandle, text: String) {
     }
 }
 
+/// macOS öffnet eine App nur einmal, Windows nicht. Zwei würden um Trainer und Speicher streiten.
+/// Läuft sie schon, kommt ihr Fenster nach vorn.
+#[cfg(windows)]
+fn laeuft_schon() -> bool {
+    use windows::core::w;
+    use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+    use windows::Win32::System::Threading::CreateMutexW;
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE};
+    // SAFETY: feste, mit Null beendete Texte. Der Griff bleibt absichtlich bis zum Prozessende offen.
+    unsafe {
+        if CreateMutexW(None, false, w!("local.indoor-cycling")).is_err() || GetLastError() != ERROR_ALREADY_EXISTS {
+            return false;
+        }
+        // Die Klasse steht in tauri.windows.conf.json.
+        if let Ok(f) = FindWindowW(w!("TornanteFenster"), None) {
+            if IsIconic(f).as_bool() {
+                let _ = ShowWindow(f, SW_RESTORE);
+            }
+            let _ = SetForegroundWindow(f);
+        }
+        true
+    }
+}
+
 fn main() {
-    let app = tauri::Builder::default()
+    #[cfg(windows)]
+    if laeuft_schon() {
+        return;
+    }
+    let app = tauri::Builder::default();
+    #[cfg(windows)]
+    let app = app.register_uri_scheme_protocol(musik::SCHEMA, |_, frage| {
+        let bild = musik::bild(frage.uri().path());
+        tauri::http::Response::builder().status(if bild.is_empty() { 404 } else { 200 }).body(bild).unwrap_or_default()
+    });
+    let app = app
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let (kern, nachrichten) = channel();
@@ -253,12 +296,12 @@ fn main() {
             let an_kern = kern.clone();
             tauri::async_runtime::spawn(bluetooth::laufe(auftraege, Arc::new(move |e: Value| drop(an_kern.send(Nachricht::Aufruf(e.to_string(), None))))));
             let griff = app.handle().clone();
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", windows))]
             let musik = {
                 let an_kern = kern.clone();
                 Some(musik::starte(move |e| drop(an_kern.send(Nachricht::Aufruf(e.to_string(), None))))?)
             };
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(target_os = "macos", windows)))]
             let musik = None;
             std::thread::Builder::new().name("kern".into()).spawn(move || Laeufer::neu(griff, bt, musik).laufe(nachrichten))?;
             app.manage(Kern(kern));

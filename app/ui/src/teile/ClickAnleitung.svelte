@@ -3,10 +3,11 @@
   import type { Knopf } from '../typen';
   import { zone } from '../zonen';
   import { tu, z } from '../zustand.svelte';
-  import { LINKS, RECHTS, ZEICHEN } from './click';
+  import { LINKS, RECHTS, tasten, ZEICHEN } from './click';
   import Clickteil from './Clickteil.svelte';
   import Dialog from './Dialog.svelte';
   import Symbol from './Symbol.svelte';
+  import Taste from './Taste.svelte';
 
   const GAENGE = 21, MITTE = 11, PLAN = [0.6, 1, 0.6, 1, 0.6, 1, 0.55];
   const a = $derived(z.a!), c = $derived(a.click);
@@ -30,6 +31,8 @@
   });
   function druck(k: Knopf) {
     blitz = new Set([...blitz, k]);
+    // Beim Ausprobieren aller Tasten blättert erst das zweite A weiter.
+    if (blaettert && k === 'a' && !a.fahrt) return letzte ? zu() : geh(seite + 1);
     setTimeout(() => (blitz = new Set([...blitz].filter((x) => x !== k))), 350);
     probiert = new Set([...probiert, k]);
     const um = k === 'plus' ? 1 : k === 'minus' || k === 'b' ? -1 : 0;
@@ -41,6 +44,7 @@
   }
   const tippe = $derived(a.demo && c ? (k: Knopf) => void tu('demo_click', { knopf: k }) : undefined);
   const ruft = $derived<Knopf[]>(was !== 1 ? [] : !schwerer ? ['plus'] : !leichter ? [gesperrt && zweiteilig ? 'b' : 'minus'] : []);
+  const blaettert = $derived(tasten(c).has('a') && (was !== 2 || probiert.has('a')));
   const zu = () => (z.anleitung = false);
   let inhalt: HTMLDivElement;
   function geh(n: number) { seite = n; inhalt.closest('dialog')?.scrollTo(0, 0); }
@@ -107,6 +111,7 @@
         {/each}
       </div>
       {#if a.musik?.verbunden}<p class="klein">Beim Fahren schaltet Y für fünf Sekunden auf Spotify um: A Play und Pause, Z nächster, B voriger Titel, + und − Lautstärke. Danach schalten die Tasten wieder.</p>{/if}
+      <p class="klein">An jedem Knopf steht, welche Taste ihn drückt. Für alles andere halte mit A an und drück Z, bis der richtige Knopf markiert ist. A drückt ihn. Genauso bedienst du die Seiten vor und nach der Fahrt.</p>
     {:else}
       <p>Drück + und − und schau, was sich bewegt.</p>
       <div class="paar">
@@ -135,7 +140,7 @@
     <span class="leise">{seite + 1} von {titel.length}</span>
     {#if seite}<button class="platte" onclick={() => geh(seite - 1)}>Zurück</button>{/if}
     <!-- svelte-ignore a11y_autofocus -->
-    <button class="haupt" autofocus onclick={() => (letzte ? zu() : geh(seite + 1))}>{letzte ? 'Fertig' : 'Weiter'}</button>
+    <button class="haupt" autofocus onclick={() => (letzte ? zu() : geh(seite + 1))}>{letzte ? 'Fertig' : 'Weiter'}{#if blaettert && !a.fahrt}<Taste innen wege={[['a']]} />{/if}</button>
   </div>
 </Dialog>
 </div>

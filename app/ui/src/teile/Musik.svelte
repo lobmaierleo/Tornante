@@ -8,7 +8,7 @@
   const click = $derived(!!z.a?.click), t = $derived(m.titel);
   const bedienbar = $derived(m.lage === 'laeuft' || m.lage === 'pause' || m.lage === 'leer');
   const TEXT: Record<string, [string, string]> = {
-    fehlt: ['Spotify fehlt', 'Auf diesem Mac nicht installiert'], aus: ['Spotify ist zu', 'Zum Musikhören öffnen'],
+    fehlt: ['Spotify fehlt', 'Hier nicht installiert'], aus: ['Spotify ist zu', 'Zum Musikhören öffnen'],
     verweigert: ['Zugriff nicht erlaubt', 'Hilfe unter „Geräte“'], leer: ['Nichts ausgewählt', 'Starte in Spotify eine Playlist'],
   };
   const zeilen = $derived(t ? [t.name, t.interpret] : m.lage ? TEXT[m.lage] ?? ['Spotify', ''] : ['Spotify', 'Warte auf Antwort …']);

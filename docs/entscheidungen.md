@@ -3,10 +3,11 @@
 Warum Tornante sich so verhält, wie es sich verhält.
 
 ## Technik
-- **Eine Schnittstelle:** Der Kern bekommt Eingaben als JSON und antwortet mit Ansicht und Wirkungen (verbinden, schreiben, speichern, Ton). Browser und Mac führen nur aus. Darum verhalten sich beide gleich.
+- **Eine Schnittstelle:** Der Kern bekommt Eingaben als JSON und antwortet mit Ansicht und Wirkungen (verbinden, schreiben, speichern, Ton). Browser und App führen nur aus. Darum verhalten sich beide gleich.
 - **Kein `wasm-bindgen`:** drei eigene Funktionen genügen.
 - **Speicher:** dieselben Schlüssel-Wert-Tabellen in IndexedDB und SQLite. Messwerte werden in Stücken zu 60 Punkten gesichert.
 - **Mac:** Der Kern läuft in einem eigenen Faden und braucht das Fenster nicht. Während der Fahrt bleibt der Bildschirm an. Beim Beenden nimmt die App erst den Widerstand zurück (höchstens 4 Sekunden).
+- **Windows:** dieselbe App aus demselben Code, `app/mac` enthält beide. Eigen sind nur das Wachhalten, Spotify, der Installer und die Sperre gegen einen zweiten Start: Zwei Apps würden um Trainer und Speicher streiten. Der Installer braucht keine Adminrechte. Er ist nicht signiert, deshalb warnt Windows beim ersten Start.
 - **Name:** „Tornante“, italienisch für Kehre. Bis Version 1.1 hieß die App „Indoor Cycling“; Kennung `local.indoor-cycling`, SQLite-Datei und IndexedDB heißen weiter so. Wer die Kennung ändert, bekommt einen leeren Datenordner.
 
 ## Trainer und Sicherheit
@@ -82,15 +83,28 @@ Warum Tornante sich so verhält, wie es sich verhält.
 
 ## Zwift Cog und Click
 - **Der linke Teil und Zwifts Sperre:** Der zweiteilige Click sperrt links nach kurzer Zeit, wenn Zwift ihn nicht regelmäßig freigibt. Andere Projekte melden sich dafür mit dem Zwift-Konto als „Zwift-Spiel“ an oder starten den Click jede Minute neu. Beides bauen wir nicht: Das eine braucht das Zwift-Passwort und eine inoffizielle Schnittstelle, das andere unterbricht die Tasten für Sekunden. Stattdessen erkennt die App die Sperre, sagt es, und B rechts schaltet immer leichter.
-- **Belegung:** + schwerer, − und B leichter, Y Mitte, ↑ ↓ Steigung oder Watt, A und ← Pause, Z und → Überspringen oder neue Runde.
+- **Belegung:** + schwerer, − und B leichter, Y Mitte, ↑ ↓ Steigung oder Watt, A Pause, Z und → Überspringen oder neue Runde, ← zurück vor das Überspringen.
 - **Doppelte Meldung:** Der linke Teil reicht Tasten des rechten bis zu 200 ms später weiter. Derselbe Druck von einem anderen Teil zählt 500 ms lang nicht.
 - **Schlafen:** Während der Fahrt hält die App den Click wach und verbindet ihn nach dem Aufwachen sofort neu. Ohne Fahrt darf er nach 10 Minuten schlafen (Knopfzelle).
 - **Trainer mit Zwifts Dienst** gelten nie als Click; dort bleibt dieser Dienst ungeöffnet.
 
+## Überspringen und zurück
+- **„Zurück“ führt genau an die Stelle vor dem letzten Überspringen**, auch nach mehreren Sprüngen, Minuten später und nach einem Absturz. Der Knopf erscheint erst, wenn es etwas zurückzunehmen gibt.
+- Was dazwischen gefahren wurde, bleibt in Fahrzeit und FIT-Datei. Nur im Plan verschwindet die Linie, sonst liefe sie doppelt.
+- Im letzten Abschnitt fragt „Überspringen“ nach, denn danach ist die Fahrt zu Ende und nichts mehr zurückzunehmen.
+
+## Tasten auf dem Bildschirm
+- **Ist ein Click verbunden, steht an jedem Knopf der Fahrt seine Taste.** Gezeigt werden nur Tasten, die es gerade gibt: Ist der linke Teil gesperrt oder fehlt er, steht an „Leichter“ B statt −. Ohne Click erscheint nichts davon.
+- **Alles ohne eigene Taste** (Betriebsart, Mehr Werte, Beenden) geht in zwei Schritten: A hält an, Z öffnet die Auswahl. Jedes weitere Z springt zum nächsten dieser Knöpfe, darum steht dort „Z“, „2× Z“ und „3× Z“. So schaltet beim Fahren jede Taste weiter sofort, und niemand beendet eine Fahrt aus Versehen. In der Auswahl wirkt keine Taste aufs Rad; „Weiter“ und „Beenden“ schließen sie immer. Z in der Pause überspringt deshalb nicht mehr, → schon.
+- **Vor und nach der Fahrt und in Dialogen** wandert eine Marke: + und − wählen, A drückt, B geht zurück, Z öffnet die nächste Seite. In Rückfragen steht sie nie auf dem Löschen.
+- **Im Workout-Editor ist die Bedienung mit dem Click aus** (Wunsch des Nutzers): Dort sitzt man am Rechner. Auch Text, Zahlen und die Datei- und Gerätewahl des Browsers brauchen Maus oder Tastatur.
+- Der ältere Click hat nur + und −. Damit lässt sich schalten, aber nichts auswählen.
+
 ## Spotify
-- **Nur auf dem Mac, über die Spotify-App selbst** (Apple-Events aus Spotifys Skript-Wörterbuch). Spotifys Web-Schnittstelle könnte auch Handy und Lautsprecher steuern. Ohne Freigabe als Unternehmen sind dort aber nur fünf Nutzer je Entwickler-Kennung erlaubt; jeder andere müsste sich eine eigene anlegen.
+- **Nur in der App, über die Spotify-App selbst** (auf dem Mac Apple-Events aus Spotifys Skript-Wörterbuch, unter Windows die Mediensteuerung des Systems). Spotifys Web-Schnittstelle könnte auch Handy und Lautsprecher steuern. Ohne Freigabe als Unternehmen sind dort aber nur fünf Nutzer je Entwickler-Kennung erlaubt; jeder andere müsste sich eine eigene anlegen.
 - Die App spricht Spotify erst an, wenn der Nutzer es verbindet, und startet es nie von selbst. macOS fragt einmal um Erlaubnis. Weil die App nicht beglaubigt ist, kann die Frage nach einem Update wiederkommen.
-- Das Albumbild lädt das Fenster von Spotifys Bildservern (`i.scdn.co`, `spotifycdn.com`), sonst nichts. Andere Adressen verwirft der Kern.
+- Das Albumbild lädt das Fenster von Spotifys Bildservern (`i.scdn.co`, `spotifycdn.com`), sonst nichts. Andere Adressen verwirft der Kern. Unter Windows liefert die Mediensteuerung das Bild selbst, das Fenster lädt es dann von `huelle.localhost` aus der App.
+- Die Mediensteuerung von Windows kennt keine Lautstärke. Dort stellt die App Spotifys Regler im Lautstärkemixer.
 - **Y am Click** schaltet für fünf Sekunden nach dem letzten Druck auf Musik: A Play und Pause, Z und → nächster, B und ← voriger Titel, + − ↑ ↓ Lautstärke. So genügt der rechte Teil. Solange ist der Player umgekehrt eingefärbt und zeigt die Buchstaben. Zweimal Y heißt weiter „Mitte“. Ohne Spotify, oder wenn der Zugriff fehlt, wirkt Y wie vorher.
 - In dieser Zeit pausiert A die Musik und nicht die Fahrt. Wer aufhört zu treten, wird trotzdem entlastet.
 - Der Player steht nur auf dem Fahrbildschirm: groß in der Ecke, in kleinen Fenstern als Zeile unter der Überschrift.

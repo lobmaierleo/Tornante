@@ -36,7 +36,7 @@
 
 <footer>
   {#if !a.bluetooth && !a.demo}
-    <div class="zeile leiste"><span class="zeile"><Symbol name="warnung" class="warnung" />{plattform.art === 'mac' ? 'Bluetooth ist aus oder nicht erlaubt.' : 'Dieser Browser kann kein Bluetooth. Nutze Chrome, Edge oder die Mac-App.'}</span><button onclick={() => (z.geraeteOffen = true)}>Mehr dazu</button></div>
+    <div class="zeile leiste"><span class="zeile"><Symbol name="warnung" class="warnung" />{plattform.art === 'app' ? 'Bluetooth ist aus oder nicht erlaubt.' : 'Dieser Browser kann kein Bluetooth. Nutze Chrome, Edge oder die App.'}</span><button onclick={() => (z.geraeteOffen = true)}>Mehr dazu</button></div>
   {:else}
     <div class="zeile leiste">
       {#if a.demo}<span class="leise">Demo</span>{/if}

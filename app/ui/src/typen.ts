@@ -28,20 +28,22 @@ export interface Geraet {
 export type Knopf = 'plus' | 'minus' | 'a' | 'b' | 'y' | 'z' | 'links' | 'hoch' | 'rechts' | 'runter';
 /** Verbundener Zwift Click; `neu`: Die Anleitung wurde noch nicht gezeigt. */
 export interface Click {
+  /** In der Pause wählen die Tasten Knöpfe auf dem Bildschirm, statt zu schalten. */
+  auswahl: boolean;
   neu: boolean; zweiteilig: boolean; gedrueckt: Knopf[]; zaehler: Partial<Record<Knopf, number>>;
   teile: { id: string; seite: 'links' | 'rechts' | null; bereit: boolean; gesperrt: boolean; batterie: number | null }[];
 }
 export interface Stellwert { was: 'intensitaet' | 'leistung' | 'steigung' | 'widerstand' | 'gang'; wert: number }
 export interface Fahrt {
   name: string; workout: Workout | null; ftp: number; pausiert: null | 'nutzer' | 'trainer_getrennt' | 'steuerfehler' | 'unterbrochen' | 'wiederhergestellt' | 'stillstand';
-  zeit_s: number; titel: string; rest_s: number | null; block: number | null; position_s: number | null; spur: [number, number][] | null;
+  zeit_s: number; titel: string; rest_s: number | null; /** Es wurde übersprungen, „Zurück“ geht. */ zurueck: boolean; block: number | null; position_s: number | null; spur: [number, number][] | null;
   danach: { art: Blockart; dauer_s: number; watt: number | null; steigung: number | null } | null; text: string | null; ziel_tf: number | null; ziel_w: number | null;
   ziel_steigung: number | null; schaltung: { gang: number; gaenge: number; neutral: number } | null;
   abweichung: null | 'im_ziel' | 'zu_hoch' | 'zu_niedrig'; modus: Modus; modi: Modus[]; stellwert: Stellwert | null;
   steuert: boolean; trainer_da: boolean; runde: { nr: number; dauer_s: number; leistung: number | null }; gesamt: Kennzahlen;
   zone: number | null; watt_pro_kg: number | null; hinweise: string[];
 }
-/** Spotify auf diesem Mac; `lage` ist null, bis die erste Antwort da ist, `tasten`: Der Click steuert gerade die Musik. */
+/** Spotify auf diesem Rechner; `lage` ist null, bis die erste Antwort da ist, `tasten`: Der Click steuert gerade die Musik. */
 export interface Musik {
   verbunden: boolean; lage: null | 'fehlt' | 'aus' | 'verweigert' | 'leer' | 'pause' | 'laeuft';
   titel: { name: string; interpret: string; bild: string | null; dauer_s: number } | null; position_s: number; lautstaerke: number; tasten: boolean;
@@ -65,14 +67,14 @@ export interface Auswertung {
 export type Ton = 'vorwarnung' | 'wechsel' | 'ende';
 export interface Ergebnis { ansicht: Ansicht | null; antwort: any; fehler: string | null }
 
-/** Was sich zwischen Browser und Mac-App unterscheidet. */
+/** Was sich zwischen Browser und App unterscheidet. */
 export interface Plattform {
-  art: 'browser' | 'mac';
+  art: 'browser' | 'app';
   /** Lädt den Speicher und startet den Kern. */
   starte(empfang: { ansicht(a: Ansicht): void; ton(t: Ton): void; fehler(t: string): void }): Promise<void>;
   rufe(eingabe: object): Promise<Ergebnis>;
   stuecke(id: string): Promise<string[]>;
-  /** Geräteauswahl des Browsers; auf dem Mac sucht die App selbst. */
+  /** Geräteauswahl des Browsers; sonst sucht die App selbst. */
   waehleGeraet?(): Promise<void>;
   /** Liefert false, wenn der Nutzer abbricht. */
   speichereDatei(name: string, daten: Uint8Array): Promise<boolean>;

@@ -26,3 +26,23 @@ jobs:
           ditto -c -k --keepParent "$app" "$zip"
           shasum -a 256 "$zip" | tee "$zip.sha256"
           gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --title "Tornante ${GITHUB_REF_NAME#v}" --notes-file .github/release.md
+  windows:
+    needs: mac
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - run: npm ci && npm run build
+        working-directory: app/ui
+      - run: ../ui/node_modules/.bin/tauri build
+        working-directory: app/mac
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          exe="Tornante-${GITHUB_REF_NAME#v}-windows.exe"
+          cp app/target/release/bundle/nsis/*-setup.exe "$exe"
+          sha256sum "$exe" | tee "$exe.sha256"
+          gh release upload "$GITHUB_REF_NAME" "$exe" "$exe.sha256"

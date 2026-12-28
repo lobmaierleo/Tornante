@@ -1,4 +1,4 @@
-"""Listet alle ausgelieferten Abhängigkeiten mit Lizenz (Ziel macOS und WebAssembly) nach docs/abhaengigkeiten.md
+"""Listet alle ausgelieferten Abhängigkeiten mit Lizenz (Ziel macOS, Windows und WebAssembly) nach docs/abhaengigkeiten.md
 und sammelt ihre Lizenztexte in ui/public/lizenzen.txt.
 Aufruf in app/: python3 pruefung/lizenzen.py. Endet mit Fehler, wenn eine Lizenz nicht freigegeben ist."""
 import json, subprocess, re, collections, pathlib, sys
@@ -12,7 +12,7 @@ def frei(a):
     while (m := re.search(r"\(([^()]*)\)", a)): a = a[:m.start()] + ("MIT" if oder(m[1]) else "UNFREI") + a[m.end():]
     return oder(a)
 
-md = json.loads(subprocess.check_output(["cargo", "metadata", "--format-version", "1", "--filter-platform", "aarch64-apple-darwin"]))
+md = json.loads(subprocess.check_output(["cargo", "metadata", "--format-version", "1", "--filter-platform", "aarch64-apple-darwin", "--filter-platform", "x86_64-pc-windows-msvc"]))
 pakete = {p["id"]: p for p in md["packages"]}
 knoten = {n["id"]: n for n in md["resolve"]["nodes"]}
 def huelle(name):
@@ -41,7 +41,7 @@ aus = ["# Abhängigkeiten und Lizenzen", "", "Erzeugt mit `python3 pruefung/lize
 "- **MPL-2.0:** gilt nur für die Dateien dieser Pakete. Sie sind unverändert; bei Weitergabe muss stehen, wo ihr Quelltext liegt (crates.io).",
 "- **OFL-1.1 (Schrift Archivo):** darf mitgeliefert, aber nicht allein verkauft werden; Lizenztext beilegen.", "- **SQLite** (in `libsqlite3-sys` enthalten) ist gemeinfrei.", "",
 "Das ist eine technische Durchsicht der angegebenen Lizenzen, keine Rechtsberatung.", "",
-"## Oberfläche (Browser und Mac)", "", "| Paket | Version | Lizenz |", "|---|---|---|", *[f"| {a} | {b} | {c} |" for a, b, c in npm], "",
+"## Oberfläche (Browser und App)", "", "| Paket | Version | Lizenz |", "|---|---|---|", *[f"| {a} | {b} | {c} |" for a, b, c in npm], "",
 "## Direkt verwendete Rust-Pakete", "", "| Paket | Version | Lizenz | Browser |", "|---|---|---|---|"]
 aus += [f"| {pakete[i]['name']} | {pakete[i]['version']} | {pakete[i]['license']} | {'ja' if i in web else ''} |" for i in sorted(mac | web, key=lambda i: pakete[i]["name"]) if pakete[i]["name"] in direkt]
 aus += ["", f"## Alle {len(mac | web)} Rust-Pakete nach Lizenz", ""]
@@ -66,5 +66,5 @@ sammlung = ["Tornante steht unter der GNU AGPL 3.0: https://github.com/lobmaierl
 sammlung += [", ".join(sorted(set(n))) + "\n" + "-" * 80 + "\n" + t for t, n in sorted(texte.items(), key=lambda x: x[1][0])]
 pathlib.Path("ui/public/lizenzen.txt").write_text(linie.join(sammlung) + "\n")
 print(len(texte), "Lizenztexte,", len(ohne), "Pakete ohne eigene Datei")
-print(len(mac), "Mac,", len(web), "Browser;", {l: len(v) for l, v in gruppen.items()})
+print(len(mac), "App (Mac und Windows),", len(web), "Browser;", {l: len(v) for l, v in gruppen.items()})
 if schlecht: print("NICHT FREIGEGEBEN:", schlecht); sys.exit(1)

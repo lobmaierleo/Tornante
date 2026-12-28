@@ -159,20 +159,28 @@ pub fn umriss(p: &[Punkt], n: usize) -> Vec<u16> {
     p.chunks(p.len().div_ceil(n.max(1)).max(1)).map(|c| mittel(c.iter().filter_map(|p| p.1).map(f64::from)).unwrap_or(0.0).round() as u16).collect()
 }
 
+/// Ein Stück der Fahrt, das ohne Sprung durch den Plan lief: Punkte `von..bis`, beginnend bei Sekunde `plan_s` im Plan.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Weg {
+    pub von: u32,
+    /// `None`, solange das Stück noch läuft.
+    pub bis: Option<u32>,
+    pub plan_s: u32,
+}
+
 /// Gefahrene Leistung entlang des Plans als (Sekunde im Plan, Watt), höchstens etwa `n` Werte.
-/// `runden[i]` ist der erste Punkt im Abschnitt i; nach dem Überspringen entsteht im Plan eine Lücke.
-pub fn spur(p: &[Punkt], runden: &[u32], dauern: &[u32], n: u32) -> Vec<(u32, u16)> {
-    let breite = dauern.iter().sum::<u32>().div_ceil(n.max(1)).max(1);
-    let (mut v, mut ab): (Vec<(u32, u16)>, u32) = (vec![], 0);
-    for (i, dauer) in dauern.iter().enumerate() {
-        let Some(von) = runden.get(i).map(|r| (*r as usize).min(p.len())) else { break };
-        let bis = runden.get(i + 1).map_or(p.len(), |r| (*r as usize).clamp(von, p.len()));
+/// Nach dem Überspringen entsteht im Plan eine Lücke.
+pub fn spur(p: &[Punkt], wege: &[Weg], dauer: u32, n: u32) -> Vec<(u32, u16)> {
+    let breite = dauer.div_ceil(n.max(1)).max(1);
+    let mut v = vec![];
+    for w in wege {
+        let von = (w.von as usize).min(p.len());
+        let bis = w.bis.map_or(p.len(), |b| (b as usize).clamp(von, p.len()));
         for (k, teil) in p[von..bis].chunks(breite as usize).enumerate() {
-            if let Some(w) = mittel(teil.iter().filter_map(|p| p.1).map(f64::from)) {
-                v.push(((ab + k as u32 * breite + teil.len() as u32 / 2).min(ab + dauer), w.round() as u16));
+            if let Some(l) = mittel(teil.iter().filter_map(|p| p.1).map(f64::from)) {
+                v.push(((w.plan_s + k as u32 * breite + teil.len() as u32 / 2).min(dauer), l.round() as u16));
             }
         }
-        ab += dauer;
     }
     v
 }
@@ -211,10 +219,11 @@ mod tests {
     fn spur_folgt_dem_plan() {
         let p: Vec<_> = (0..50).map(|i| Punkt(i, (i != 45).then_some(if i < 30 { 100 } else { 200 }), None, None, None, None, Zusatz::default())).collect();
         // 60 s Plan, nach 30 s übersprungen: Der zweite Abschnitt beginnt bei Sekunde 60.
-        let s = spur(&p, &[0, 30], &[60, 60, 60], 18);
+        let wege = [Weg { von: 0, bis: Some(30), plan_s: 0 }, Weg { von: 30, bis: None, plan_s: 60 }];
+        let s = spur(&p, &wege, 180, 18);
         assert_eq!(s, [(5, 100), (15, 100), (25, 100), (65, 200), (75, 200)]);
-        assert_eq!(spur(&p, &[0, 30], &[60, 60, 60], 180).len(), 49);
-        assert!(spur(&[], &[0], &[60], 10).is_empty());
+        assert_eq!(spur(&p, &wege, 180, 180).len(), 49);
+        assert!(spur(&[], &wege, 60, 10).is_empty());
     }
     #[test]
     fn zonen() {
