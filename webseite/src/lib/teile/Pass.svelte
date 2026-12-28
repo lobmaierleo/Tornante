@@ -16,11 +16,12 @@
     function vermesse() {
       const fb = buehne.clientWidth, fh = buehne.clientHeight, s = Math.max(fb / B, fh / 1000), oben = strecke.getBoundingClientRect().top + scrollY;
       hoch = fh / s; breit = fb / s;
+      const tafel = fb > 760 ? 0.27 : 0.34; // schmal liegt die freie Fläche zwischen Text und Karte tiefer
       const mitte = (e: Element) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2 + scrollY - fh / 2; };
       const ende = oben + strecke.clientHeight - fh;
       marken = [
         { bei: oben, anteil: 0.03, x: 1130, y: H },
-        ...kehren.map((k, i) => ({ bei: mitte(strecke.querySelector(`[data-kehre="${i + 1}"]`)!), anteil: anteilVon(strasse, k), x: strasse[k][0], y: strasse[k][1] - hoch * 0.27 })),
+        ...kehren.map((k, i) => ({ bei: mitte(strecke.querySelector(`[data-kehre="${i + 1}"]`)!), anteil: anteilVon(strasse, k), x: strasse[k][0], y: strasse[k][1] - hoch * tafel })),
         { bei: ende - fh * 0.75, anteil: 1, x: gipfel[0], y: gipfel[1] - hoch * 0.5 },
         { bei: ende, anteil: 1, x: gipfel[0], y: 0 },
       ];

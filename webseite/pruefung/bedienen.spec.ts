@@ -93,6 +93,20 @@ test('Tasten und Griffe sind am Handy groß genug und liegen im Bild', async ({ 
   }
 });
 
+test('auch der kleinste Block lässt sich am Handy greifen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 }); await bereit(page);
+  await page.locator('.zeichnung').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  for (const n of [1, 3, 5]) for (const griff of [watt(page, n), dauer(page, n)]) { await griff.focus(); await page.keyboard.press('Home'); }
+  for (const n of [1, 3, 5]) {
+    await watt(page, n).focus(); await page.keyboard.press('Home');
+    for (const griff of [watt(page, n), dauer(page, n)]) {
+      const k = (await griff.boundingBox())!;
+      expect(Math.min(k.width, k.height)).toBeGreaterThanOrEqual(24);
+      expect(await griff.evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true);
+    }
+  }
+});
+
 test.describe('mit dem Finger', () => {
   test.use({ viewport: devices['Pixel 7'].viewport, hasTouch: true, isMobile: true });
   test.skip(({ browserName }) => browserName !== 'chromium', 'Wischen lässt sich nur in Chrome nachstellen.');

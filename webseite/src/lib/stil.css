@@ -25,6 +25,12 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .reihe { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .leise { color: var(--tinte2); }
 .klein { font-size: clamp(16px, 1.25vw, 18px); color: var(--tinte2); }
+/* Kleiner Text über dem Bild liegt in einer Nebelbank vom linken Rand her, sonst reicht der Kontrast über Wald und Wiese nicht. */
+.nebel { position: relative; z-index: 0; width: fit-content; }
+.nebel::before { content: ''; position: absolute; z-index: -1; inset: -110px -260px -70px calc(var(--rand) * -1); background: var(--himmel); opacity: .88; pointer-events: none;
+  mask: linear-gradient(90deg, #000 calc(100% - 250px), transparent), linear-gradient(transparent, #000 100px, #000 calc(100% - 64px), transparent); mask-composite: intersect; }
+:is(h1, h2):has(+ .nebel), .nebel + .reihe { position: relative; z-index: 1; }
+@media (max-width: 760px) { .nebel { width: auto; } .nebel::before { right: calc(var(--rand) * -1); mask: linear-gradient(transparent, #000 100px, #000 calc(100% - 64px), transparent); } }
 .flaeche { background: var(--platte); border-radius: 14px; }
 .nurvorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (hover: hover) { .knopf:hover { background: var(--druck); } .haupt:hover { background: color-mix(in srgb, var(--tinte) 86%, var(--gegen)); } .verweis:hover { text-decoration-thickness: 3px; } }

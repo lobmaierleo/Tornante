@@ -29,7 +29,7 @@
   </header>
   <div class="text">
     <h1>Aufsteigen. <br />Losfahren.</h1>
-    <p>Tornante ist die einfache Trainings-App für deinen Smarttrainer. Am Mac und im Browser, ohne Konto.</p>
+    <p class="nebel">Tornante ist die einfache Trainings-App für deinen Smarttrainer. Am Mac und im Browser, ohne Konto.</p>
     <div class="reihe"><a class="knopf mac" href={DOWNLOAD}>Für den Mac laden</a><a class="knopf demo" href={DEMO}>Demo ausprobieren</a></div>
   </div>
   <div class="fahrt" bind:this={plan}>

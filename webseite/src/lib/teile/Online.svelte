@@ -9,8 +9,9 @@
     laeuft = true; antwort = null;
     try {
       const r = await fetch(formular.action, { method: 'POST', headers: { accept: 'application/json' }, body: new FormData(formular) });
-      antwort = { gut: r.ok, text: ((await r.json()) as { text: string }).text };
-      if (r.ok) formular.reset();
+      const { text } = (await r.json().catch(() => ({}))) as { text?: string };
+      antwort = text ? { gut: r.ok, text } : { gut: false, text: 'Das hat gerade nicht geklappt. Versuch es bitte in ein paar Minuten noch einmal.' };
+      if (antwort.gut) formular.reset();
     } catch { antwort = { gut: false, text: 'Keine Verbindung. Versuch es bitte noch einmal.' }; }
     laeuft = false;
   }
@@ -20,7 +21,7 @@
   <label for="email">E-Mail-Adresse</label>
   <div class="zeile">
     <input id="email" name="email" type="email" autocomplete="email" required maxlength="254" aria-describedby="wofuer antwort" />
-    <button class="knopf haupt" disabled={laeuft}>{laeuft ? 'Einen Moment' : 'Eintragen'}</button>
+    <button class="knopf haupt" aria-disabled={laeuft}>{laeuft ? 'Einen Moment' : 'Eintragen'}</button>
   </div>
   <label class="falle" aria-hidden="true">Dieses Feld leer lassen <input name="falle" tabindex="-1" autocomplete="off" /></label>
   <p id="antwort" role="status" class={{ fehler: antwort && !antwort.gut }}>{antwort?.text ?? ''}</p>
@@ -33,7 +34,7 @@
   .zeile { display: flex; gap: 12px; }
   input { flex: 1; min-width: 0; min-height: 62px; padding: 0 18px; border: 2px solid var(--tinte2); border-radius: 10px; background: var(--platte); color: var(--tinte); font: inherit; }
   .falle { position: absolute; left: -9999px; }
-  button:disabled { opacity: .6; cursor: default; }
+  button[aria-disabled='true'] { opacity: .6; cursor: default; }
   #antwort { min-height: 1.42em; margin-top: 10px; font-weight: 600; }
   .fehler { color: var(--rot); }
   .klein { color: var(--tinte); max-width: 27em; }

@@ -36,6 +36,21 @@ test.describe('Anmeldung', () => {
     await expect(page.getByText('Die Anmeldung ist noch nicht eingerichtet.')).toBeVisible();
     await expect(page.getByLabel('E-Mail-Adresse')).toHaveValue('rad@tornante.test');
   });
+  test('nach einem Fehler bleibt der Tastaturfokus am Knopf', async ({ page }) => {
+    await page.route('**/anmelden', async (r) => { await new Promise((f) => setTimeout(f, 200)); await r.fulfill({ status: 502, json: { text: 'Das hat gerade nicht geklappt.' } }); });
+    await page.goto('/'); await page.waitForLoadState('networkidle');
+    await page.getByLabel('E-Mail-Adresse').fill('rad@tornante.test');
+    await page.locator('form button').focus(); await page.keyboard.press('Enter');
+    await expect(page.getByText('Das hat gerade nicht geklappt.')).toBeVisible();
+    await expect(page.locator('form button')).toBeFocused();
+  });
+  test('eine Fehlerseite vom Server heißt nicht „Keine Verbindung“', async ({ page }) => {
+    await page.route('**/anmelden', (r) => r.fulfill({ status: 504, contentType: 'text/html', body: '<h1>504</h1>' }));
+    await page.goto('/'); await page.waitForLoadState('networkidle');
+    await page.getByLabel('E-Mail-Adresse').fill('rad@tornante.test');
+    await page.locator('form button').click();
+    await expect(page.locator('#antwort')).toHaveText('Das hat gerade nicht geklappt. Versuch es bitte in ein paar Minuten noch einmal.');
+  });
   test.describe('ohne JavaScript', () => {
     test.use({ javaScriptEnabled: false });
     test('führt das Formular auf eine Antwortseite', async ({ page }) => {
@@ -44,6 +59,7 @@ test.describe('Anmeldung', () => {
       await page.getByRole('button', { name: 'Eintragen' }).click();
       await expect(page).toHaveURL(/\/anmelden\/fehler$/);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Das hat nicht geklappt.');
+      await expect(page.getByText('Geh zurück')).toBeVisible();
     });
   });
 });

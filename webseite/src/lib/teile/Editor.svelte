@@ -65,9 +65,10 @@
   .griff { position: absolute; display: grid; place-items: center; touch-action: none; }
   .griff:focus-visible { outline: none; }
   .griff:focus-visible i { outline: 3px solid var(--tinte); outline-offset: 3px; }
-  .oben { inset: -18px 0 auto 0; height: 40px; cursor: ns-resize; }
+  /* Auch ein Block von 30 Sekunden bleibt greifbar. */
+  .oben { top: -18px; left: 50%; width: max(100%, 28px); height: 40px; transform: translateX(-50%); cursor: ns-resize; }
   .oben i { width: 24px; height: 24px; border-radius: 50%; }
-  .rechts { inset: 30px -13px 0 auto; width: 28px; cursor: ew-resize; }
+  .rechts { top: 30px; right: -13px; width: 28px; height: max(100% - 30px, 28px); cursor: ew-resize; }
   .rechts i { width: 11px; height: 50px; max-height: 70%; border-radius: 6px; }
   .griff i { background: var(--platte); border: 3px solid var(--tinte); opacity: 0; }
   .oben i, .wahl .griff i, .griff:focus-visible i { opacity: 1; }

@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { FRIST, melde } from './anmeldung.server.ts';
+import { FRIST, melde, pruefeEinrichtung } from './anmeldung.server.ts';
 
 const UMGEBUNG = { schluessel: 'pruef', liste: '3', vorlage: '7', ziel: 'https://tornante.test/anmelden/bestaetigt' };
 const antwort = (status: number, koerper: unknown = {}) => vi.fn<typeof fetch>(async () => new Response(JSON.stringify(koerper), { status }));
@@ -41,5 +41,16 @@ describe('wenn Brevo ausfällt', () => {
     const hole = antwort(201);
     await melde({ email: 'rad@tornante.test', falle: '' }, UMGEBUNG, hole);
     expect(hole.mock.calls[0][1]!.signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
+describe('Einrichtung', () => {
+  const VOLL = { schluessel: 'pruef', liste: '3', vorlage: '7' };
+  test('ohne Brevo-Angaben wird kein Anmeldefeld veröffentlicht', () => {
+    for (const k of ['schluessel', 'liste', 'vorlage']) expect(() => pruefeEinrichtung(true, { ...VOLL, [k]: undefined }, 'production')).toThrow(/BREVO/);
+    expect(() => pruefeEinrichtung(true, { ...VOLL, liste: 'Online' }, 'production')).toThrow(/BREVO/);
+  });
+  test('vollständig, ohne Feld oder in der Vorschau geht der Bau durch', () => {
+    pruefeEinrichtung(true, VOLL, 'production'); pruefeEinrichtung(false, {}, 'production'); pruefeEinrichtung(true, {}, 'preview');
   });
 });

@@ -23,3 +23,8 @@ export async function melde({ email, falle }: { email: string; falle: string }, 
     return code?.startsWith('duplicate_') ? FERTIG : AUSFALL;
   } catch { return AUSFALL; }
 }
+
+/** Bricht den Bau ab, wenn das Feld öffentlich erscheinen würde, Brevo aber noch nicht eingerichtet ist. */
+export function pruefeEinrichtung(sichtbar: boolean, { schluessel, liste, vorlage }: Omit<Umgebung, 'ziel'>, umgebung?: string) {
+  if (sichtbar && umgebung === 'production' && !(schluessel && Number(liste) > 0 && Number(vorlage) > 0)) throw new Error('Für die Anmeldung fehlen BREVO_SCHLUESSEL oder die Nummern in BREVO_LISTE und BREVO_VORLAGE.');
+}

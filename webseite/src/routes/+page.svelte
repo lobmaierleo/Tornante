@@ -33,16 +33,16 @@
     <div class="weg">
       <Tal />
       <section class="kehre" id="editor" data-kehre="1">
-        <div class="kopf"><h2>Zieh dir dein Workout.</h2><p>Höher heißt mehr Watt, breiter heißt länger.</p></div>
+        <div class="kopf"><h2>Zieh dir dein Workout.</h2><p class="nebel">Höher heißt mehr Watt, breiter heißt länger.</p></div>
         <Editor />
         <p class="danach"><a class="verweis" href={DEMO}>Im vollen Editor weitermachen</a></p>
       </section>
       <section class="kehre" id="click" data-kehre="2">
-        <div class="kopf"><h2>Schalten, ohne Zwift.</h2><p>Click verbinden, 21 Gänge fahren. Drück ruhig.</p></div>
+        <div class="kopf"><h2>Schalten, ohne Zwift.</h2><p class="nebel">Click verbinden, 21 Gänge fahren. Drück ruhig.</p></div>
         <Click />
       </section>
       <section class="kehre" id="musik" data-kehre="3">
-        <div class="kopf"><h2>Deine Musik, am Lenker.</h2><p>Y drücken, und der Click steuert Spotify.</p></div>
+        <div class="kopf"><h2>Deine Musik, am Lenker.</h2><p class="nebel">Y drücken, und der Click steuert Spotify.</p></div>
         <Musik hinweis={`${MIT_SPOTIFY ? '' : 'Kommt mit der nächsten Version. '}Mit der Mac-App und dem zweiteiligen Click, der ältere hat nur + und −. Hier ist es nur nachgespielt.`} />
       </section>
       <section class="kehre" id="absicherung" data-kehre="4">
