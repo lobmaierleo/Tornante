@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { DEMO, DOWNLOAD } from '../angaben.ts';
+  import { DEMO, MAC, WINDOWS } from '../angaben.ts';
   import { BLOECKE, DAUER, SCHRITT, WERTE, blockBei } from '../fahrbild.ts';
 
   const START = 39.4, SPITZE = 300;
@@ -29,8 +29,8 @@
   </header>
   <div class="text">
     <h1>Aufsteigen. <br />Losfahren.</h1>
-    <p class="nebel">Tornante ist die einfache Trainings-App für deinen Smarttrainer. Am Mac und im Browser, ohne Konto.</p>
-    <div class="reihe"><a class="knopf mac" href={DOWNLOAD}>Für den Mac laden</a><a class="knopf demo" href={DEMO}>Demo ausprobieren</a></div>
+    <p class="nebel">Tornante ist die einfache Trainings-App für deinen Smarttrainer. Für Mac, Windows und Browser, ohne Konto.</p>
+    <div class="reihe"><a class="knopf mac" href={MAC}>Für den Mac laden</a><a class="knopf" href={WINDOWS}>Für Windows laden</a><a class="knopf demo" href={DEMO}>Demo ausprobieren</a></div>
   </div>
   <div class="fahrt" bind:this={plan}>
     <div class="jetzt" aria-hidden="true"><b>{watt}<small> W</small></b><span>Ziel {ziel} W{Math.abs(watt - ziel) <= 12 ? ', im Ziel' : ''}</span></div>

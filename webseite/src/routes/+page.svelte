@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DEMO, MIT_SPOTIFY } from '#lib/angaben.ts';
+  import { DEMO } from '#lib/angaben.ts';
   import Absicherung from '#lib/teile/Absicherung.svelte';
   import Click from '#lib/teile/Click.svelte';
   import Editor from '#lib/teile/Editor.svelte';
@@ -8,7 +8,7 @@
   import Passhoehe from '#lib/teile/Passhoehe.svelte';
   import Tal from '#lib/teile/Tal.svelte';
   let { data } = $props();
-  const beschreibung = 'Die einfache Trainings-App für deinen Smarttrainer. Workouts ziehen, mit dem Zwift Click schalten, am Mac und im Browser, ohne Konto.';
+  const beschreibung = 'Die einfache Trainings-App für deinen Smarttrainer. Workouts ziehen, mit dem Zwift Click schalten, für Mac, Windows und Browser, ohne Konto.';
 </script>
 
 <svelte:head>
@@ -42,8 +42,8 @@
         <Click />
       </section>
       <section class="kehre" id="musik" data-kehre="3">
-        <div class="kopf"><h2>Deine Musik, am Lenker.</h2><p class="nebel">Y drücken, und der Click steuert Spotify.</p></div>
-        <Musik hinweis={`${MIT_SPOTIFY ? '' : 'Kommt mit der nächsten Version. '}Mit der Mac-App und dem zweiteiligen Click, der ältere hat nur + und −. Hier ist es nur nachgespielt.`} />
+        <div class="kopf"><h2>Deine Musik, am Lenker.</h2><p class="nebel">Y hält sie an, Z holt den nächsten Titel.</p></div>
+        <Musik />
       </section>
       <section class="kehre" id="absicherung" data-kehre="4">
         <div class="kopf"><h2>Und wenn etwas schiefgeht?</h2></div>

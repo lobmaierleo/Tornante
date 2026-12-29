@@ -2,7 +2,7 @@
   // Oben angekommen: erst Himmel mit dem Download, darunter der Blick zurück auf die gefahrene Straße.
   import { asset, resolve } from '$app/paths';
   import { PUBLIC_ANMELDUNG } from '$app/env/public';
-  import { APP, BERICHT, DEMO, DOWNLOAD, GERAETE, QUELLE } from '../angaben.ts';
+  import { APP, BERICHT, DEMO, GERAETE, MAC, QUELLE, WINDOWS } from '../angaben.ts';
   import pass from '../pass.json' with { type: 'json' };
   import Online from './Online.svelte';
   const ende = pass.gipfel[pass.gipfel.length - 1];
@@ -10,17 +10,29 @@
 
 <section id="laden">
   <h2>Laden und losfahren.</h2>
-  <div class="zwei">
+  <p class="sprachen">Auf Deutsch, Englisch, Französisch, Italienisch und Spanisch. Tornante richtet sich nach deinem System.</p>
+  <div class="wege">
     <div>
       <h3>Mac</h3>
       <p>Ab macOS 13, unter 10 MB.</p>
-      <a class="knopf haupt" href={DOWNLOAD}>Für den Mac laden</a>
+      <a class="knopf haupt" href={MAC}>Für den Mac laden</a>
       <h4>Beim ersten Start</h4>
       <ol>
         <li>Entpacken und in den Ordner „Programme“ legen.</li>
         <li>Öffnen. macOS blockiert den ersten Start, weil die App nicht von Apple beglaubigt ist.</li>
         <li>Unter Systemeinstellungen, Datenschutz & Sicherheit auf „Dennoch öffnen“ klicken.</li>
       </ol>
+    </div>
+    <div>
+      <h3>Windows</h3>
+      <p>Für 64-Bit-Windows, unter 10 MB.</p>
+      <a class="knopf haupt" href={WINDOWS}>Für Windows laden</a>
+      <h4>Beim ersten Start</h4>
+      <ol>
+        <li>Den Installer öffnen. Windows warnt davor, weil er nicht signiert ist.</li>
+        <li>„Weitere Informationen“ und dann „Trotzdem ausführen“ wählen.</li>
+      </ol>
+      <p class="klein">Die Windows-App ist neu und bisher nur mit simulierten Geräten geprüft.</p>
     </div>
     <div>
       <h3>Browser</h3>
@@ -32,7 +44,7 @@
   <div class="geraete">
     <h3>Geräte</h3>
     <dl>{#each GERAETE as [geraet, wie]}<div><dt>{geraet}</dt><dd>{wie}</dd></div>{/each}</dl>
-    <p class="klein">Tornante ist jung. Ganze Fahrten mit simulierten Geräten werden automatisch geprüft, samt Ausfällen und Abstürzen. Noch nicht an echten Geräten bestätigt sind das Gefühl der virtuellen Gänge, Zwift Click, Tacx, ältere Wahoo-Trainer, CORE und die Spotify-Steuerung. Hast du eines davon? <a href={BERICHT}>Dein Bericht</a> hilft sehr.</p>
+    <p class="klein">Tornante ist jung. Ganze Fahrten mit simulierten Geräten werden automatisch geprüft, samt Ausfällen und Abstürzen. An echten Geräten gefahren ist bisher nur die Mac-App: mit einem Trainer von Van Rysel, Garmin Rally, HRM 600 und dem zweiteiligen Zwift Click. Noch nicht bestätigt sind das Gefühl der virtuellen Gänge, der ältere Click, Tacx, ältere Wahoo-Trainer, OpenBikeControl und CORE. Hast du eines davon? <a href={BERICHT}>Dein Bericht</a> hilft sehr.</p>
   </div>
 </section>
 
@@ -55,9 +67,10 @@
 <style>
   /* Ragt in den leeren Himmel über dem Pass, damit kein ganzer Bildschirm leer bleibt. */
   #laden { position: relative; margin-top: -50vh; background: linear-gradient(transparent, var(--himmel) 50vh); padding: clamp(40px, 9vh, 96px) var(--rand) 0; }
-  .zwei { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 44px clamp(40px, 6.6vw, 110px); margin-top: clamp(28px, 5vh, 52px); }
-  .zwei p { margin: 8px 0 22px; color: var(--tinte2); }
-  .zwei .klein { margin: 34px 0 0; }
+  .sprachen { margin-top: 18px; max-width: 34em; color: var(--tinte2); }
+  .wege { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 44px clamp(32px, 4.4vw, 76px); margin-top: clamp(28px, 5vh, 52px); }
+  .wege p { margin: 8px 0 22px; color: var(--tinte2); }
+  .wege .klein { margin: 34px 0 0; }
   .reihe { gap: 12px 26px; }
   h4 { margin-top: 32px; font-size: 1em; font-weight: 650; }
   ol { margin-top: 8px; padding-left: 1.2em; color: var(--tinte2); }
@@ -81,7 +94,7 @@
   nav a { padding: 8px 0; text-underline-offset: 5px; }
   footer p { margin-top: 8px; max-width: 58em; }
   @media (max-width: 760px) {
-    .zwei { grid-template-columns: minmax(0, 1fr); } dl div { grid-template-columns: minmax(0, 1fr); }
+    dl div { grid-template-columns: minmax(0, 1fr); }
   }
   @media (max-width: 1239px) {
     /* Schmal liegt die Landschaft über dem Text statt dahinter. */

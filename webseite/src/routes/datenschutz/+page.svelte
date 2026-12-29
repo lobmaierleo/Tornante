@@ -12,7 +12,7 @@
   <p>Wir verwenden deine E-Mail-Adresse nur, um dir zur Online-Version zu schreiben. Du bekommst zuerst eine Mail, in der du die Eintragung bestätigst. Grundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du kannst sie jederzeit widerrufen, über den Abmeldelink in jeder Mail oder mit einer Nachricht an uns. Danach löschen wir deine Adresse.</p>
   <p>Den Versand übernimmt Brevo (Sendinblue SAS, Frankreich) in unserem Auftrag. Brevo speichert dafür deine Adresse sowie Zeitpunkt und Nachweis der Bestätigung.</p>
   <h2>In der App</h2>
-  <p>Tornante selbst hat kein Konto und keinen Server. Deine Fahrten bleiben auf deinem Gerät. Die Browser-Version und der Download liegen bei GitHub; für den Besuch dort gelten die Hinweise von GitHub. Verbindest du in der Mac-App Spotify, kommen die Albumbilder von Spotify.</p>
+  <p>Tornante selbst hat kein Konto und keinen Server. Deine Fahrten bleiben auf deinem Gerät. Die Browser-Version und der Download liegen bei GitHub; für den Besuch dort gelten die Hinweise von GitHub. Verbindest du in der Mac-App die Musik und läuft gerade Spotify, kommen die Albumbilder von Spotify.</p>
   <h2>Deine Rechte</h2>
   <p>Du kannst Auskunft über deine Daten verlangen, sie berichtigen, löschen oder übertragen lassen, ihre Verarbeitung einschränken und ihr widersprechen. Schreib uns dafür an die Adresse oben. Du kannst dich außerdem bei einer Datenschutzbehörde beschweren.</p>
 </Textseite>

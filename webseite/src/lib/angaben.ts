@@ -1,10 +1,9 @@
 // Alles, was sich mit einer neuen Version der App ändert, steht hier.
-export const VERSION: string = '1.2.0';
-/** Spotify steckt erst in der Version nach 1.2.0. Bis dahin sagt die Seite das dazu. */
-export const MIT_SPOTIFY = VERSION !== '1.2.0';
-export const QUELLE = 'https://github.com/lobmaierleo/tornante';
-export const DOWNLOAD = `${QUELLE}/releases/download/v${VERSION}/Tornante-${VERSION}-mac.zip`;
-export const APP = 'https://lobmaierleo.github.io/tornante/';
+export const VERSION = '1.5.0';
+export const QUELLE = 'https://github.com/lobmaierleo/Tornante';
+const DATEI = `${QUELLE}/releases/download/v${VERSION}/Tornante-${VERSION}`;
+export const MAC = `${DATEI}-mac.zip`, WINDOWS = `${DATEI}-windows.exe`;
+export const APP = 'https://lobmaierleo.github.io/Tornante/';
 export const DEMO = `${APP}?demo&tempo=20`;
 export const BERICHT = `${QUELLE}/issues/new/choose`;
 /** Aus der Tabelle in README.md */

@@ -2,19 +2,19 @@
   import { ANFANG, GAENGE, druck, type Taste } from '../click.ts';
   import Clickteil from './Clickteil.svelte';
   let s = $state(ANFANG), gedrueckt = $state(false);
-  function drueck(t: Taste) { s = druck(s, t, 0); gedrueckt = true; }
+  function drueck(t: Taste) { s = druck(s, t); gedrueckt = true; }
 </script>
 
 <div class="ausschnitt"><svg class="lenker" viewBox="64 14 732 278">
   <path class="rohr" d="M120 276 C70 262 74 190 118 160 C150 138 176 128 220 128 H640 C684 128 710 138 742 160 C786 190 790 262 740 276" /><rect class="vorbau" x="396" y="104" width="68" height="48" rx="14" />
   <g transform="translate(212 24)"><Clickteil teil="links" bedienbar={['minus']} {drueck} /></g>
-  <g transform="translate(488 24)"><Clickteil teil="rechts" bedienbar={['plus', 'b']} ruft={gedrueckt ? undefined : 'plus'} {drueck} /></g>
+  <g transform="translate(488 24)"><Clickteil teil="rechts" bedienbar={['plus']} ruft={gedrueckt ? undefined : 'plus'} {drueck} /></g>
 </svg></div>
 <div class="flaeche gang">
   <strong aria-live="polite">Gang {s.gang}</strong>
   <div class="stufen" aria-hidden="true">{#each { length: GAENGE } as _, i}<i class={{ aktiv: i + 1 === s.gang }} style:height="{22 + i * 3.9}%"></i>{/each}</div>
   <span class="leise">von {GAENGE}</span>
-  <p class="klein">Gänge gibt es beim freien Fahren und an Anstiegen. Bei Intervallen nach Watt ändern + und − das Workout um 5 %. Der linke Teil des neueren Click kann gesperrt sein, dann schaltet B rechts leichter.</p>
+  <p class="klein">Gänge gibt es beim freien Fahren und an Anstiegen. Bei Intervallen nach Watt ändern + und − das Workout um 5 %. Der linke Teil des neueren Click sperrt sich ohne Zwift nach einer Weile. Die App merkt das, dann schaltet B rechts leichter.</p>
 </div>
 
 <style>

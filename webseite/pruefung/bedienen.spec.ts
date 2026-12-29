@@ -43,25 +43,22 @@ test.describe('Editor', () => {
 });
 
 test.describe('Click', () => {
-  test('+ schaltet in Gang 12, − und B zurück', async ({ page }) => {
+  test('+ schaltet in Gang 12, − zurück', async ({ page }) => {
     await bereit(page);
     const k = page.locator('#click');
     await k.getByRole('button', { name: 'Plus' }).click();
     await expect(k.getByText('Gang 12', { exact: true })).toBeVisible();
-    await k.getByRole('button', { name: 'Minus' }).click(); await k.getByRole('button', { name: 'B', exact: true }).click();
-    await expect(k.getByText('Gang 10', { exact: true })).toBeVisible();
+    await k.getByRole('button', { name: 'Minus' }).click();
+    await expect(k.getByText('Gang 11', { exact: true })).toBeVisible();
   });
-  test('Y steuert fünf Sekunden die Musik, danach wieder die Gänge', async ({ page }) => {
-    await page.clock.install(); await bereit(page);
+  test('Y hält die Musik an, Z holt den nächsten Titel, + schaltet weiter', async ({ page }) => {
+    await bereit(page);
     const m = page.locator('#musik'), taste = (n: string) => m.getByRole('button', { name: n, exact: true });
     await taste('Y').focus(); await page.keyboard.press('Enter');
-    await expect(m.locator('.spieler')).toHaveClass(/an/);
+    await expect(m.getByRole('status')).toHaveText('Musik angehalten');
     await taste('Z').click(); await expect(m.getByText('Letzte Rampe')).toBeVisible();
-    await taste('Plus').click(); await expect(m.getByRole('img', { name: 'Lautstärke 70 %' })).toBeVisible();
-    await page.clock.runFor(5100);
-    await expect(m.locator('.spieler')).not.toHaveClass(/an/);
+    await expect(m.getByRole('status')).toHaveText('Wiedergabe läuft');
     await taste('Plus').click(); await expect(m.getByText('Gang 12', { exact: true })).toBeVisible();
-    await expect(m.getByRole('img', { name: 'Lautstärke 70 %' })).toBeVisible();
   });
 });
 
@@ -85,7 +82,7 @@ test('am Rechner steht der Mac vorn, am Handy die Demo', async ({ page }) => {
 test('Tasten und Griffe sind am Handy groß genug und liegen im Bild', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 }); await bereit(page);
   const alle = await page.locator('#click [role=button], #musik [role=button], [role=slider]').all();
-  expect(alle).toHaveLength(3 + 5 + 10);
+  expect(alle).toHaveLength(2 + 3 + 10);
   for (const e of alle) {
     const k = (await e.boundingBox())!;
     expect(Math.min(k.width, k.height)).toBeGreaterThanOrEqual(24);

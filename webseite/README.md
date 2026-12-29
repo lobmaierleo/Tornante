@@ -11,6 +11,6 @@ Zeigt, was Tornante kann, bietet den Download an und sammelt später Adressen f�
 | Links nach draußen prüfen | `npm run links` |
 | Abschnitte fotografieren, `npm run preview` muss laufen | `node pruefung/aufnahmen.mjs dunkel 390 844` |
 
-- **Neue App-Version:** `VERSION` in `src/lib/angaben.ts` ändern. Der Zusatz „Kommt mit der nächsten Version“ bei Spotify verschwindet dann von selbst.
+- **Neue App-Version:** `VERSION` in `src/lib/angaben.ts` ändern, sobald die Dateien auf GitHub liegen, und `npm run links` ausführen.
 - **Bild des Passes:** entsteht mit `python3 app/ui/pass.py --webseite`, nicht von Hand ändern.
 - **Umgebungsvariablen:** stehen mit Erklärung in `src/env.ts`. Ohne Angaben fürs Impressum bricht der Bau für die Veröffentlichung ab. Das E-Mail-Feld erscheint nur mit `PUBLIC_ANMELDUNG=an`.

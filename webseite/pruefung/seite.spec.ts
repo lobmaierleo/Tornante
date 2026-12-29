@@ -11,6 +11,7 @@ test.describe('ohne JavaScript', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aufsteigen. Losfahren.');
     for (const t of TITEL) await expect(page.getByRole('heading', { level: 2, name: t })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Für den Mac laden' }).first()).toHaveAttribute('href', /releases\/download\/v[\d.]+\/Tornante-[\d.]+-mac\.zip$/);
+    await expect(page.getByRole('link', { name: 'Für Windows laden' }).first()).toHaveAttribute('href', /releases\/download\/v[\d.]+\/Tornante-[\d.]+-windows\.exe$/);
   });
 });
 
