@@ -81,6 +81,12 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - In der Fahrt läuft die gefahrene Leistung als Linie über den Plan. Der Kern liefert sie als `spur` mit höchstens etwa 400 Werten; nach dem Überspringen reißt sie ab.
 - Schrift Archivo statt Geist, eine Datei für alle Breiten und Stärken.
 
+## Fahrbildschirm
+- **In der Mitte steht unter der Leistung, was gerade zählt:** im Workout die Restzeit des Abschnitts, beim freien Fahren der Gang, ohne Schaltung die Fahrzeit. Oben rechts steht der nächste Abschnitt; er war vorher unter „Mehr Werte“ versteckt.
+- **Ruhige Leiste:** Nach 6 Sekunden ohne Maus und Tasten bleibt unten nur „Pause“. „Pause“ steht deshalb immer in der Mitte und bewegt sich nie, sonst wiche der Knopf der Maus aus. Es ändert sich nur die Deckkraft, kein Platz, damit die Zahlen nicht springen. Unter einer ruhenden Maus, in Pausen und bei offenen Fenstern bleibt alles stehen.
+- **Schalten weckt die Leiste nicht.** Es geschieht dauernd und zeigt sich am Gang. Die großen Schalttasten bleiben immer sichtbar.
+- **Freie Fahrt zeichnet ihre Leistung** wie den Plan eines Workouts. Das Bild fasst mindestens zehn Minuten und füllt sich von links. Die Farbe folgt einem kurzen Mittel, sonst entstünde an einer Zonengrenze ein Strichcode.
+
 ## Leistung anzeigen
 - **Die große Zahl ist ein Mittelwert über 1 bis 30 Sekunden**, voreingestellt 3. Pedale messen jeden Tritt und springen stärker als ein Trainer. Ändern lässt sich das nur im Profil; eine Auswahl beim Fahren wollte der Nutzer nicht. „Im Ziel“, Zone und W/kg folgen derselben Zahl.
 - Nach einem neuen Ziel zählt nur, was seitdem gefahren wurde, sonst zeigte ein langes Mittel noch den alten Abschnitt.

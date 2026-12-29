@@ -76,7 +76,7 @@ try {
   await bis(/Losfahren/);
   await schlafe(1300);
   await eingabe();
-  await bis(/Einfahren noch/);
+  await bis(/Einfahren.*noch im Abschnitt/);
   await schlafe(6000);
   await weiter();
   const fahrt = film('fahrt', 12);

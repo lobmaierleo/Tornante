@@ -244,7 +244,7 @@ try {
   ok('Workout mit Papierkorb löschen, eigene Gruppen anlegen, zuordnen, umbenennen, löschen');
 
   await taste('Enter');
-  await bis(/Einfahren noch/, 'Losfahren per Eingabetaste');
+  await bis(/Einfahren.*noch im Abschnitt/, 'Losfahren per Eingabetaste');
   await taste('ArrowRight');
   await bis(/Intervall 1 von 3.*im Ziel/, 'Überspringen per Pfeiltaste');
   await hellUndDunkel('fahrt');
@@ -257,6 +257,20 @@ try {
     if (unten > height || plan > oben) throw new Error(`Bedienung bei ${width} × ${height}: Leiste ab ${oben}, Pause bis ${unten}, Plan bis ${plan}`);
   }
   ok('Pause in jedem Fenster erreichbar');
+  // Ruhige Leiste: Nach 6 s bleibt nur Pause, eine Bewegung holt alles zurück, unter der Maus verschwindet nichts.
+  const maus = (x, y) => cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+  const ruhig = () => js("!!document.querySelector('.ruhig')");
+  const deckt = () => js("[...document.querySelectorAll('.steuer .weicht')].map(e=>getComputedStyle(e).opacity).join()+' '+getComputedStyle(document.querySelector('.pause')).opacity");
+  await maus(700, 300); await schlafe(7600);
+  if (!await ruhig() || await deckt() !== '0,0 1') throw new Error(`Leiste wird nicht ruhig: ${await deckt()}`);
+  await bild('fahrt-ruhig');
+  await maus(720, 310); await schlafe(500);
+  if (await ruhig() || await deckt() !== '1,1 1') throw new Error(`Leiste kommt nicht zurück: ${await deckt()}`);
+  const [mx, my] = await js("(()=>{const r=document.querySelector('.rechts button').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
+  await maus(mx, my); await schlafe(6500);
+  if (await ruhig()) throw new Error('Knopf verschwindet unter der Maus');
+  await maus(700, 300);
+  ok('Ruhige Leiste: nur Pause bleibt, Bewegung holt alles zurück');
   await taste(' ');
   await bis(/Pausiert/, 'Pause');
   const zeit = async () => (await text()).match(/([\d:]+) Fahrzeit/)[1];
@@ -278,7 +292,7 @@ try {
   ok('Einbruch der Trittfrequenz senkt das Ziel');
   await ausfall('Nicht treten');
   await bis(/Tritt los.*Die Uhr läuft, sobald du trittst/, 'Stillstand');
-  await bis(/Einfahren noch|Intervall \d von \d|Pause noch|Erholung/, 'Weiter beim Treten');
+  await bis(/^(Einfahren|Intervall \d von \d|Pause|Erholung) danach/, 'Weiter beim Treten');
   ok('Ohne Tritt hält die Uhr an, beim Treten läuft sie weiter');
   await ausfall('Trainer ausfallen');
   await bis(/Pausiert: Trainer getrennt/, 'Trainerabbruch');
@@ -297,7 +311,7 @@ try {
   await klick('Fortsetzen');
   await bis(/Bereit zum Weiterfahren/, 'Fortgesetzt');
   await taste(' ');
-  await bis(/noch.*im Ziel/, 'Weiterfahrt', 40_000);
+  await bis(/im Ziel.*noch im Abschnitt/, 'Weiterfahrt', 40_000);
   ok(`Absturz (Prozess getötet) bei ${vorher}, gesichert bis ${nachher}, fortgesetzt`);
 
   await taste('Escape');
@@ -380,7 +394,7 @@ try {
   await klick('Nächster Titel');
   await bis(/Rückenwind/, 'Nächster Titel');
   await hellUndDunkel('musik');
-  const lage = () => js(`(()=>{const m=document.querySelector('.musik');return !!m.querySelector('[aria-label="Musik abspielen"]')+' '+(document.querySelector('.zielzeile').innerText.match(/Gang \\d+/)??'')})()`);
+  const lage = () => js(`(()=>{const m=document.querySelector('.musik');return !!m.querySelector('[aria-label="Musik abspielen"]')+' '+document.querySelector('.haupt-wert').innerText.replace(/\\s+/g,' ')})()`);
   const lageVorher = await lage();
   await taste('g'); await klick('Click: Z'); await klick('Click: Y'); await klick('Schließen');
   await bis(/Letzter Kilometer vor dem Gipfel/, 'Click schaltet den Titel weiter');
@@ -472,7 +486,7 @@ try {
   if (/Fahrt beenden\?/.test(await text())) throw new Error('B schließt die Rückfrage nicht');
   await klick('Pause'); await bis(/Pausiert/, 'Pause');
   // Aus Versehen übersprungen: zurück an dieselbe Stelle
-  const rest = () => js("document.querySelector('.kopf').innerText.replace(/\\s+/g,' ')");
+  const rest = () => js("(document.querySelector('.kopf').innerText+' '+document.querySelector('.haupt-wert').innerText).replace(/\\s+/g,' ')");
   const vorSprung = await rest();
   if (await js("!!document.querySelector('[data-zurueck]')")) throw new Error('„Zurück“ ohne Sprung');
   await klick('Überspringen'); await klick('Überspringen');
@@ -666,7 +680,7 @@ try {
     await taste('2');
     await js(`[...document.querySelectorAll('.liste .reihe')].find(b=>b.innerText.startsWith('Prüfberg')).click()`);
     await klick('Losfahren');
-    await bis(/Anstieg noch.*Steigung \d.*Gang 11.*Körperkern/, `${art}: Steigung, Gang und Kerntemperatur`);
+    await bis(/Anstieg danach.*Steigung \d.*Gang 11.*Körperkern/, `${art}: Steigung, Gang und Kerntemperatur`);
     await taste('h'); await taste('PageUp');
     await bis(/Gang 13/, 'Schalten per Taste');
     await klick('Leichterer Gang');
@@ -675,7 +689,7 @@ try {
     await bis(/Gang 13/, 'Schalten per Lenkertaste');
     if (art === 'tacx') await hellUndDunkel('fahrt-steigung');
     await taste('ArrowRight');
-    await bis(/Einfahren noch.*im Ziel/, `${art}: Zielleistung`);
+    await bis(/Einfahren.*im Ziel.*noch im Abschnitt/, `${art}: Zielleistung`);
     if (/Gang/.test(await text())) throw new Error('Gang bei fester Zielleistung');
     await taste(' ');
     await bis(/Pausiert/, 'Pause');
@@ -686,7 +700,7 @@ try {
       for (let i = 0; i < 50 && !(await js('navigator.serviceWorker.getRegistration().then((r) => !!r.waiting)')); i++) await schlafe(100);
       if (!(await js('navigator.serviceWorker.getRegistration().then((r) => !!r.waiting)'))) throw new Error('Update kam nicht an');
       await taste(' ');
-      await bis(/noch.*im Ziel/, 'Fahrt läuft trotz Update weiter');
+      await bis(/im Ziel.*noch im Abschnitt/, 'Fahrt läuft trotz Update weiter');
       await schlafe(1500);
       if (!(await js('window.__fahrt === 1'))) throw new Error('Update hat die Fahrt unterbrochen');
       await taste(' ');
@@ -724,7 +738,7 @@ try {
   await bis(/Losfahren/, 'Start ohne Netz');
   await js(`document.fonts.load('18px "Archivo Variable"').then((f) => { if (!f.length) throw new Error('Schrift fehlt') })`);
   await taste('Enter');
-  await bis(/Anstieg noch/, 'Fahrt ohne Netz');
+  await bis(/Anstieg.*noch im Abschnitt/, 'Fahrt ohne Netz');
   await taste('Escape');
   await klick('Beenden');
   await bis(/gespeichert|zu kurz/, 'Ende ohne Netz');

@@ -159,6 +159,14 @@ pub fn umriss(p: &[Punkt], n: usize) -> Vec<u16> {
     p.chunks(p.len().div_ceil(n.max(1)).max(1)).map(|c| mittel(c.iter().filter_map(|p| p.1).map(f64::from)).unwrap_or(0.0).round() as u16).collect()
 }
 
+/// Die bisherige Leistung einer freien Fahrt: Mittelwerte und wie viele davon ins Bild passen.
+/// Das Bild fasst mindestens zehn Minuten, damit es sich am Anfang füllt statt dauernd zu schrumpfen.
+pub fn verlauf(p: &[Punkt], n: usize) -> (Vec<u16>, usize) {
+    let platz = p.len().max(600);
+    let breite = platz.div_ceil(n.max(1));
+    (p.chunks(breite).map(|c| mittel(c.iter().filter_map(|p| p.1).map(f64::from)).unwrap_or(0.0).round() as u16).collect(), platz.div_ceil(breite))
+}
+
 /// Ein Stück der Fahrt, das ohne Sprung durch den Plan lief: Punkte `von..bis`, beginnend bei Sekunde `plan_s` im Plan.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Weg {
@@ -224,6 +232,14 @@ mod tests {
         assert_eq!(s, [(5, 100), (15, 100), (25, 100), (65, 200), (75, 200)]);
         assert_eq!(spur(&p, &wege, 180, 180).len(), 49);
         assert!(spur(&[], &wege, 60, 10).is_empty());
+    }
+    #[test]
+    fn verlauf_fuellt_sich_und_wird_dann_groeber() {
+        let p = |n: u32| (0..n).map(|i| Punkt(i, Some(if i < 6 { 100 } else { 200 }), None, None, None, None, Zusatz::default())).collect::<Vec<_>>();
+        assert_eq!(verlauf(&[], 200), (vec![], 200));
+        assert_eq!(verlauf(&p(8), 200), (vec![100, 100, 200], 200));
+        let (watt, stellen) = verlauf(&p(3601), 200);
+        assert!(watt.len() == stellen && stellen <= 200, "{stellen}");
     }
     #[test]
     fn zonen() {

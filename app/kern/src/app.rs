@@ -1918,6 +1918,7 @@ impl App {
             "block": f.plan().map(|a| a.block),
             "position_s": f.plan().map(|a| a.position_s()),
             "spur": f.plan().map(|a| spur(&f.punkte, &f.wege, a.workout.bloecke.iter().map(|b| b.dauer).sum(), 400)),
+            "verlauf": f.plan().is_none().then(|| verlauf(&f.punkte, 240)).map(|(watt, stellen)| json!({ "watt": watt, "stellen": stellen })),
             "danach": f.plan().and_then(|a| a.workout.bloecke.get(a.block + 1)).map(|b| json!({ "art": b.art, "dauer_s": b.dauer, "steigung": b.steigung.map(|s| s[0]), "watt": b.leistung.map(|l| (l[0] * f.e.ftp * f.plan().map_or(1.0, |a| a.intensitaet as f64 / 100.0)).round()) })),
             "text": if f.ablauf.is_some() && f.plan().is_none() { Some(sprache::t("Du fährst frei weiter, solange du magst.")) } else { f.plan().and_then(|a| a.text()) },
             "ziel_tf": f.plan().and_then(|a| a.aktuell()).and_then(|b| b.trittfrequenz),
