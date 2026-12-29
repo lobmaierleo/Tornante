@@ -20,7 +20,7 @@
     : c.teile[0].seite === 'rechts' ? t('Der linke Teil ist noch nicht verbunden. Drück dort eine Taste und verbinde ihn unter „Geräte“.')
     : t('Der zweite Teil ist noch nicht verbunden. Drück dort eine Taste und verbinde ihn unter „Geräte“.')) : null);
 
-  const titel = $derived([t('Kette einmal gerade stellen'), t('Am Lenker schalten'), ...(zweiteilig ? [t('Jede Taste tut genau eines')] : []), t('So wirkt es im Training')]);
+  const titel = $derived([t('Kette einmal gerade stellen'), t('Am Lenker schalten'), ...(zweiteilig ? [t('Das tun die Tasten')] : []), t('So wirkt es im Training')]);
   let seite = $state(0);
   const letzte = $derived(seite === titel.length - 1), was = $derived(!zweiteilig && seite === 2 ? 3 : seite);
 
@@ -110,7 +110,7 @@
           {const aus = $derived(teil === 'links' && !!c?.nur_rechts)}
           <section class={{ aus }}>
             <svg viewBox="0 0 160 220" role={tippe ? undefined : 'img'} aria-label={teil === 'links' ? t('Linker Teil') : t('Rechter Teil')}><Clickteil {teil} {an} {tippe} /></svg>
-            {#if aus}<p>{gesperrt ? t('Von Zwift gesperrt') : t('Nicht verbunden')}</p>{:else}<dl>{#each tasten as k}{const tut = $derived(funktion(c, k))}<div class={{ an: an.has(k) }}><dt>{ZEICHEN[k]}</dt><dd><span>{tut ? t(TUT[tut]) : ''}{#if tut === 'modus'}<small>{t('ERG, Steigung, Widerstand')}</small>{/if}{#if (tut === 'musik' || tut === 'titel') && !a.musik?.verbunden}<small>{t('sobald der Player verbunden ist')}</small>{/if}{#if tut === 'ueberspringen'}<small>{t('frei gefahren: neue Runde')}</small>{/if}</span>{#if probiert.has(k)}<Symbol name="haken" />{/if}</dd></div>{/each}</dl>{/if}
+            {#if aus}<p>{gesperrt ? t('Von Zwift gesperrt') : t('Nicht verbunden')}</p>{:else}<dl>{#each tasten as k}{const tut = $derived(funktion(c, k))}<div class={{ an: an.has(k) }}><dt>{ZEICHEN[k]}</dt><dd><span>{tut ? t(TUT[tut]) : ''}{#if tut === 'modus'}<small>{t('ERG, Steigung, Widerstand')}</small>{/if}{#if (tut === 'musik' || tut === 'titel') && !a.musik?.verbunden}<small>{t('sobald der Player verbunden ist')}</small>{/if}{#if tut === 'titel' && a.musik?.verbunden}<small>{t('zweimal schnell: voriger Titel')}</small>{/if}{#if tut === 'ueberspringen'}<small>{t('frei gefahren: neue Runde')}</small>{/if}</span>{#if probiert.has(k)}<Symbol name="haken" />{/if}</dd></div>{/each}</dl>{/if}
           </section>
         {/each}
       </div>

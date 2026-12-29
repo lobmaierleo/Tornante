@@ -578,6 +578,8 @@ pub struct App {
     musik_an: bool,
     musik_demo: Option<musik::Nachbau>,
     musik: Musik,
+    /// Uhrzeit eines Drucks auf die Titeltaste, dem noch ein zweiter folgen kann.
+    titel_druck: Option<f64>,
     /// Ein Tastendruck soll sofort sichtbar sein, nicht erst beim nächsten Takt.
     sofort: bool,
     wirkungen: Vec<Wirkung>,
@@ -1165,6 +1167,7 @@ impl App {
         self.trainer = None;
         self.musik = Musik::default();
         self.musik_demo = None;
+        self.titel_druck = None;
         if let Some(art) = art {
             let jetzt = self.jetzt;
             for g in &mut self.geraete {
@@ -1318,7 +1321,7 @@ impl App {
                     Ok(())
                 }
                 Funktion::Titel => {
-                    self.wuensche_musik(musik::Wunsch::Naechster);
+                    self.wechsle_titel();
                     Ok(())
                 }
                 // Das sind Fenster und Menüs. Die Oberfläche öffnet sie, sobald der Zähler steigt.
@@ -1345,6 +1348,22 @@ impl App {
             if let Some(b) = self.musik.takt(self.unix_ms) {
                 self.sende_musik(b);
             }
+        }
+    }
+    /// Der erste Druck wartet kurz, sonst spränge die Musik vor dem Zurück hörbar vor.
+    fn wechsle_titel(&mut self) {
+        self.vollende_titelwechsel();
+        if self.titel_druck.take().is_some() {
+            self.wuensche_musik(musik::Wunsch::Voriger);
+        } else {
+            self.titel_druck = Some(self.unix_ms);
+        }
+    }
+    /// Es kam kein zweiter Druck: nächster Titel.
+    fn vollende_titelwechsel(&mut self) {
+        // Eine zurückgestellte Uhr darf den Druck nicht hängen lassen.
+        if self.titel_druck.take_if(|t| !(0.0..click::DOPPEL_MS).contains(&(self.unix_ms - *t))).is_some() {
+            self.wuensche_musik(musik::Wunsch::Naechster);
         }
     }
     fn wuensche_musik(&mut self, w: musik::Wunsch) {
@@ -1660,6 +1679,7 @@ impl App {
         }
         self.verbinde_faellige();
         self.vollende_trennungen();
+        self.vollende_titelwechsel();
         self.frage_musik();
     }
     fn schritt(&mut self, ms: f64) {

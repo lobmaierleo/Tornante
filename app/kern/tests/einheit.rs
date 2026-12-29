@@ -985,6 +985,17 @@ fn musik_mit_dem_click() {
     assert_eq!(druecke(&mut s, "y")["musik"]["lage"], "laeuft", "auch in der Pause");
     let a = druecke(&mut s, "z");
     assert_eq!((&a["musik"]["titel"]["name"], &a["fahrt"]["runde"]["nr"]), (&json!("Rückenwind"), &json!(1)));
+    // Zweimal schnell: zurück, ohne vorher vorzuspringen.
+    let zweimal = |s: &mut Stand, abstand_s: f64| {
+        s.ok(json!({ "art": "demo_click", "knopf": "z" }));
+        let dazwischen = s.warte(abstand_s)["musik"]["titel"]["name"].clone();
+        s.ok(json!({ "art": "demo_click", "knopf": "z" }));
+        (dazwischen, s.warte(1.0)["musik"]["titel"]["name"].clone())
+    };
+    assert_eq!(zweimal(&mut s, 0.25), (json!("Rückenwind"), json!("Kehre um Kehre")));
+    assert_eq!(s.warte(2.0)["musik"]["titel"]["name"], "Kehre um Kehre", "danach kommt nichts mehr nach");
+    // Langsam sind es zwei einzelne Drücke.
+    assert_eq!(zweimal(&mut s, 1.0), (json!("Rückenwind"), json!("Letzter Kilometer vor dem Gipfel")));
 }
 
 #[test]

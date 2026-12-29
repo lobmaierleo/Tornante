@@ -20,8 +20,8 @@
   }
 </script>
 
-{#snippet knopf(wunsch: string, titel: string, symbol: Name, taste?: Funktion, klasse = '', geht = true)}
-  <button class={klasse} disabled={!geht} aria-label={titel} onclick={(e) => wuensche(e, wunsch)}><Symbol name={symbol} voll={symbol === 'start' || symbol === 'weiter'} dick={symbol === 'pause'} />{#if taste && geht}<Taste f={taste} />{/if}</button>
+{#snippet knopf(wunsch: string, titel: string, symbol: Name, taste?: Funktion, klasse = '', geht = true, zweimal = false)}
+  <button class={klasse} disabled={!geht} aria-label={titel} onclick={(e) => wuensche(e, wunsch)}><Symbol name={symbol} voll={symbol === 'start' || symbol === 'weiter'} dick={symbol === 'pause'} />{#if taste && geht}<Taste f={taste} {zweimal} />{/if}</button>
 {/snippet}
 
 <section class="musik" aria-label={t('Musik')}>
@@ -34,7 +34,7 @@
   </div>
   {#if titel?.dauer_s}<div class="lauf" aria-hidden="true"><i style:width="{(m.position_s / titel.dauer_s) * 100}%"></i></div>{/if}
   <div class="tasten">
-    {@render knopf('voriger', t('Voriger Titel'), 'weiter', undefined, 'spiegel', m.zurueck)}
+    {@render knopf('voriger', t('Voriger Titel'), 'weiter', 'titel', 'spiegel', m.zurueck, true)}
     {#if m.lage === 'laeuft'}{@render knopf('umschalten', t('Musik anhalten'), 'pause', 'musik')}{:else}{@render knopf('umschalten', t('Musik abspielen'), 'start', 'musik')}{/if}
     {@render knopf('naechster', t('Nächster Titel'), 'weiter', 'titel', '', m.vor)}
     {#if m.lautstaerke != null}

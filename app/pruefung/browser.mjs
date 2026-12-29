@@ -401,6 +401,8 @@ try {
   for (let i = 0; i < 30 && !(await lage()).startsWith('true'); i++) await schlafe(100);
   if (!lageVorher.startsWith('false') || await lage() !== lageVorher.replace('false', 'true')) throw new Error(`Musiktasten: ${await lage()}, vorher ${lageVorher}`);
   await hellUndDunkel('musik-click');
+  await taste('g'); await klick('Click: Z'); await klick('Click: Z'); await klick('Schließen');
+  await bis(/Rückenwind/, 'Zweimal Z spielt den vorigen Titel');
   for (const [width, height] of [[1360, 612], [1024, 700], [720, 612], [375, 812], [1440, 900]]) {
     await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await schlafe(250);
@@ -422,7 +424,7 @@ try {
   await klick('Musik trennen');
   await js(`[...document.querySelectorAll('dialog[open] li')].filter(l=>l.innerText.includes('Demo-Click')).forEach(l=>[...l.querySelectorAll('button')].find(b=>b.innerText.startsWith('Trennen'))?.click())`);
   await klick('Schließen');
-  ok('Musik: Player in jedem Fenster und nur, wenn etwas läuft, am Click Y an und aus, Z nächster Titel');
+  ok('Musik: Player in jedem Fenster und nur, wenn etwas läuft, am Click Y an und aus, Z nächster und zweimal Z voriger Titel');
   // Mit verbundenem Click: Jeder Knopf zeigt seine Taste, Seiten und Dialoge gehen ganz ohne Maus.
   const ohneTasten = async () => { for (let i = 0; i < 40; i++) { if (!await js("!!document.querySelector('.hilfe,.taste')")) return; await schlafe(100); } throw new Error(`Tasten ohne Click: ${(await text()).slice(0, 900)}`); };
   await ohneTasten();
