@@ -7,6 +7,5 @@
 
 **Mac (macOS 13 or later):** unzip and move Tornante to Applications. Allow the first start under System Settings → Privacy & Security → "Open Anyway".
 **Windows:** run the installer. It is not signed, so Windows shows a warning first. The Windows app has only been tested with simulated devices.
-**Browser:** [open Tornante](https://lobmaierleo.github.io/Tornante/) in Chrome or Edge.
 
 Your rides and workouts are kept.

@@ -5,9 +5,9 @@
 # Tornante
 
 A free, open source indoor cycling app for smart trainers.<br>
-Runs on macOS, Windows and in the browser. No account needed.
+Runs on macOS and Windows. No account needed.
 
-[Demo](https://lobmaierleo.github.io/Tornante/?demo&tempo=20) · [Open in browser](https://lobmaierleo.github.io/Tornante/) · [Download](https://github.com/lobmaierleo/Tornante/releases/latest) · [Deutsch](README.de.md)
+[Download](https://github.com/lobmaierleo/Tornante/releases/latest) · [Deutsch](README.de.md)
 
 <img src="docs/bilder/fahrt.webp" alt="A workout in time-lapse: power, target, cadence and heart rate above the plan" width="100%">
 
@@ -28,7 +28,6 @@ The interface is available in English, German, French, Italian and Spanish. It f
 
 ## Install
 
-- **Browser:** open [Tornante](https://lobmaierleo.github.io/Tornante/) in Chrome or Edge. Safari and Firefox lack Web Bluetooth, so only the demo works there.
 - **Mac (macOS 13 or later):** unzip the [download](https://github.com/lobmaierleo/Tornante/releases/latest) and move Tornante to Applications. It is not notarized by Apple; allow the first start under System Settings → Privacy & Security → "Open Anyway".
 - **Windows:** run the [installer](https://github.com/lobmaierleo/Tornante/releases/latest). It is not signed, so Windows shows a warning first.
 

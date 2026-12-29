@@ -27,7 +27,7 @@ const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.
 
 export default defineConfig({
   define: { __VERSION__: JSON.stringify(version) },
-  base: './', // läuft auch in einem Unterordner, etwa auf GitHub Pages
+  base: './', // läuft auch in einem Unterordner
   plugins: [svelte(), offline()],
   clearScreen: false,
   server: { port: 5199, strictPort: true, host: '127.0.0.1' },

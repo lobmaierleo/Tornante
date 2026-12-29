@@ -13,7 +13,7 @@ const schlafe = (ms) => new Promise((r) => setTimeout(r, ms));
 let neu = false;
 const TYP = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', png: 'image/png', wasm: 'application/wasm', woff2: 'font/woff2', webmanifest: 'application/manifest+json' };
 const server = createServer((q, a) => {
-  // Unterordner wie auf GitHub Pages; alles außerhalb fehlt.
+  // Unterordner; alles außerhalb fehlt.
   const pfad = new URL(q.url, 'http://x').pathname, datei = !pfad.startsWith(PFAD) ? '/fehlt' : pfad === PFAD ? '/index.html' : `/${pfad.slice(PFAD.length)}`;
   try {
     let d = readFileSync(wurzel + datei);
