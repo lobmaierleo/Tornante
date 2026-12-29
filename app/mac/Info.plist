@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>NSBluetoothAlwaysUsageDescription</key><string>Tornante verbindet sich über Bluetooth mit Trainer, Leistungsmesser und Pulsgurt.</string>
-<key>CFBundleDevelopmentRegion</key><string>de</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Tornante connects to your trainer, power meter and heart rate strap over Bluetooth.</string>
+<key>NSAppleEventsUsageDescription</key><string>Tornante shows the cover art from Spotify in its player.</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key><array><string>de</string><string>en</string><string>fr</string><string>it</string><string>es</string></array>
 </dict></plist>

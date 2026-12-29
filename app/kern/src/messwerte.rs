@@ -14,6 +14,8 @@ pub enum Groesse {
     Kerntemperatur,
     Hauttemperatur,
 }
+/// Längstes Mittel für die angezeigte Leistung.
+pub const MITTEL_MAX_S: u16 = 30;
 pub const GROESSEN: [Groesse; 6] = [Groesse::Leistung, Groesse::Trittfrequenz, Groesse::Puls, Groesse::Tempo, Groesse::Kerntemperatur, Groesse::Hauttemperatur];
 
 impl Groesse {
@@ -157,7 +159,7 @@ impl Geraetewerte {
         *platz = Some(Wert { wert, zeit: jetzt, merkmal });
         if g == Groesse::Leistung {
             self.leistungen.push_back((jetzt, wert));
-            while self.leistungen.front().is_some_and(|(t, _)| jetzt - t > 5000.0) {
+            while self.leistungen.front().is_some_and(|(t, _)| jetzt - t > MITTEL_MAX_S as f64 * 1000.0) {
                 self.leistungen.pop_front();
             }
         }

@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-const aus = process.argv[2] ?? 'ausgabe', PORT = 9333, WEB = 5197, PFAD = '/tornante/', URL_ = `http://localhost:${WEB}${PFAD}?tempo=20`;
+const aus = process.argv[2] ?? 'ausgabe', PORT = 9333, WEB = 5197, PFAD = '/Tornante/', URL_ = `http://localhost:${WEB}${PFAD}?tempo=20`;
 const wurzel = new URL('../ui/dist', import.meta.url).pathname.replaceAll('%20', ' ');
 rmSync(`${aus}/profil`, { recursive: true, force: true });
 rmSync(`${aus}/fit`, { recursive: true, force: true });
@@ -26,7 +26,7 @@ await new Promise((r) => server.listen(WEB, r));
 let chrome, ws, nr = 0, offen = new Map(), fehlerliste = [];
 
 async function oeffne() {
-  chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${aus}/profil`, '--no-first-run', '--window-size=1440,900', URL_], { stdio: 'ignore' });
+  chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${aus}/profil`, '--no-first-run', '--accept-lang=de-DE', '--window-size=1440,900', URL_], { stdio: 'ignore' });
   let seite;
   for (let i = 0; i < 80 && !seite; i++) {
     await schlafe(250);
@@ -55,7 +55,7 @@ async function js(ausdruck) {
   if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'JS-Fehler');
   return r.result.result.value;
 }
-const text = () => js('document.body.innerText.replace(/\\s+/g," ")');
+const text = () => js('(document.body?.innerText??"").replace(/\\s+/g," ")');
 async function bis(muster, was, ms = 30_000) {
   const ende = Date.now() + ms;
   let t;
@@ -137,7 +137,7 @@ try {
   await bis(/Das war’s schon.*Gang 11/, 'Minus in der Anleitung');
   await klick('Weiter');
   await druecke('B');
-  for (let i = 0; i < 20 && !(await js(`[...document.querySelectorAll('dl div')].some(d=>d.innerText.includes('Leichter, wie')&&d.querySelector('svg'))`)); i++) await schlafe(50);
+  for (let i = 0; i < 20 && !(await js(`[...document.querySelectorAll('dl div')].some(d=>d.innerText.includes('Fahrt beenden')&&d.querySelector('svg'))`)); i++) await schlafe(50);
   await hellUndDunkel('click-3');
   await klick('Weiter');
   await bis(/So wirkt es im Training.*4 von 4/, 'Letzte Seite');
@@ -161,6 +161,10 @@ try {
   await klick('Weiter');
   await druecke('+');
   await bis(/Und jetzt B.*gerade gesperrt/, 'Gesperrter linker Teil');
+  await druecke('B');
+  await bis(/Das war’s schon/, 'B schaltet als Ersatz leichter');
+  await klick('Weiter');
+  await bis(/übernimmt er das Wichtigste.*Leichter/, 'Ersatzbelegung');
   await bild('click-gesperrt');
   await klick('Schließen');
   await klick('Linken Click freigeben');
@@ -245,6 +249,14 @@ try {
   await bis(/Intervall 1 von 3.*im Ziel/, 'Überspringen per Pfeiltaste');
   await hellUndDunkel('fahrt');
   ok('Workout läuft, Überspringen, Leistung im Ziel');
+  // In jedem Fenster muss Pause ohne Scrollen erreichbar sein und darf den Plan nicht verdecken.
+  for (const [width, height] of [[1360, 612], [1024, 700], [720, 612], [375, 812], [1440, 900]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await schlafe(250);
+    const [oben, unten, plan] = await js(`(()=>{const k=(s)=>document.querySelector(s).getBoundingClientRect();return [k('.steuer').top,k('.pause').bottom,k('.profil').bottom]})()`);
+    if (unten > height || plan > oben) throw new Error(`Bedienung bei ${width} × ${height}: Leiste ab ${oben}, Pause bis ${unten}, Plan bis ${plan}`);
+  }
+  ok('Pause in jedem Fenster erreichbar');
   await taste(' ');
   await bis(/Pausiert/, 'Pause');
   const zeit = async () => (await text()).match(/([\d:]+) Fahrzeit/)[1];
@@ -264,6 +276,10 @@ try {
   await ausfall('Tritt einbrechen');
   await bis(/Ziel kurz gesenkt/, 'Ergschutz');
   ok('Einbruch der Trittfrequenz senkt das Ziel');
+  await ausfall('Nicht treten');
+  await bis(/Tritt los.*Die Uhr läuft, sobald du trittst/, 'Stillstand');
+  await bis(/Einfahren noch|Intervall \d von \d|Pause noch|Erholung/, 'Weiter beim Treten');
+  ok('Ohne Tritt hält die Uhr an, beim Treten läuft sie weiter');
   await ausfall('Trainer ausfallen');
   await bis(/Pausiert: Trainer getrennt/, 'Trainerabbruch');
   await schlafe(1500);
@@ -305,7 +321,18 @@ try {
   await hellUndDunkel('verlauf');
   await klick('Profil und');
   await bis(/Leistungszonen/, 'Profil');
+  // Die Glättung steht nur hier und bleibt gespeichert
+  const glatt = "[...document.querySelectorAll('label')].find((l)=>l.innerText.startsWith('Leistung glätten')).querySelector('input')";
+  await js(`(()=>{const i=${glatt};i.value='10';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+  await bis(/Gespeichert\./, 'Glättung gespeichert');
+  await taste('1'); await schlafe(300); await klick('Profil'); await bis(/Leistungszonen/, 'Profil');
+  if (await js(`${glatt}.value`) !== '10') throw new Error('Glättung nicht übernommen');
   await hellUndDunkel('profil');
+  const ftp = () => js(`document.querySelector('main input[type=number]').value`);
+  const vorherFtp = await ftp();
+  await js(`(()=>{const i=document.querySelector('main input[type=number]');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));i.blur()})()`);
+  await bis(/Ohne Zahl geht es nicht/, 'Leeres Feld im Profil');
+  if ((await ftp()) !== vorherFtp) throw new Error(`Leeres Feld: ${await ftp()} statt ${vorherFtp}`);
   ok('Workouts, Verlauf und Profil');
   await js('scrollTo(0, 200)');
   await schlafe(700);
@@ -335,6 +362,160 @@ try {
   await taste('Escape');
   await bis(/ZWO importieren/, 'Ohne Rückfrage zurück, nichts geändert');
   ok('ZWO-Import, auch mit kaputter Datei; Editor öffnet in Watt und schaltet auf % um');
+  // Musik: verbinden, Player bedienen, mit dem Click umschalten. Der Spieler ist in der Demo nachgebaut.
+  await taste('1');
+  await taste('g');
+  if (/Demo-Geräte verwenden/.test(await text())) await klick('Demo-Geräte verwenden');
+  await klick('Verbinden');
+  await bis(/verbinde ihn auch/, 'Erster Teil des Click');
+  await klick('Verbinden');
+  await bis(/Demo-Click rechts Lenkertasten, verbunden/, 'Click für die Musik');
+  await klick('Musik verbinden');
+  await bis(/Player verbunden/, 'Musik verbunden');
+  await klick('Schließen');
+  await bis(/Kette einmal gerade stellen/, 'Anleitung');
+  await klick('Schließen');
+  await klick('Frei fahren');
+  await bis(/Kehre um Kehre Die Passhöhe/, 'Player');
+  await klick('Nächster Titel');
+  await bis(/Rückenwind/, 'Nächster Titel');
+  await hellUndDunkel('musik');
+  const lage = () => js(`(()=>{const m=document.querySelector('.musik');return !!m.querySelector('[aria-label="Musik abspielen"]')+' '+(document.querySelector('.zielzeile').innerText.match(/Gang \\d+/)??'')})()`);
+  const lageVorher = await lage();
+  await taste('g'); await klick('Click: Z'); await klick('Click: Y'); await klick('Schließen');
+  await bis(/Letzter Kilometer vor dem Gipfel/, 'Click schaltet den Titel weiter');
+  for (let i = 0; i < 30 && !(await lage()).startsWith('true'); i++) await schlafe(100);
+  if (!lageVorher.startsWith('false') || await lage() !== lageVorher.replace('false', 'true')) throw new Error(`Musiktasten: ${await lage()}, vorher ${lageVorher}`);
+  await hellUndDunkel('musik-click');
+  for (const [width, height] of [[1360, 612], [1024, 700], [720, 612], [375, 812], [1440, 900]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await schlafe(250);
+    const [unten, stoss] = await js(`(()=>{const k=(s)=>document.querySelector(s).getBoundingClientRect(),m=k('.musik'),x=[...document.querySelectorAll('.gross,.gang,.pause,.kopf span')].filter((e)=>{const t=document.createRange();t.selectNodeContents(e);const b=e.getBoundingClientRect(),i=t.getBoundingClientRect(),r=e.matches('.gross')?{left:i.left,right:i.right,top:b.top,bottom:b.bottom}:b;return r.left<m.right-1&&r.right>m.left+1&&r.top+8<m.bottom&&r.bottom>m.top+1}).map((e)=>e.className);return [k('.pause').bottom,x.join()]})()`);
+    await bild(`musik-${width}`);
+    if (unten > height || stoss) throw new Error(`Player bei ${width} × ${height}: Pause bis ${unten}, überdeckt ${stoss}`);
+  }
+  await taste('Escape');
+  await klick('Beenden');
+  await bis(/gespeichert|verworfen|zu kurz/i, 'Ende der Musikfahrt');
+  await klick('Fertig').catch(() => {});
+  await taste('g');
+  await klick('Musik trennen');
+  await js(`[...document.querySelectorAll('dialog[open] li')].filter(l=>l.innerText.includes('Demo-Click')).forEach(l=>[...l.querySelectorAll('button')].find(b=>b.innerText.startsWith('Trennen'))?.click())`);
+  await klick('Schließen');
+  ok('Musik: Player in jedem Fenster, am Click Y an und aus, Z nächster Titel');
+  // Mit verbundenem Click: Jeder Knopf zeigt seine Taste, Seiten und Dialoge gehen ganz ohne Maus.
+  const ohneTasten = async () => { for (let i = 0; i < 40; i++) { if (!await js("!!document.querySelector('.hilfe,.taste')")) return; await schlafe(100); } throw new Error(`Tasten ohne Click: ${(await text()).slice(0, 900)}`); };
+  await ohneTasten();
+  await taste('g');
+  await klick('Verbinden');
+  await bis(/verbinde ihn auch/, 'Erster Teil des Click');
+  await klick('Verbinden');
+  await bis(/Wählen A Drücken B Zurück/, 'Tastenhilfe im Dialog');
+  const click = async (k) => { if (!await js(`(()=>{const b=[...document.querySelectorAll('.hilfe button')].find(b=>b.innerText.trim()==='${k}');b?.click();return !!b})()`)) throw new Error(`Taste ${k} wird nicht angeboten. Marke: ${await marke()}, Hilfe: ${await js("document.querySelector('.hilfe')?.innerText.replace(/\\s+/g,' ')")}, ${(await text()).slice(0, 200)}`); await schlafe(350); };
+  const marke = () => js("(document.activeElement.getAttribute('aria-label')??document.activeElement.innerText).trim().split('\\n')[0]");
+  const steht = async (soll, wo) => { const m = await marke(); if (!m.startsWith(soll)) throw new Error(`${wo}: Marke auf „${m}“ statt „${soll}“`); };
+  await klick('Schließen');
+  await schlafe(400);
+  if (/Kette einmal gerade/.test(await text())) { await klick('Schließen'); await schlafe(300); }
+  await taste('1'); await schlafe(300);
+  await steht('Losfahren', 'Start');
+  await hellUndDunkel('wahl-start');
+  await click('→'); await bis(/Workout suchen|Workouts/, 'Workouts mit →');
+  await click('+');
+  const reihe = await marke();
+  await click('A'); await steht('Losfahren', 'Nach dem Wählen');
+  await click('B'); if (await marke() !== reihe) throw new Error(`B führt nicht zurück in die Liste: ${await marke()} statt ${reihe}`);
+  await hellUndDunkel('wahl-workouts');
+  await klick('Ändern');
+  await bis(/Speichern/, 'Editor');
+  await ohneTasten();
+  await klick('Abbrechen');
+  await bis(/Wählen A Drücken B Zurück/, 'Tastenhilfe nach dem Editor');
+  await schlafe(300);
+  if (await marke() !== reihe) throw new Error(`Nach dem Editor steht die Marke auf „${await marke()}“ statt in der Liste`);
+  await click('A'); await steht('Losfahren', 'Nach dem Editor'); await click('A');
+  await bis(/Pause/, 'Losfahren mit dem Click');
+  const zeichen = () => js("[...document.querySelectorAll('.taste')].map(t=>t.parentElement.innerText.replace(/\\s+/g,' ').trim()).join('|')");
+  let zeigt = await zeichen();
+  for (const z of ['Pause A', 'Beenden B', 'Überspringen →', 'Betriebsart ERG ↑', 'Mehr Werte ↓', '− −', '+ +']) if (!zeigt.split('|').includes(z)) throw new Error(`Tastenzeichen „${z}“ fehlt: ${zeigt}`);
+  for (const [width, height] of [[1360, 612], [1024, 700], [720, 612], [375, 812], [1440, 900]]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await schlafe(250);
+    await bild(`tasten-${width}`);
+  }
+  const drueck = async (k) => { await taste('g'); await klick(`Click: ${k}`); await schlafe(500);
+    // B, ↑ und ↓ schließen das Gerätefenster selbst.
+    if (/^Geräte/.test(await js("[...document.querySelectorAll('dialog[open]')].pop()?.innerText??''"))) await klick('Schließen');
+    await schlafe(200); };
+  await drueck('A');
+  await bis(/Pausiert/, 'Pause mit A');
+  await drueck('A');
+  await bis(/noch.*Pause/, 'Weiter mit A');
+  // Betriebsart und Werte, während die Fahrt läuft
+  await drueck('↓'); await bis(/Ø Leistung/, 'Mehr Werte mit ↓');
+  await drueck('↓'); if (/Ø Leistung/.test(await text())) throw new Error('↓ schließt die Werte nicht');
+  await drueck('↑'); await bis(/Fester Widerstand/, 'Menü mit ↑'); await steht('ERG', 'Menü');
+  await bild('wahl-menue');
+  await click('+'); await click('−'); await steht('ERG', 'Im Menü gewählt');
+  await click('B');
+  if (await js("!!document.querySelector('.hilfe,[role=menu]')")) throw new Error('B schließt das Menü nicht');
+  // B beim Fahren fragt, B in der Rückfrage fährt weiter
+  await drueck('B'); await bis(/Fahrt beenden\?/, 'Rückfrage mit B'); await steht('Beenden', 'Rückfrage');
+  await hellUndDunkel('wahl-ende');
+  await click('B');
+  if (/Fahrt beenden\?/.test(await text())) throw new Error('B schließt die Rückfrage nicht');
+  await klick('Pause'); await bis(/Pausiert/, 'Pause');
+  // Aus Versehen übersprungen: zurück an dieselbe Stelle
+  const rest = () => js("document.querySelector('.kopf').innerText.replace(/\\s+/g,' ')");
+  const vorSprung = await rest();
+  if (await js("!!document.querySelector('[data-zurueck]')")) throw new Error('„Zurück“ ohne Sprung');
+  await klick('Überspringen'); await klick('Überspringen');
+  await bis(/Zurück/, 'Knopf Zurück');
+  for (const width of [375, 720, 1440]) {
+    await cdp('Emulation.setDeviceMetricsOverride', { width, height: width === 1440 ? 900 : 700, deviceScaleFactor: 1, mobile: false });
+    await schlafe(250);
+    await bild(`zurueck-${width}`);
+    if (await js("document.documentElement.scrollWidth>innerWidth||[...document.querySelectorAll('.steuer button')].some(b=>{const r=b.getBoundingClientRect();return r.bottom>innerHeight||r.right>innerWidth})")) throw new Error(`Leiste passt bei ${width} nicht`);
+  }
+  await klick('Zurück vor'); await taste('ArrowLeft'); await schlafe(200);
+  if (await rest() !== vorSprung) throw new Error(`Zurück: „${await rest()}“ statt „${vorSprung}“`);
+  if (await js("!!document.querySelector('[data-zurueck]')")) throw new Error('„Zurück“ bleibt stehen');
+  // Das Workout endet, die Fahrt nicht
+  await klick('Weiter');
+  for (let i = 0; i < 40 && !/Workout geschafft/.test(await text()); i++) await klick('Überspringen');
+  await bis(/Workout geschafft.*frei weiter.*Runde/, 'Frei weiter');
+  await schlafe(1200);
+  await hellUndDunkel('geschafft');
+  await drueck('B');
+  await bis(/Fahrt beenden\?/, 'Rückfrage'); await steht('Beenden', 'Rückfrage');
+  await click('A');
+  await bis(/gespeichert|zu kurz|Fertig/i, 'Beendet nur mit dem Click');
+  await schlafe(300); await click('A'); await schlafe(300);
+  await taste('1'); await taste('g');
+  await js(`[...document.querySelectorAll('dialog[open] li')].filter(l=>l.innerText.includes('Demo-Click')).forEach(l=>[...l.querySelectorAll('button')].find(b=>b.innerText.startsWith('Trennen'))?.click())`);
+  await klick('Schließen');
+  await ohneTasten();
+  ok('Zwift Click: Tastenzeichen, Seiten und Beenden ohne Maus, ohne Click unsichtbar');
+  // Offene Fahrt verwerfen: Sie ist auch nach einem Neustart weg.
+  await taste('1');
+  await klick('Frei fahren');
+  await bis(/Steigung/, 'Freie Fahrt');
+  await schlafe(4000);
+  await cdp('Page.reload');
+  await bis(/unterbrochen.*Verwerfen/, 'Offene Fahrt');
+  await bild('offene-fahrt');
+  await klick('Verwerfen');
+  await bis(/endgültig gelöscht/, 'Rückfrage');
+  await klick('Endgültig');
+  await bis(/Fahrt verworfen/, 'Verworfen');
+  await cdp('Page.reload');
+  await schlafe(1500);
+  if (/unterbrochen/.test(await bis(/Losfahren|Frei fahren/, 'Neustart'))) throw new Error('Verworfene Fahrt kommt zurück');
+  ok('Offene Fahrt verwerfen');
+  await taste('g');
+  await klick('Demo-Geräte verwenden');
+  await bis(/Demo-Pedale Leistung und Tritt, verbunden/, 'Demo-Geräte');
+  await klick('Schließen');
   await taste('1');
   await klick('Frei fahren');
   await bis(/Steigung/, 'Freie Fahrt');

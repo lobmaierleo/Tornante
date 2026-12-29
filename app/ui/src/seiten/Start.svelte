@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fest, minuten, spanne, titelgroesse } from '../format';
   import { entsperre } from '../toene';
+  import { t } from '../sprache.svelte';
   import { plattform, tu, z } from '../zustand.svelte';
   import Profil from '../teile/Profil.svelte';
   import Symbol from '../teile/Symbol.svelte';
@@ -16,42 +17,42 @@
 <main class={{ leer: !w }}>
   {#if w}
     <h1 style:font-size={titelgroesse(w.name, '100vw - 96px', 40, 104)}>{fest(w.name)}</h1>
-    <p class="unter">{minuten(w.dauer_s)} min, {w.steigung && !w.intervall_w ? `Steigung ${spanne(w.steigung)}` : w.intervall_w ? `${w.intervall_w} W in den Intervallen` : `Ø ${w.mittel_w} W`}</p>
+    <p class="unter">{minuten(w.dauer_s)} min, {w.steigung && !w.intervall_w ? t('Steigung {wert}', { wert: spanne(w.steigung) }) : w.intervall_w ? t('{watt} W in den Intervallen', { watt: w.intervall_w }) : t('Ø {watt} W', { watt: w.mittel_w })}</p>
   {:else}
-    <h1>Noch kein Workout</h1>
-    <p class="unter">Bau dir dein erstes oder importiere eine ZWO-Datei. Frei fahren geht immer.</p>
+    <h1>{t('Noch kein Workout')}</h1>
+    <p class="unter">{t('Bau dir dein erstes oder importiere eine ZWO-Datei. Frei fahren geht immer.')}</p>
   {/if}
   <div class="zeile">
-    {#if w}<button class="haupt" aria-keyshortcuts="Enter" onclick={() => los('losfahren', { workout: w.id })}><Symbol name="start" voll />Losfahren</button>
-    {:else}<button class="haupt" onclick={() => { z.editor = { id: null, kopie: false }; z.seite = 'editor'; }}><Symbol name="plus" />Workout bauen</button>{/if}
-    <button class="platte" onclick={() => los('frei_fahren')}>Frei fahren</button>
-    <button class="leise" onclick={() => (z.seite = 'workouts')}>{w ? 'Anderes Workout' : 'Zu den Workouts'}</button>
+    {#if w}<button class="haupt" aria-keyshortcuts="Enter" onclick={() => los('losfahren', { workout: w.id })}><Symbol name="start" voll />{t('Losfahren')}</button>
+    {:else}<button class="haupt" onclick={() => { z.editor = { id: null, kopie: false }; z.seite = 'editor'; }}><Symbol name="plus" />{t('Workout bauen')}</button>{/if}
+    <button class="platte" onclick={() => los('frei_fahren')}>{t('Frei fahren')}</button>
+    <button class="leise" onclick={() => (z.seite = 'workouts')}>{w ? t('Anderes Workout') : t('Zu den Workouts')}</button>
   </div>
   {#if !a.profil.eingerichtet}
-    <p class="tipp">Die Ziele rechnen mit einer FTP von {a.profil.ftp} W. <button class="link" onclick={() => (z.seite = 'profil')}>Eigene FTP eintragen</button></p>
+    <p class="tipp">{t('Die Ziele rechnen mit einer FTP von {ftp} W.', { ftp: a.profil.ftp })} <button class="link" onclick={() => (z.seite = 'profil')}>{t('Eigene FTP eintragen')}</button></p>
   {/if}
 </main>
 
-{#if w}<div class="bild"><Profil bloecke={w.bloecke} hoehe="100%" label="Workout-Profil, {w.bloecke.length} Abschnitte in {minuten(w.dauer_s)} Minuten" /></div>{/if}
+{#if w}<div class="bild"><Profil bloecke={w.bloecke} hoehe="100%" label={t('Workout-Profil, {zahl} Abschnitte in {min} Minuten', { zahl: w.bloecke.length, min: minuten(w.dauer_s) })} /></div>{/if}
 
 <footer>
   {#if !a.bluetooth && !a.demo}
-    <div class="zeile leiste"><span class="zeile"><Symbol name="warnung" class="warnung" />{plattform.art === 'mac' ? 'Bluetooth ist aus oder nicht erlaubt.' : 'Dieser Browser kann kein Bluetooth. Nutze Chrome, Edge oder die Mac-App.'}</span><button onclick={() => (z.geraeteOffen = true)}>Mehr dazu</button></div>
+    <div class="zeile leiste"><span class="zeile"><Symbol name="warnung" class="warnung" />{plattform.art === 'app' ? t('Bluetooth ist aus oder nicht erlaubt.') : t('Dieser Browser kann kein Bluetooth. Nutze Chrome, Edge oder die App.')}</span><button onclick={() => (z.geraeteOffen = true)}>{t('Mehr dazu')}</button></div>
   {:else}
     <div class="zeile leiste">
-      {#if a.demo}<span class="leise">Demo</span>{/if}
+      {#if a.demo}<span class="leise">{t('Demo')}</span>{/if}
       <span class="zeile">
-        {#if trainer?.zustand === 'verbunden'}<Symbol name="haken" class="haken" />Trainer verbunden
-        {:else}<Symbol name="leer" class="leise" />{trainer ? (trainer.auswahl_noetig ? 'Trainer neu auswählen' : trainer.gewollt ? 'Trainer wird gesucht …' : 'Trainer getrennt') : 'Kein Trainer'}{/if}
+        {#if trainer?.zustand === 'verbunden'}<Symbol name="haken" class="haken" />{t('Trainer verbunden')}
+        {:else}<Symbol name="leer" class="leise" />{trainer ? (trainer.auswahl_noetig ? t('Trainer neu auswählen') : trainer.gewollt ? t('Trainer wird gesucht …') : t('Trainer getrennt')) : t('Kein Trainer')}{/if}
       </span>
       {#each andere as g (g.id)}
         <span class="zeile">
-          {#if g.zustand === 'verbunden'}<Symbol name="haken" class="haken" />{g.dienste.includes(0x180d) ? `Puls ${g.puls ? `${Math.round(g.puls)} bpm` : '–'}` : g.name}
-          {:else}<Symbol name="leer" class="leise" />{g.name} {g.auswahl_noetig ? 'neu auswählen' : g.gewollt ? 'wird gesucht …' : 'getrennt'}{/if}
+          {#if g.zustand === 'verbunden'}<Symbol name="haken" class="haken" />{g.dienste.includes(0x180d) ? t('Puls {wert}', { wert: g.puls ? `${Math.round(g.puls)} bpm` : '–' }) : g.name}
+          {:else}<Symbol name="leer" class="leise" />{t(g.auswahl_noetig ? '{name} neu auswählen' : g.gewollt ? '{name} wird gesucht …' : '{name} getrennt', { name: g.name })}{/if}
         </span>
       {/each}
-      {#if click.length}<span class="zeile"><Symbol name={a.click ? 'haken' : 'leer'} class={a.click ? 'haken' : 'leise'} />Zwift Click{a.click ? '' : click.some((g) => g.auswahl_noetig) ? ' neu auswählen' : ' schläft, Taste drücken'}</span>{/if}
-      <button aria-keyshortcuts="G" onclick={() => (z.geraeteOffen = true)}>{a.geraete.length ? 'Geräte' : 'Trainer verbinden'}</button>
+      {#if click.length}<span class="zeile"><Symbol name={a.click ? 'haken' : 'leer'} class={a.click ? 'haken' : 'leise'} />{a.click ? 'Zwift Click' : t(click.some((g) => g.auswahl_noetig) ? '{name} neu auswählen' : '{name} schläft, Taste drücken', { name: 'Zwift Click' })}</span>{/if}
+      <button aria-keyshortcuts="G" onclick={() => (z.geraeteOffen = true)}>{a.geraete.length ? t('Geräte') : t('Trainer verbinden')}</button>
     </div>
   {/if}
 </footer>

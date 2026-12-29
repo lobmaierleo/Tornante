@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../sprache.svelte';
   import type { Knopf } from '../typen';
   import { ZEICHEN } from './click';
   /** Ein Teil des Zwift Click als SVG-Gruppe von 160 × 220. `ruft` hebt Tasten hervor, die gerade dran sind. */
@@ -14,7 +15,7 @@
 {#each TASTEN[teil] as [k, x, y, r] (k)}
   <!-- Nur in der Demo antippbar, dort ersetzt das Bild den echten Click. -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <g class={['taste', { an: an.has(k), ruft: ruft.includes(k), tippbar: tippe }]} role={tippe ? 'button' : undefined} tabindex={tippe ? 0 : undefined} aria-label={tippe ? `Demo-Taste ${ZEICHEN[k]}` : undefined}
+  <g class={['taste', { an: an.has(k), ruft: ruft.includes(k), tippbar: tippe }]} role={tippe ? 'button' : undefined} tabindex={tippe ? 0 : undefined} aria-label={tippe ? t('Demo-Taste {taste}', { taste: ZEICHEN[k] }) : undefined}
     onclick={() => tippe?.(k)} onkeydown={(e) => { if (tippe && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); tippe(k); } }}>
     {#if ruft.includes(k)}<circle class="welle" cx={x} cy={y} {r} />{/if}
     <circle class="kappe" cx={x} cy={y} {r} />

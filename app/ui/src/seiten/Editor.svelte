@@ -2,7 +2,8 @@
   import { tick } from 'svelte';
   import { ARTEN, minuten, spanne, uhr } from '../format';
   import type { Block, Blockart, Entwurf, Gruppe, Workout } from '../typen';
-  import { melde, plattform, tu, z } from '../zustand.svelte';
+  import { region, t } from '../sprache.svelte';
+  import { MAC, melde, plattform, tu, z } from '../zustand.svelte';
   import Dialog from '../teile/Dialog.svelte';
   import Plan, { type Platz, type Vorlage } from '../teile/Plan.svelte';
   import Symbol from '../teile/Symbol.svelte';
@@ -43,7 +44,7 @@
     if (r.fehler) return;
     z.workout = r.antwort.id;
     z.seite = 'workouts';
-    melde(`„${r.antwort.name}“ gespeichert.`);
+    melde(t('„{name}“ gespeichert.', { name: r.antwort.name }));
   }
   function abbrechen() {
     if (e && JSON.stringify(e) !== original) fragt = true;
@@ -96,7 +97,7 @@
   }
   const mass = $derived(watt ? ftp : 100);
   const zeige = (b: Block, i: 0 | 1) => (b.leistung ? Math.round(b.leistung[i] * mass * (watt ? 1 : 10)) / (watt ? 1 : 10) : b.steigung![i]);
-  const lesbar = (b: Block, i: 0 | 1) => String(zeige(b, i)).replace('.', ',');
+  const lesbar = (b: Block, i: 0 | 1) => zeige(b, i).toLocaleString(region(), { useGrouping: false }).replace('-', '−');
   /** Eine Rampe hat zwei Werte, sonst gehören Anfang und Ende zusammen. */
   function setzeWert(b: Zeile, i: 0 | 1, x: number) {
     if (Number.isNaN(x) || x === zeige(b, i)) return;
@@ -124,13 +125,13 @@
   // ---- Aufbau ----
   const neu = (art: Blockart, dauer: number, v: number, n = v): Block => ({ dauer, art, leistung: [anteil(v), anteil(n)] });
   const VORLAGEN: Vorlage[] = [
-    { name: 'Einfahren', mal: 1, platz: 'anfang', bloecke: () => [neu('einfahren', 600, 0.45, 0.7)] },
-    { name: 'Gleichmäßig', mal: 1, bloecke: () => [neu('fahren', 600, 0.75)] },
-    { name: 'Intervalle', mal: 4, bloecke: () => [neu('intervall', 180, 1.1), neu('pause', 180, 0.5)] },
-    { name: 'Rampe', mal: 1, bloecke: () => [neu('fahren', 600, 0.6, 0.9)] },
-    { name: 'Anstieg', mal: 1, bloecke: () => [{ dauer: 300, art: 'fahren', leistung: null, steigung: [4, 4] }] },
-    { name: 'Frei', mal: 1, bloecke: () => [{ dauer: 300, art: 'frei', leistung: null }] },
-    { name: 'Ausfahren', mal: 1, platz: 'ende', bloecke: () => [neu('ausfahren', 300, 0.55, 0.4)] },
+    { name: t('Einfahren'), mal: 1, platz: 'anfang', bloecke: () => [neu('einfahren', 600, 0.45, 0.7)] },
+    { name: t('Gleichmäßig'), mal: 1, bloecke: () => [neu('fahren', 600, 0.75)] },
+    { name: t('Intervalle'), mal: 4, bloecke: () => [neu('intervall', 180, 1.1), neu('pause', 180, 0.5)] },
+    { name: t('Rampe'), mal: 1, bloecke: () => [neu('fahren', 600, 0.6, 0.9)] },
+    { name: t('Anstieg'), mal: 1, bloecke: () => [{ dauer: 300, art: 'fahren', leistung: null, steigung: [4, 4] }] },
+    { name: t('Frei'), mal: 1, bloecke: () => [{ dauer: 300, art: 'frei', leistung: null }] },
+    { name: t('Ausfahren'), mal: 1, platz: 'ende', bloecke: () => [neu('ausfahren', 300, 0.55, 0.4)] },
   ];
   function fuege(v: Vorlage, wohin?: Platz) {
     merke();
@@ -229,28 +230,28 @@
 {#snippet regler(name: string, feld: string, wert: string | number, einheit: string, setze: (x: HTMLInputElement) => void, dreh: (r: 1 | -1) => void, text = false)}
   <div class="regler"><label for="r-{feld}">{name}</label>
     <span class="dreher">
-      <button aria-label="{name} verringern" onclick={() => dreh(-1)}><Symbol name="minus" /></button>
+      <button aria-label={t('{name} verringern', { name })} onclick={() => dreh(-1)}><Symbol name="minus" /></button>
       <input id="r-{feld}" data-feld={feld} inputmode={text ? undefined : 'decimal'} value={wert}
         onchange={(x) => setze(x.currentTarget)} onkeydown={(t) => { if (t.key === 'Enter') t.currentTarget.blur(); if (!text && (t.key === 'ArrowUp' || t.key === 'ArrowDown')) { t.preventDefault(); setze(t.currentTarget); dreh(t.key === 'ArrowUp' ? 1 : -1); } }} />
       {#if einheit}<small>{einheit}</small>{/if}
-      <button aria-label="{name} erhöhen" onclick={() => dreh(1)}><Symbol name="plus" /></button>
+      <button aria-label={t('{name} erhöhen', { name })} onclick={() => dreh(1)}><Symbol name="plus" /></button>
     </span>
   </div>
 {/snippet}
 
 {#if e}
   <header>
-    <input class="name" aria-label="Name des Workouts" maxlength="120" placeholder="Name des Workouts" bind:value={e.name} />
-    <div class="zeile"><button class="rund" aria-label="Rückgängig" title="Rückgängig (⌘ Z)" disabled={!verlauf.length} onclick={zurueck}><Symbol name="rueckgaengig" /></button><button class="leise" aria-keyshortcuts="Escape" onclick={abbrechen}>Abbrechen</button><button class="haupt" disabled={!!fehler} aria-keyshortcuts="Meta+S Control+S" onclick={sichere}>Speichern</button></div>
+    <input class="name" aria-label={t('Name des Workouts')} maxlength="120" placeholder={t('Name des Workouts')} bind:value={e.name} />
+    <div class="zeile"><button class="rund" aria-label={t('Rückgängig')} title={t('Rückgängig ({taste})', { taste: MAC ? '⌘ Z' : `${t('Strg')} Z` })} disabled={!verlauf.length} onclick={zurueck}><Symbol name="rueckgaengig" /></button><button class="leise" aria-keyshortcuts="Escape" onclick={abbrechen}>{t('Abbrechen')}</button><button class="haupt" disabled={!!fehler} aria-keyshortcuts="Meta+S Control+S" onclick={sichere}>{t('Speichern')}</button></div>
   </header>
   <main>
     <p class="unter" role="status">
       {#if fehler}<span class="zeile warnung"><Symbol name="warnung" />{fehler}</span>
-      {:else if info}{minuten(info.dauer_s)} min{info.hoechst_w ? `, im Schnitt ${info.mittel_w} W, höchstens ${info.hoechst_w} W` : ''}{info.steigung ? `, Steigung ${spanne(info.steigung)}` : ''}{/if}
+      {:else if info}{minuten(info.dauer_s)} min{info.hoechst_w ? `, ${t('im Schnitt {watt} W', { watt: info.mittel_w })}, ${t('höchstens {watt} W', { watt: info.hoechst_w })}` : ''}{info.steigung ? `, ${t('Steigung {wert}', { wert: spanne(info.steigung) })}` : ''}{/if}
     </p>
     <Plan {e} {ftp} {watt} bind:wahl vorlagen={VORLAGEN} {merke} {fuege} {versetze} taste={amBlock} />
 
-    <section class="blockfeld" aria-label="Gewählter Block">
+    <section class="blockfeld" aria-label={t('Gewählter Block')}>
       {#if ort}
         {const { g, b, gi, bi } = $derived(ort)}
         {const v = $derived(vorgabe(b))}
@@ -260,46 +261,46 @@
         {const lies = (i: 0 | 1) => (x: HTMLInputElement) => { setzeWert(b, i, Number(x.value.replace(',', '.').replace('−', '-') || NaN)); x.value = lesbar(b, i); }}
         {#key b.k}
           <div class="gruppe">
-            {@render regler('Dauer', 'dauer', uhr(b.dauer), '', (x) => setzeDauer(b, x), (r) => aendereDauer(b, r), true)}
+            {@render regler(t('Dauer'), 'dauer', uhr(b.dauer), '', (x) => setzeDauer(b, x), (r) => aendereDauer(b, r), true)}
             {#if w}
-              {@render regler(rampe ? 'Von' : v === 'steigung' ? 'Steigung' : 'Leistung', 'von', lesbar(b, 0), einheit, lies(0), (r) => aendereWert(b, 0, r))}
-              {#if rampe}{@render regler('Bis', 'bis', lesbar(b, 1), einheit, lies(1), (r) => aendereWert(b, 1, r))}{/if}
-              <label class="rampe"><input type="checkbox" checked={rampe} onchange={(x) => setzeRampe(b, x.currentTarget.checked)} />Rampe</label>
+              {@render regler(rampe ? t('Von') : v === 'steigung' ? t('Steigung') : t('Leistung'), 'von', lesbar(b, 0), einheit, lies(0), (r) => aendereWert(b, 0, r))}
+              {#if rampe}{@render regler(t('Bis'), 'bis', lesbar(b, 1), einheit, lies(1), (r) => aendereWert(b, 1, r))}{/if}
+              <label class="rampe"><input type="checkbox" checked={rampe} onchange={(x) => setzeRampe(b, x.currentTarget.checked)} />{t('Rampe')}</label>
             {/if}
             <span class="knoepfe">
-              <button class="rund links" aria-label="Block nach vorn" title="Nach vorn (Alt ←)" disabled={gi === 0 && g.bloecke.length === 1} onclick={() => verschiebe(gi, bi, -1)}><Symbol name="hoch" /></button>
-              <button class="rund links" aria-label="Block nach hinten" title="Nach hinten (Alt →)" disabled={gi === e.gruppen.length - 1 && g.bloecke.length === 1} onclick={() => verschiebe(gi, bi, 1)}><Symbol name="tief" /></button>
-              <button class="rund" aria-label="Block verdoppeln" title="Verdoppeln (D)" onclick={() => verdopple(gi, bi)}><Symbol name="kopie" /></button>
-              <button class="rund" aria-label="Block löschen" title="Löschen (Entf)" onclick={() => loesche(gi, bi)}><Symbol name="zu" /></button>
+              <button class="rund links" aria-label={t('Block nach vorn')} title={t('Nach vorn (Alt ←)')} disabled={gi === 0 && g.bloecke.length === 1} onclick={() => verschiebe(gi, bi, -1)}><Symbol name="hoch" /></button>
+              <button class="rund links" aria-label={t('Block nach hinten')} title={t('Nach hinten (Alt →)')} disabled={gi === e.gruppen.length - 1 && g.bloecke.length === 1} onclick={() => verschiebe(gi, bi, 1)}><Symbol name="tief" /></button>
+              <button class="rund" aria-label={t('Block verdoppeln')} title={t('Verdoppeln (D)')} onclick={() => verdopple(gi, bi)}><Symbol name="kopie" /></button>
+              <button class="rund" aria-label={t('Block löschen')} title={t('Löschen (Entf)')} onclick={() => loesche(gi, bi)}><Symbol name="zu" /></button>
             </span>
           </div>
           <div class="gruppe">
-            {@render regler('Wiederholen', 'mal', g.mal, '×', (x) => { setzeMal(g, Number(x.value)); x.value = String(g.mal); }, (r) => setzeMal(g, g.mal + r))}
-            <label class="regler">Vorgabe<select class="feld" data-feld="vorgabe" value={v} onchange={(x) => setzeVorgabe(b, x.currentTarget.value as Vorgabe)}><option value="leistung">Leistung</option><option value="steigung">Steigung</option><option value="frei">Keine</option></select></label>
-            {#if w}<label class="regler">Name<select class="feld" data-feld="art" value={b.art} onchange={(x) => { merke(); b.art = x.currentTarget.value as Blockart; }}>{#each Object.entries(ARTEN).filter(([id]) => id !== 'frei') as [id, name]}<option value={id}>{name}</option>{/each}</select></label>{/if}
-            <label class="regler">Trittfrequenz<input class="feld tf" data-feld="tf" type="number" min="20" max="200" placeholder="frei" value={b.trittfrequenz ?? ''} onchange={(x) => { merke(); b.trittfrequenz = Math.round(x.currentTarget.valueAsNumber) || null; }} /></label>
+            {@render regler(t('Wiederholen'), 'mal', g.mal, '×', (x) => { setzeMal(g, Number(x.value)); x.value = String(g.mal); }, (r) => setzeMal(g, g.mal + r))}
+            <label class="regler">{t('Vorgabe')}<select class="feld" data-feld="vorgabe" value={v} onchange={(x) => setzeVorgabe(b, x.currentTarget.value as Vorgabe)}><option value="leistung">{t('Leistung')}</option><option value="steigung">{t('Steigung')}</option><option value="frei">{t('Keine')}</option></select></label>
+            {#if w}<label class="regler">{t('Name')}<select class="feld" data-feld="art" value={b.art} onchange={(x) => { merke(); b.art = x.currentTarget.value as Blockart; }}>{#each Object.entries(ARTEN).filter(([id]) => id !== 'frei') as [id, name]}<option value={id}>{t(name)}</option>{/each}</select></label>{/if}
+            <label class="regler">{t('Trittfrequenz')}<input class="feld tf" data-feld="tf" type="number" min="20" max="200" placeholder={t('frei')} value={b.trittfrequenz ?? ''} onchange={(x) => { merke(); b.trittfrequenz = Math.round(x.currentTarget.valueAsNumber) || null; }} /></label>
             {#if b.leistung}
-              <div class="regler"><span id="r-einheit">Leistung in</span>
-                <span class="wechsel" role="group" aria-labelledby="r-einheit"><button aria-pressed={watt} onclick={() => (z.prozent = false)}>Watt</button><button aria-pressed={!watt} onclick={() => (z.prozent = true)}>% FTP</button></span></div>
+              <div class="regler"><span id="r-einheit">{t('Leistung in')}</span>
+                <span class="wechsel" role="group" aria-labelledby="r-einheit"><button aria-pressed={watt} onclick={() => (z.prozent = false)}>{t('Watt')}</button><button aria-pressed={!watt} onclick={() => (z.prozent = true)}>% FTP</button></span></div>
             {/if}
           </div>
         {/key}
-      {:else}<p class="leise">Zieh einen Block hoch oder runter für die Leistung, an der rechten Kante für die Dauer, seitwärts zum Verschieben.</p>{/if}
+      {:else}<p class="leise">{t('Zieh einen Block hoch oder runter für die Leistung, an der rechten Kante für die Dauer, seitwärts zum Verschieben.')}</p>{/if}
     </section>
 
     <details>
-      <summary>Beschreibung und FTP</summary>
+      <summary>{t('Beschreibung und FTP')}</summary>
       <div class="angaben">
-        <label class="breit haken"><input type="checkbox" checked={!e.watt} onchange={(x) => (e!.watt = !x.currentTarget.checked)} />Watt anpassen, wenn sich meine FTP ändert</label>
-        <label class="breit">Beschreibung<textarea class="feld" rows="2" maxlength="1000" bind:value={e.beschreibung}></textarea></label>
+        <label class="breit haken"><input type="checkbox" checked={!e.watt} onchange={(x) => (e!.watt = !x.currentTarget.checked)} />{t('Watt anpassen, wenn sich meine FTP ändert')}</label>
+        <label class="breit">{t('Beschreibung')}<textarea class="feld" rows="2" maxlength="1000" bind:value={e.beschreibung}></textarea></label>
       </div>
     </details>
   </main>
 {/if}
 {#if fragt}
-  <Dialog titel="Änderungen verwerfen?" zu={() => (fragt = false)}>
-    <p>Der Entwurf wurde noch nicht gespeichert.</p>
-    <div class="zeile" style="margin-top:28px"><button class="platte" onclick={() => (fragt = false)}>Weiter bearbeiten</button><button class="warnung" onclick={() => (z.seite = 'workouts')}>Verwerfen</button></div>
+  <Dialog titel={t('Änderungen verwerfen?')} zu={() => (fragt = false)}>
+    <p>{t('Der Entwurf wurde noch nicht gespeichert.')}</p>
+    <div class="zeile" style="margin-top:28px"><button class="platte" onclick={() => (fragt = false)}>{t('Weiter bearbeiten')}</button><button class="warnung" onclick={() => (z.seite = 'workouts')}>{t('Verwerfen')}</button></div>
   </Dialog>
 {/if}
 
@@ -336,5 +337,7 @@
   .angaben .haken { display: flex; align-items: center; gap: 12px; font-size: 18px; }
   .haken input { width: 22px; height: 22px; flex: none; }
   .angaben .feld { margin-top: 4px; }
-  @media (max-width: 620px) { header .haupt { min-height: 52px; padding: 0 24px; font-size: 18px; } header .zeile { flex-wrap: nowrap; gap: 4px; } header { flex-direction: column; align-items: stretch; } .name { font-size: 34px; } .angaben { grid-template-columns: 1fr; } .knoepfe { margin-left: 0; } }
+  /* Schmal bekommt der Name eine eigene Zeile, sonst schneiden ihn die Knöpfe ab. */
+  @media (max-width: 1080px) { header { flex-direction: column; align-items: stretch; gap: 12px; } header .zeile { flex-wrap: nowrap; } }
+  @media (max-width: 620px) { header .haupt { min-height: 52px; padding: 0 24px; font-size: 18px; } header .zeile { gap: 4px; } .name { font-size: 34px; } .angaben { grid-template-columns: 1fr; } .knoepfe { margin-left: 0; } }
 </style>

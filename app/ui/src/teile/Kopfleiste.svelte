@@ -1,18 +1,19 @@
 <script lang="ts">
+  import { t } from '../sprache.svelte';
   import { tu, z, type Seite } from '../zustand.svelte';
   import Symbol from './Symbol.svelte';
-  const BEREICHE: [Seite, string][] = [['start', 'Start'], ['workouts', 'Workouts'], ['verlauf', 'Verlauf']];
+  const BEREICHE = $derived<[Seite, string][]>([['start', t('Start')], ['workouts', t('Workouts')], ['verlauf', t('Verlauf')]]);
   let { dunkel }: { dunkel: boolean } = $props();
 </script>
 <header class="kopfleiste">
-  <nav aria-label="Hauptnavigation">
+  <nav aria-label={t('Hauptnavigation')}>
     {#each BEREICHE as [seite, name], i}
       <button aria-current={z.seite === seite ? 'page' : undefined} aria-keyshortcuts={String(i + 1)} onclick={() => (z.seite = seite)}>{name}</button>
     {/each}
   </nav>
   <div class="rechts">
-    <button class="rund" aria-label={dunkel ? 'Heller Modus' : 'Dunkler Modus'} onclick={() => z.a && tu('profil', { profil: { ...z.a.profil, thema: dunkel ? 'hell' : 'dunkel' } })}><Symbol name="mond" /></button>
-    <button aria-label="Profil und Einstellungen" aria-current={z.seite === 'profil' ? 'page' : undefined} onclick={() => (z.seite = 'profil')}>Profil</button>
+    <button class="rund" aria-label={dunkel ? t('Heller Modus') : t('Dunkler Modus')} onclick={() => z.a && tu('profil', { profil: { ...z.a.profil, thema: dunkel ? 'hell' : 'dunkel' } })}><Symbol name="mond" /></button>
+    <button aria-label={t('Profil und Einstellungen')} aria-current={z.seite === 'profil' ? 'page' : undefined} onclick={() => (z.seite = 'profil')}>{t('Profil')}</button>
   </div>
 </header>
 <style>
@@ -23,5 +24,5 @@
   [aria-current] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 9px; }
   .rechts { display: flex; gap: 14px; }
   .rund { width: 48px; }
-  @media (max-width: 560px) { nav { gap: 16px; } button { font-size: 17px; } .rechts { gap: 4px; } .rund { width: 44px; } }
+  @media (max-width: 560px) { nav { gap: clamp(8px, 3vw, 16px); } button { font-size: clamp(13px, 3.9vw, 17px); } .rechts { gap: 4px; } .rund { width: 44px; } }
 </style>

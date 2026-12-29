@@ -131,17 +131,21 @@ fn ganze_einheit() {
     let a = s.warte(20.0);
     assert!(a["werte"]["puls"].is_number() && a["fahrt"]["hinweise"].as_array().unwrap().is_empty());
 
-    // Bis zum Ende: automatisch gespeichert
+    // Bis zum Ende: Das Workout ist geschafft, die Fahrt läuft locker und frei weiter.
     s.tu("ueberspringen");
     s.toene.clear();
     let a = s.warte(245.0);
-    assert_eq!(a["fahrt"], Value::Null);
+    let f = &a["fahrt"];
+    assert_eq!((f["titel"].as_str(), f["workout"].is_null(), &f["pausiert"], f["modus"].as_str()), (Some("Workout geschafft"), true, &Value::Null, Some("erg")));
     assert_eq!(s.toene.last().unwrap(), "ende");
+    assert!(f["ziel_w"].as_f64().unwrap() <= 100.0, "höchstens halbe FTP: {}", f["ziel_w"]);
+    let a = s.tu("beenden")["ansicht"].clone();
+    s.warte(3.0);
     let id = a["zuletzt"].as_str().unwrap().to_string();
     assert_eq!(s.befehle().last().unwrap(), &vec![1], "am Ende zurückgesetzt");
     let w = s.mit_id("auswertung", &id);
-    assert_eq!((w["werte"]["dauer_s"].as_u64(), w["werte"]["vergangen_s"].as_u64()), (Some(30 + 10 + 44 + 240), Some(344)));
-    assert_eq!(w["runden"].as_array().unwrap().len(), 3);
+    assert_eq!((w["werte"]["dauer_s"].as_u64(), w["werte"]["vergangen_s"].as_u64()), (Some(30 + 10 + 44 + 245), Some(349)));
+    assert_eq!(w["runden"].as_array().unwrap().len(), 4);
     assert!(!s.speicher.keys().any(|k| k.0 == "stand"));
 
     // FIT für die unabhängige Prüfung ablegen
@@ -243,7 +247,7 @@ fn einbruch_der_trittfrequenz_senkt_das_ziel() {
     s.ok(json!({ "art": "demo_schwach", "sekunden": 6 }));
     let a = s.warte(6.0);
     assert_eq!(a["fahrt"]["ziel_w"], 120.0);
-    let mitte = s.warte(6.0)["fahrt"]["ziel_w"].as_f64().unwrap();
+    let mitte = s.warte(3.0)["fahrt"]["ziel_w"].as_f64().unwrap();
     assert!(mitte > 120.0 && mitte < 200.0, "{mitte}");
     let a = s.warte(12.0);
     assert_eq!((a["fahrt"]["ziel_w"].as_f64(), a["fahrt"]["hinweise"].as_array().unwrap().len()), (Some(200.0), 0));
@@ -378,7 +382,11 @@ fn steigung_und_leistung_gemischt() {
     s.ok(json!({ "art": "schalte", "stufen": 1 }));
     let a = s.warte(5.0);
     assert_eq!((a["fahrt"]["ziel_w"].as_f64(), a["fahrt"]["stellwert"]["wert"].as_u64()), (Some(126.0), Some(105)));
-    s.warte(60.0);
+    // Endet das Workout auf der Straße, bleibt es bei der Straße: eben und im selben Gang.
+    let a = s.warte(60.0);
+    assert_eq!((a["fahrt"]["titel"].as_str(), a["fahrt"]["modus"].as_str(), a["fahrt"]["ziel_steigung"].as_f64(), a["fahrt"]["schaltung"]["gang"].as_u64()), (Some("Workout geschafft"), Some("steigung"), Some(0.0), Some(14)));
+    s.tu("beenden");
+    s.warte(3.0);
     assert_eq!(s.befehle().last().unwrap(), &vec![1]);
     let (id, w) = auswertung(&mut s);
     assert!(w["werte"]["rr"].as_u64().unwrap() > 100 && w["werte"]["kern"].as_f64().unwrap() > 36.5);
@@ -585,24 +593,34 @@ fn zwift_click_in_der_demo() {
     assert_eq!(gang(&druecke(&mut s, "plus")), 12);
     assert_eq!(gang(&druecke(&mut s, "plus")), 13);
     assert_eq!(gang(&druecke(&mut s, "minus")), 12);
-    assert_eq!(gang(&druecke(&mut s, "b")), 11);
-    druecke(&mut s, "minus");
-    assert_eq!(gang(&druecke(&mut s, "y")), 11, "zurück in die Mitte");
-    assert_eq!(druecke(&mut s, "hoch")["fahrt"]["stellwert"]["wert"], 0.5);
-    assert_eq!(druecke(&mut s, "z")["fahrt"]["runde"]["nr"], 2);
+    assert_eq!(druecke(&mut s, "rechts")["fahrt"]["runde"]["nr"], 2);
     assert_eq!(druecke(&mut s, "a")["fahrt"]["pausiert"], "nutzer");
-    assert_eq!(druecke(&mut s, "links")["fahrt"]["pausiert"], Value::Null);
+    assert_eq!(druecke(&mut s, "a")["fahrt"]["pausiert"], Value::Null);
+    // Beenden, Betriebsart und Werte öffnet die Oberfläche; im Kern ändert die Taste nichts.
+    for k in ["b", "hoch", "runter", "y", "z", "links"] {
+        let a = druecke(&mut s, k);
+        assert_eq!((gang(&a), &a["fahrt"]["pausiert"], &a["fahrt"]["stellwert"]["wert"], &a["fahrt"]["runde"]["nr"]), (12, &Value::Null, &json!(0.0), &json!(2)), "{k}");
+    }
+    assert_eq!((&a["click"]["belegung"]["leichter"], &a["click"]["belegung"]["beenden"], a["click"]["belegung"].as_object().unwrap().len()), (&json!("minus"), &json!("b"), 10));
+    // Links gesperrt: Rechts übernimmt das Nötigste, auch wenn der linke Teil dabei einschläft.
     s.ok(json!({ "art": "demo_click", "knopf": null, "gesperrt": true }));
     let a = druecke(&mut s, "minus");
-    assert_eq!(gang(&a), 11, "gesperrt");
+    assert_eq!(gang(&a), 12, "gesperrt");
     assert!(a["fahrt"]["hinweise"].to_string().contains("gesperrt"));
+    assert_eq!(a["click"]["belegung"], json!({ "schwerer": "plus", "leichter": "b", "pause": "a", "ueberspringen": "z", "musik": "y" }));
+    assert_eq!(gang(&druecke(&mut s, "b")), 11);
+    assert_eq!(druecke(&mut s, "z")["fahrt"]["runde"]["nr"], 3);
+    s.ok(json!({ "art": "demo_ausfall", "geraet": "demo:click-links", "sekunden": 5 }));
     assert_eq!(gang(&druecke(&mut s, "b")), 10);
+    s.warte(8.0);
+    s.ok(json!({ "art": "demo_click", "knopf": null, "gesperrt": false }));
+    assert_eq!(druecke(&mut s, "minus")["click"]["nur_rechts"], false);
     s.tu("beenden");
     los(&mut s, "schwelle-3x10");
     druecke(&mut s, "plus");
     assert_eq!(druecke(&mut s, "plus")["fahrt"]["stellwert"], json!({ "was": "intensitaet", "wert": 110 }));
-    assert_eq!(druecke(&mut s, "y")["fahrt"]["stellwert"]["wert"], 100);
-    assert_eq!(druecke(&mut s, "z")["fahrt"]["block"], 1);
+    assert_eq!(druecke(&mut s, "rechts")["fahrt"]["block"], 1);
+    assert_eq!(druecke(&mut s, "links")["fahrt"]["block"], 0);
 }
 
 #[test]
@@ -677,4 +695,428 @@ fn eigene_gruppen_und_leere_bibliothek() {
     s.starte();
     assert_eq!(s.tu("takt")["ansicht"]["gruppen"].as_array().unwrap().len(), 1);
     assert_eq!(s.ok(json!({ "art": "bibliothek", "suche": "hügelland" }))["antwort"].as_array().unwrap().len(), 1, "das Workout bleibt");
+}
+
+/// Echter FTMS-Trainer und Pedale, deren Werte der Test vorgibt.
+struct Rad {
+    s: Stand,
+    rpm: f64,
+    /// Anteil der Trainerleistung, den die Pedale zeigen; 0 heißt nicht treten.
+    pedal: f64,
+    kurbel: f64,
+    ziel: Option<i16>,
+    antworten: bool,
+}
+impl Rad {
+    fn neu(bloecke: Value) -> Self {
+        let mut s = Stand::default();
+        s.speicher.insert(("einstellungen".into(), "profil".into()), json!({ "eingerichtet": true, "ftp": 250.0 }).to_string());
+        s.speicher.insert(("workouts".into(), "w".into()), json!({ "id": "w", "name": "w", "beschreibung": "", "importiert": false, "eigen": true, "bloecke": bloecke }).to_string());
+        s.starte();
+        s.ok(json!({ "art": "verbunden", "id": "T", "name": "T", "dienste": [0x1826] }));
+        s.ok(json!({ "art": "daten", "id": "T", "merkmal": 0x2ACC, "daten": [2, 0x40, 0, 0, 0x0C, 0x20, 0, 0] }));
+        s.ok(json!({ "art": "daten", "id": "T", "merkmal": 0x2AD8, "daten": [50, 0, 0xE8, 3, 1, 0] }));
+        s.ok(json!({ "art": "verbunden", "id": "P", "name": "P", "dienste": [0x1818] }));
+        let mut r = Rad { s, rpm: 0.0, pedal: 1.0, kurbel: 0.0, ziel: None, antworten: true };
+        r.fahre(5.0, 0.0);
+        r
+    }
+    fn fahre(&mut self, s: f64, rpm: f64) -> Value {
+        self.rpm = rpm;
+        let mut a = Value::Null;
+        for i in 0..(s * 4.0) as u32 {
+            a = self.s.warte(0.25);
+            for w in std::mem::take(&mut self.s.wirkungen) {
+                if w["art"] != "schreibe" {
+                    continue;
+                }
+                let d: Vec<u8> = serde_json::from_value(w["daten"].clone()).unwrap();
+                match d[0] {
+                    5 => self.ziel = Some(i16::from_le_bytes([d[1], d[2]])),
+                    1 => self.ziel = None,
+                    _ => {}
+                }
+                if self.antworten {
+                    self.s.ok(json!({ "art": "daten", "id": "T", "merkmal": 0x2AD9, "daten": [0x80, d[0], 1] }));
+                }
+            }
+            if i % 4 == 0 {
+                let watt = if self.rpm > 0.0 { self.ziel.unwrap_or(90) } else { 0 };
+                let mut b = vec![0x40, 0];
+                b.extend(0u16.to_le_bytes());
+                b.extend(watt.to_le_bytes());
+                self.s.ok(json!({ "art": "daten", "id": "T", "merkmal": 0x2AD2, "daten": b }));
+                self.kurbel += self.rpm / 60.0;
+                let zeit = self.s.ms / 1000.0 - self.kurbel.fract() * 60.0 / self.rpm.max(10.0);
+                let mut b = vec![0x20, 0];
+                b.extend(((watt as f64 * self.pedal).round() as i16).to_le_bytes());
+                b.extend((self.kurbel as u16).to_le_bytes());
+                // Steht die Kurbel, bleibt auch ihr letzter Zeitpunkt stehen.
+                b.extend(if self.rpm > 0.0 { (zeit * 1024.0) as u64 as u16 } else { 0 }.to_le_bytes());
+                self.s.ok(json!({ "art": "daten", "id": "P", "merkmal": 0x2A63, "daten": b }));
+            }
+        }
+        a
+    }
+}
+fn block(dauer: u32, anteil: f64, tf: Option<u16>) -> Value {
+    json!({ "dauer": dauer, "art": "fahren", "leistung": [anteil, anteil], "steigung": null, "trittfrequenz": tf, "texte": [] })
+}
+
+#[test]
+fn langsamer_tritt_behaelt_die_last() {
+    // Laut Plan 48 Umdrehungen: keine Senkung
+    let mut r = Rad::neu(json!([block(120, 0.6, None), block(900, 0.9, Some(48))]));
+    los(&mut r.s, "w");
+    r.fahre(122.0, 90.0);
+    let a = r.fahre(60.0, 48.0);
+    assert_eq!((r.ziel, a["fahrt"]["ziel_w"].as_f64()), (Some(225), Some(225.0)), "{}", a["fahrt"]["hinweise"]);
+    // Ohne Plan: Ein Einbruch senkt das Ziel. Wer danach gleichmäßig weitertritt, bekommt es zurück.
+    for danach in [57.0, 48.0] {
+        let mut r = Rad::neu(json!([block(1200, 0.9, None)]));
+        los(&mut r.s, "w");
+        r.fahre(60.0, 85.0);
+        r.fahre(8.0, 40.0);
+        assert_eq!(r.ziel, Some(135));
+        r.fahre(45.0, danach);
+        assert_eq!(r.ziel, Some(225), "{danach} rpm");
+    }
+}
+
+#[test]
+fn uhr_und_last_warten_auf_den_tritt() {
+    let mut r = Rad::neu(json!([block(1200, 1.2, None)]));
+    los(&mut r.s, "w");
+    let a = r.fahre(20.0, 0.0);
+    assert_eq!((&a["fahrt"]["pausiert"], a["fahrt"]["zeit_s"].as_f64(), r.ziel), (&json!("stillstand"), Some(0.0), None));
+    // Antreten: Die Last beginnt bei 60 % und steht wenige Sekunden später ganz.
+    let mut erste = None;
+    for _ in 0..16 {
+        r.fahre(0.25, 80.0);
+        erste = erste.or(r.ziel);
+    }
+    assert!((180..=230).contains(&erste.unwrap()), "{erste:?}");
+    let a = r.fahre(56.0, 80.0);
+    assert_eq!((r.ziel, &a["fahrt"]["pausiert"]), (Some(300), &Value::Null));
+    // Absteigen hält Uhr und Schnitt an und löst die Last.
+    let a = r.fahre(300.0, 0.0);
+    assert_eq!((&a["fahrt"]["pausiert"], r.ziel), (&json!("stillstand"), None));
+    assert!(a["fahrt"]["zeit_s"].as_f64().unwrap() < 68.0, "{}", a["fahrt"]["zeit_s"]);
+    let a = r.fahre(20.0, 80.0);
+    assert_eq!((r.ziel, &a["fahrt"]["pausiert"]), (Some(300), &Value::Null));
+    // Eigene Pause: Treten allein setzt nicht fort. „Weiter“ im Stand wartet auf den Tritt.
+    r.s.tu("pause");
+    assert_eq!(r.fahre(10.0, 80.0)["fahrt"]["pausiert"], "nutzer");
+    r.fahre(10.0, 0.0);
+    r.s.tu("weiter");
+    assert_eq!((r.fahre(10.0, 0.0)["fahrt"]["pausiert"].clone(), r.ziel), (json!("stillstand"), None));
+    // Noch einmal „Weiter“ fährt trotzdem, aber mit verminderter Last.
+    r.s.tu("weiter");
+    assert_eq!((r.fahre(10.0, 0.0)["fahrt"]["pausiert"].clone(), r.ziel), (Value::Null, Some(180)));
+    // Fällt im Stillstand der Trainer aus, geht es nicht mehr von selbst weiter.
+    r.fahre(20.0, 80.0);
+    r.fahre(10.0, 0.0);
+    r.s.ok(json!({ "art": "getrennt", "id": "T" }));
+    assert_eq!(r.fahre(10.0, 80.0)["fahrt"]["pausiert"], "trainer_getrennt");
+}
+
+#[test]
+fn kurzer_stillstand_verliert_die_steuerung_nicht() {
+    // Zu jedem Zeitpunkt der Entlastung wieder antreten
+    for n in 12..40 {
+        let mut r = Rad::neu(json!([block(1200, 1.0, None)]));
+        los(&mut r.s, "w");
+        r.fahre(30.0, 80.0);
+        r.fahre(n as f64 / 4.0, 0.0);
+        let a = r.fahre(25.0, 80.0);
+        assert_eq!((r.ziel, &a["fahrt"]["pausiert"], &a["fahrt"]["steuert"]), (Some(250), &Value::Null, &json!(true)), "nach {n} Takten");
+    }
+}
+
+#[test]
+fn trainer_folgt_den_pedalen() {
+    let mut r = Rad::neu(json!([block(1200, 0.8, None)]));
+    r.pedal = 0.93;
+    los(&mut r.s, "w");
+    let a = r.fahre(90.0, 85.0);
+    let ziel = r.ziel.unwrap() as f64;
+    assert!((ziel * 0.93 - 200.0).abs() < 5.0, "{ziel}");
+    assert_eq!((&a["fahrt"]["ziel_w"], &a["fahrt"]["abweichung"]), (&json!(200.0), &json!("im_ziel")));
+    // Grob falsche Pedale verschieben die Last höchstens um 15 %.
+    r.pedal = 0.5;
+    r.fahre(200.0, 85.0);
+    assert!(r.ziel.unwrap() <= 230, "{:?}", r.ziel);
+    // Misst der Trainer selbst, gilt das Ziel unverändert.
+    r.s.ok(json!({ "art": "quelle", "groesse": "leistung", "geraet": "T" }));
+    r.fahre(20.0, 85.0);
+    assert_eq!(r.ziel, Some(200));
+}
+
+#[test]
+fn warnung_nach_dem_beenden_bleibt_stehen() {
+    let mut r = Rad::neu(json!([block(1200, 0.8, None)]));
+    los(&mut r.s, "w");
+    r.fahre(30.0, 80.0);
+    r.antworten = false;
+    r.s.tu("beenden");
+    let a = r.fahre(20.0, 0.0);
+    assert!(a["fahrt"].is_null() && a["meldung"].as_str().unwrap().contains("nicht bestätigt"));
+    assert!(r.s.tu("meldung_gelesen")["ansicht"]["meldung"].is_null());
+}
+
+#[test]
+fn offene_fahrt_verwerfen_und_suche() {
+    let mut s = demo();
+    los(&mut s, "lockere-beine-20");
+    s.warte(130.0);
+    s.starte();
+    let id = s.tu("takt")["ansicht"]["offen"]["id"].as_str().unwrap().to_string();
+    let a = s.ok(json!({ "art": "verwerfen", "id": id }))["ansicht"].clone();
+    assert!(a["offen"].is_null());
+    assert!(!s.speicher.keys().any(|(t, k)| t != "workouts" && k.starts_with(&id)), "nichts bleibt liegen");
+    for t in ["vo2max", "VO₂", "5x4", "5 × 4"] {
+        let n = s.ok(json!({ "art": "bibliothek", "suche": t }))["antwort"].as_array().unwrap().len();
+        assert!(n > 0, "{t}");
+    }
+}
+
+#[test]
+fn zurueck_nach_dem_ueberspringen() {
+    let mut s = demo();
+    for id in ["demo:click-links", "demo:click-rechts"] {
+        s.ok(json!({ "art": "geraet_verbinden", "id": id }));
+    }
+    s.warte(2.0);
+    let druecke = |s: &mut Stand, k: &str| s.ok(json!({ "art": "demo_click", "knopf": k }));
+    los(&mut s, "schwelle-3x10");
+    assert_ne!(s.roh(json!({ "art": "zurueckspringen" }))["fehler"], Value::Null, "noch nichts übersprungen");
+    let vorher = s.warte(100.0)["fahrt"].clone();
+    assert_eq!(vorher["zurueck"], false);
+    druecke(&mut s, "rechts");
+    druecke(&mut s, "rechts");
+    let a = s.warte(40.0);
+    assert_eq!((&a["fahrt"]["block"], &a["fahrt"]["zurueck"]), (&json!(2), &json!(true)));
+    let punkte = a["fahrt"]["zeit_s"].as_f64().unwrap();
+    // Zweimal übersprungen, zweimal zurück: Es geht genau dort weiter, wo es aufgehört hat.
+    druecke(&mut s, "links");
+    assert_eq!(s.warte(1.0)["fahrt"]["block"], 1);
+    druecke(&mut s, "links");
+    let a = s.warte(2.0);
+    let ort = |a: &Value| a["position_s"].as_f64().unwrap();
+    assert_eq!((&a["fahrt"]["block"], &a["fahrt"]["zurueck"]), (&json!(0), &json!(false)));
+    assert!((ort(&a["fahrt"]) - ort(&vorher)).abs() < 4.0, "{} statt {}", ort(&a["fahrt"]), ort(&vorher));
+    assert!(a["fahrt"]["zeit_s"].as_f64().unwrap() > punkte, "die Fahrzeit läuft weiter");
+    // Im Plan steht nur, was zählt: Die Linie endet dort, wo man wieder ist.
+    let spur = a["fahrt"]["spur"].as_array().unwrap().clone();
+    assert!(spur.iter().all(|p| p[0].as_f64().unwrap() <= ort(&a["fahrt"]) + 6.0) && spur.windows(2).all(|p| p[0][0].as_u64() <= p[1][0].as_u64()), "{spur:?}");
+    // Auch nach einem Absturz geht es noch zurück.
+    druecke(&mut s, "rechts");
+    s.warte(3.0);
+    s.starte();
+    s.tu("fortsetzen");
+    assert_eq!(s.tu("zurueckspringen")["ansicht"]["fahrt"]["block"], 0);
+    // Nach dem letzten Abschnitt geht es frei weiter, und selbst von dort noch zurück ins Workout.
+    s.tu("weiter");
+    let n = s.tu("takt")["ansicht"]["fahrt"]["workout"]["bloecke"].as_array().unwrap().len();
+    for _ in 0..n {
+        s.tu("ueberspringen");
+    }
+    let a = s.warte(2.0);
+    assert_eq!((a["fahrt"]["titel"].as_str(), &a["fahrt"]["zurueck"]), (Some("Workout geschafft"), &json!(true)));
+    s.ok(json!({ "art": "modus", "modus": "steigung" }));
+    let a = s.tu("zurueckspringen")["ansicht"].clone();
+    assert_eq!((&a["fahrt"]["block"], a["fahrt"]["modus"].as_str()), (&json!(n - 1), Some("erg")));
+    s.tu("beenden");
+}
+
+#[test]
+fn auswahl_mit_dem_click() {
+    let mut s = demo();
+    for id in ["demo:click-links", "demo:click-rechts"] {
+        s.ok(json!({ "art": "geraet_verbinden", "id": id }));
+    }
+    s.warte(2.0);
+    let druecke = |s: &mut Stand, k: &str| {
+        s.ok(json!({ "art": "demo_click", "knopf": k }));
+        s.warte(1.0)
+    };
+    let gang = |a: &Value| a["fahrt"]["schaltung"]["gang"].as_u64().unwrap();
+    s.ok(json!({ "art": "click_auswahl", "an": true }));
+    assert_eq!(s.warte(1.0)["click"]["auswahl"], false, "nur während einer Fahrt");
+    s.tu("frei_fahren");
+    s.ok(json!({ "art": "modus", "modus": "steigung" }));
+    // Solange ein Menü offen ist, wirkt keine Taste aufs Rad.
+    s.ok(json!({ "art": "click_auswahl", "an": true }));
+    for k in ["plus", "minus", "a", "b", "y", "z", "links", "rechts"] {
+        let a = druecke(&mut s, k);
+        assert_eq!((gang(&a), &a["fahrt"]["pausiert"], &a["fahrt"]["runde"]["nr"]), (11, &Value::Null, &json!(1)), "{k}");
+        assert_eq!(a["click"]["zaehler"][k], 1);
+    }
+    s.ok(json!({ "art": "click_auswahl", "an": false }));
+    assert_eq!(gang(&druecke(&mut s, "plus")), 12);
+    // Eine neue Fahrt beginnt immer mit den Fahrtasten.
+    s.ok(json!({ "art": "click_auswahl", "an": true }));
+    s.tu("beenden");
+    s.tu("frei_fahren");
+    assert_eq!(gang(&druecke(&mut s, "plus")), 12);
+}
+
+#[test]
+fn musik_mit_dem_click() {
+    let mut s = demo();
+    for id in ["demo:click-links", "demo:click-rechts"] {
+        s.ok(json!({ "art": "geraet_verbinden", "id": id }));
+    }
+    s.ok(json!({ "art": "musik_verbinden", "an": true }));
+    s.warte(2.0);
+    s.tu("frei_fahren");
+    s.ok(json!({ "art": "modus", "modus": "steigung" }));
+    let druecke = |s: &mut Stand, k: &str| {
+        s.ok(json!({ "art": "demo_click", "knopf": k }));
+        s.warte(1.0)
+    };
+    let gang = |a: &Value| a["fahrt"]["schaltung"]["gang"].as_u64().unwrap();
+    let a = druecke(&mut s, "y");
+    assert_eq!((&a["musik"]["lage"], &a["fahrt"]["pausiert"]), (&json!("pause"), &Value::Null), "Y pausiert die Musik, nicht die Fahrt");
+    // Y schaltet nichts um: Danach tut jede Taste, was sie immer tut.
+    let a = druecke(&mut s, "plus");
+    assert_eq!((gang(&a), &a["musik"]["lautstaerke"]), (12, &json!(60)));
+    assert_eq!(druecke(&mut s, "a")["fahrt"]["pausiert"], "nutzer");
+    assert_eq!(druecke(&mut s, "y")["musik"]["lage"], "laeuft", "auch in der Pause");
+    let a = druecke(&mut s, "z");
+    assert_eq!((&a["musik"]["titel"]["name"], &a["fahrt"]["runde"]["nr"]), (&json!("Rückenwind"), &json!(1)));
+}
+
+#[test]
+fn volle_last_gleich_nach_der_pause() {
+    let mut r = Rad::neu(json!([block(1200, 0.8, None)]));
+    los(&mut r.s, "w");
+    r.fahre(30.0, 85.0);
+    let ziel = |r: &Rad| r.ziel;
+    assert_eq!(ziel(&r), Some(200));
+    // Eigene Pause, die Beine drehen schon wieder
+    r.s.tu("pause");
+    r.fahre(20.0, 85.0);
+    assert_eq!(ziel(&r), None);
+    r.s.tu("weiter");
+    r.fahre(3.5, 85.0);
+    assert_eq!(ziel(&r), Some(200));
+    // Angehalten und wieder angetreten
+    r.fahre(20.0, 0.0);
+    assert_eq!(ziel(&r), None);
+    r.fahre(5.0, 85.0);
+    assert_eq!(ziel(&r), Some(200));
+}
+
+#[test]
+fn nach_dem_workout_frei_weiter() {
+    // Harter Schluss: Die Last fällt auf die halbe FTP, dann stellt der Fahrer sie selbst.
+    let mut r = Rad::neu(json!([block(30, 1.2, None)]));
+    los(&mut r.s, "w");
+    let a = r.fahre(36.0, 85.0);
+    let ftp = a["fahrt"]["ftp"].as_f64().unwrap();
+    assert_eq!((a["fahrt"]["titel"].as_str(), r.ziel), (Some("Workout geschafft"), Some((ftp / 10.0).round() as i16 * 5)));
+    assert_eq!(a["fahrt"]["stellwert"]["was"], "leistung");
+    r.s.ok(json!({ "art": "stelle", "stufen": 2 }));
+    r.fahre(3.0, 85.0);
+    assert_eq!(r.ziel, Some((ftp / 10.0).round() as i16 * 5 + 10));
+    // Wer absteigt, wird entlastet wie immer; nach einem Absturz geht es frei weiter.
+    assert_eq!(r.fahre(20.0, 0.0)["fahrt"]["pausiert"], "stillstand");
+    assert_eq!(r.ziel, None);
+    r.s.starte();
+    let a = r.s.tu("fortsetzen")["ansicht"].clone();
+    assert_eq!((a["fahrt"]["titel"].as_str(), a["fahrt"]["workout"].is_null()), (Some("Workout geschafft"), true));
+    let id = r.s.tu("beenden")["ansicht"]["zuletzt"].as_str().unwrap().to_string();
+    let w = r.s.mit_id("auswertung", &id);
+    assert_eq!(w["runden"].as_array().unwrap().len(), 2, "Workout und freies Weiterfahren getrennt");
+}
+
+#[test]
+fn leistung_wird_auf_wunsch_geglaettet() {
+    let mut r = Rad::neu(json!([block(60, 0.8, None), block(600, 0.8, None)]));
+    let profil = r.s.tu("takt")["ansicht"]["profil"].clone();
+    assert_eq!(profil["mittel_s"], 3);
+    let schwanken = |r: &mut Rad, s: u32| -> Vec<f64> {
+        (0..s).map(|i| {
+            r.pedal = if i % 2 == 0 { 0.8 } else { 1.2 };
+            r.fahre(1.0, 85.0)["werte"]["leistung"].as_f64().unwrap()
+        }).collect()
+    };
+    let spanne = |v: &[f64]| v.iter().cloned().fold(0.0, f64::max) - v.iter().cloned().fold(f64::MAX, f64::min);
+    los(&mut r.s, "w");
+    schwanken(&mut r, 15);
+    let kurz = spanne(&schwanken(&mut r, 14));
+    let mut p = profil.clone();
+    p["mittel_s"] = json!(10);
+    r.s.ok(json!({ "art": "profil", "profil": p.clone() }));
+    let lang = spanne(&schwanken(&mut r, 14));
+    assert!(kurz > 20.0 && lang < kurz / 2.0, "3 s: {kurz}, 10 s: {lang}");
+    // Ein neuer Abschnitt beginnt mit eigener Leistung statt mit dem Rest des alten.
+    r.pedal = 0.5;
+    r.fahre(20.0, 85.0);
+    r.pedal = 1.0;
+    r.s.tu("ueberspringen");
+    let a = r.fahre(4.0, 85.0);
+    let (ist, ziel) = (a["werte"]["leistung"].as_f64().unwrap(), r.ziel.unwrap() as f64);
+    assert!((ist - ziel).abs() < 12.0, "{ist} statt {ziel}");
+    for falsch in [0, 31] {
+        p["mittel_s"] = json!(falsch);
+        assert_ne!(r.s.roh(json!({ "art": "profil", "profil": p.clone() }))["fehler"], Value::Null);
+    }
+    // Aufgezeichnet wird unverändert jede Sekunde.
+    let id = r.s.tu("beenden")["ansicht"]["zuletzt"].as_str().unwrap().to_string();
+    let w = r.s.mit_id("auswertung", &id);
+    assert!(w["werte"]["leistung_max"].as_f64().unwrap() > 235.0, "{}", w["werte"]);
+}
+
+#[test]
+fn musik_in_der_app() {
+    let befehle = |s: &mut Stand| -> Vec<Value> { std::mem::take(&mut s.wirkungen).into_iter().filter(|w| w["art"] == "musik").map(|w| w["befehl"].clone()).collect() };
+    let mut s = Stand::neu();
+    assert!(s.tu("takt")["ansicht"]["musik"].is_null(), "im Browser gibt es keine Musik");
+    let start = |s: &mut Stand| {
+        let e: Vec<_> = s.speicher.iter().map(|((t, k), w)| json!([t, k, w])).collect();
+        s.ok(json!({ "art": "start", "bluetooth": true, "musik": true, "zone_min": 60, "eintraege": e }));
+    };
+    start(&mut s);
+    assert_eq!(s.warte(5.0)["musik"]["verbunden"], false);
+    assert!(befehle(&mut s).is_empty(), "ungefragt sieht die App nie nach, was läuft");
+    s.ok(json!({ "art": "musik_verbinden", "an": true }));
+    s.warte(5.0);
+    assert_eq!(befehle(&mut s), [json!({ "was": "stand" })], "wartet auf die Antwort");
+    let titel = json!({ "name": "T", "interpret": "I", "bild": "https://example.com/x.jpg", "dauer_s": 200.0 });
+    let r = s.ok(json!({ "art": "musik_stand", "stand": { "lage": "laeuft", "titel": titel, "position_s": 3.0, "lautstaerke": 40, "vor": true } }));
+    assert_eq!((&r["ansicht"]["musik"]["titel"]["name"], &r["ansicht"]["musik"]["titel"]["bild"]), (&json!("T"), &Value::Null));
+    s.ok(json!({ "art": "musik", "wunsch": "lauter" }));
+    s.ok(json!({ "art": "musik", "wunsch": "naechster" }));
+    assert_eq!(befehle(&mut s), [json!({ "was": "lautstaerke", "prozent": 50 }), json!({ "was": "naechster" })]);
+    // Bleibt nach einem Neustart verbunden
+    start(&mut s);
+    assert_eq!(s.warte(1.0)["musik"]["verbunden"], true);
+    assert_eq!(befehle(&mut s).len(), 1);
+}
+#[test]
+fn sprache_folgt_dem_system_und_der_wahl() {
+    let mut s = Stand::neu();
+    let start = |sprache: &str| json!({ "art": "start", "sprache": sprache, "bluetooth": true, "zone_min": 60, "eintraege": [] });
+    assert_eq!(s.ok(start("de-AT"))["ansicht"]["sprache"], "de");
+    // Was es nicht gibt, wird Englisch.
+    assert_eq!(s.ok(start("nl"))["ansicht"]["sprache"], "en");
+    assert_eq!(s.ok(start("it-IT"))["ansicht"]["sprache"], "it");
+    let a = s.ok(json!({ "art": "demo", "an": true }))["ansicht"].clone();
+    assert_eq!(a["geraete"][0]["name"], "Rullo demo");
+    let fahrt = s.tu("frei_fahren")["ansicht"]["fahrt"].clone();
+    assert_eq!(fahrt["titel"], "Uscita libera");
+
+    // Die Wahl im Profil geht vor und wirkt sofort, auch mitten in der Fahrt.
+    let mut p = a["profil"].clone();
+    p["sprache"] = json!("fr");
+    let a = s.ok(json!({ "art": "profil", "profil": p }))["ansicht"].clone();
+    assert_eq!((&a["sprache"], &a["geraete"][0]["name"], &a["fahrt"]["titel"]), (&json!("fr"), &json!("Home-trainer démo"), &json!("Sortie libre")));
+    assert_eq!(s.roh(json!({ "art": "frei_fahren" }))["fehler"], "Une sortie est déjà en cours.");
+    p["sprache"] = json!("tlh");
+    assert_eq!(s.roh(json!({ "art": "profil", "profil": p }))["fehler"], "Langue inconnue.");
+    // Nach dem Neustart gilt sie weiter.
+    s.starte();
+    assert_eq!(s.tu("takt")["ansicht"]["sprache"], "fr");
 }

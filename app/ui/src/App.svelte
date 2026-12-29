@@ -2,8 +2,10 @@
   import { untrack } from 'svelte';
   import { uhr } from './format';
   import { entsperre } from './toene';
-  import { tu, z } from './zustand.svelte';
+  import { t } from './sprache.svelte';
+  import { melde, tu, z } from './zustand.svelte';
   import Dialog from './teile/Dialog.svelte';
+  import Clickwahl from './teile/Clickwahl.svelte';
   import ClickAnleitung from './teile/ClickAnleitung.svelte';
   import Geraete from './teile/Geraete.svelte';
   import Kopfleiste from './teile/Kopfleiste.svelte';
@@ -36,6 +38,12 @@
   const erklaere = $derived(!!z.a?.click?.neu && !z.geraeteOffen && !z.a.offen);
   $effect(() => { if (erklaere) { z.anleitung = true; void tu('click_erklaert'); } });
 
+  let verwerfen = $state(false);
+  async function verwirf(id: string) {
+    verwerfen = false;
+    if (!(await tu('verwerfen', { id })).fehler) melde(t('Fahrt verworfen.'));
+  }
+
   function taste(e: KeyboardEvent) {
     if (!z.a || e.metaKey || e.ctrlKey || e.altKey || e.repeat || document.querySelector('dialog[open]')) return;
     const ziel = e.target as HTMLElement;
@@ -51,11 +59,12 @@
   }
 </script>
 
-<svelte:window onkeydown={taste} />
+<!-- Eine danebengefallene Datei soll die App nicht ersetzen. Annehmen kann sie nur die Workout-Seite. -->
+<svelte:window onkeydown={taste} ondragover={(e) => e.preventDefault()} ondrop={(e) => e.preventDefault()} />
 
 <Pass {ort} {dunkel} />
 {#if z.startfehler}
-  <div class="seite"><main class="fehler"><h1>Start nicht möglich</h1><p class="unter">{z.startfehler}</p><button class="platte" onclick={() => location.reload()}>Erneut versuchen</button></main></div>
+  <div class="seite"><main class="fehler"><h1>{t('Start nicht möglich')}</h1><p class="unter">{z.startfehler}</p><button class="platte" onclick={() => location.reload()}>{t('Erneut versuchen')}</button></main></div>
 {:else if z.a}
   {#if z.a.fahrt}
     <div class="seite"><Fahrt /></div>
@@ -72,11 +81,25 @@
   {/if}
   {#if z.geraeteOffen}<Geraete />{/if}
   {#if z.anleitung}<ClickAnleitung />{/if}
-  {#if z.a.offen}
-    <Dialog titel="Eine Fahrt ist noch offen" pflicht>
-      <p>„{z.a.offen.name}“ wurde nach {uhr(z.a.offen.dauer_s)} unterbrochen. Alles bis dahin ist gesichert.</p>
-      <div class="zeile" style="margin-top:28px"><button class="haupt" onclick={() => { entsperre(); void tu('fortsetzen'); }}><Symbol name="start" voll />Fortsetzen</button>
-        <button class="platte" onclick={async () => { await tu('sichern'); if (z.a?.zuletzt) { z.einheit = z.a.zuletzt; z.seite = 'einheit'; } }}>Speichern</button></div>
+  <Clickwahl />
+  {#if z.a.meldung && !z.a.fahrt}
+    <Dialog titel={t('Trainer prüfen')} zu={() => tu('meldung_gelesen')}>
+      <p>{z.a.meldung} {t('Tritt vorsichtig an. Bleibt er schwer, zieh kurz seinen Netzstecker.')}</p>
+      <button class="haupt" style="margin-top:28px" onclick={() => tu('meldung_gelesen')}>{t('Verstanden')}</button>
+    </Dialog>
+  {/if}
+  {#if z.a.offen && verwerfen}
+    {const id = z.a.offen.id}
+    <Dialog titel={t('Fahrt verwerfen?')} zu={() => (verwerfen = false)}>
+      <p>{t('Die Aufzeichnung wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.')}</p>
+      <div class="zeile" style="margin-top:28px"><button class="platte" onclick={() => (verwerfen = false)}>{t('Behalten')}</button><button class="warnung" onclick={() => verwirf(id)}>{t('Endgültig löschen')}</button></div>
+    </Dialog>
+  {:else if z.a.offen}
+    <Dialog titel={t('Eine Fahrt ist noch offen')} pflicht>
+      <p>{t('„{name}“ wurde nach {zeit} unterbrochen. Alles bis dahin ist gesichert.', { name: z.a.offen.name, zeit: uhr(z.a.offen.dauer_s) })}</p>
+      <div class="zeile" style="margin-top:28px"><button class="haupt" onclick={() => { entsperre(); void tu('fortsetzen'); }}><Symbol name="start" voll />{t('Fortsetzen')}</button>
+        <button class="platte" onclick={async () => { await tu('sichern'); if (z.a?.zuletzt) { z.einheit = z.a.zuletzt; z.seite = 'einheit'; } }}>{t('Speichern')}</button>
+        <button class="leise" onclick={() => (verwerfen = true)}>{t('Verwerfen')}</button></div>
     </Dialog>
   {/if}
 {/if}

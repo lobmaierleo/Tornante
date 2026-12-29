@@ -56,6 +56,48 @@ pub enum Knopf {
     Rechts,
     Runter,
 }
+/// Was eine Taste während der Fahrt tut.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Funktion {
+    Schwerer,
+    Leichter,
+    Pause,
+    /// Frei gefahren: neue Runde.
+    Ueberspringen,
+    Zurueck,
+    Beenden,
+    Modus,
+    Werte,
+    Musik,
+    Titel,
+}
+/// Jede Taste hat genau eine Funktion und jede Funktion genau eine Taste. Bildschirm und Anleitung lesen dieselbe
+/// Liste über die Ansicht. In Menüs und Rückfragen gilt stattdessen: + und − wählen, A drückt, B geht zurück.
+pub const BELEGUNG: [(Knopf, Funktion); 10] = [
+    (Knopf::Plus, Funktion::Schwerer),
+    (Knopf::Minus, Funktion::Leichter),
+    (Knopf::A, Funktion::Pause),
+    (Knopf::B, Funktion::Beenden),
+    (Knopf::Links, Funktion::Zurueck),
+    (Knopf::Rechts, Funktion::Ueberspringen),
+    (Knopf::Hoch, Funktion::Modus),
+    (Knopf::Runter, Funktion::Werte),
+    (Knopf::Y, Funktion::Musik),
+    (Knopf::Z, Funktion::Titel),
+];
+/// Ersatz, solange der linke Teil fehlt oder gesperrt ist: Der rechte muss zum Fahren reichen.
+pub const NUR_RECHTS: [(Knopf, Funktion); 5] =
+    [(Knopf::Plus, Funktion::Schwerer), (Knopf::B, Funktion::Leichter), (Knopf::A, Funktion::Pause), (Knopf::Z, Funktion::Ueberspringen), (Knopf::Y, Funktion::Musik)];
+
+/// Der ältere Click hat nur + und −, die ersten zwei Einträge.
+pub fn belegung(zweiteilig: bool, nur_rechts: bool) -> &'static [(Knopf, Funktion)] {
+    if !zweiteilig { &BELEGUNG[..2] } else if nur_rechts { &NUR_RECHTS } else { &BELEGUNG }
+}
+pub fn funktion(nur_rechts: bool, k: Knopf) -> Option<Funktion> {
+    belegung(true, nur_rechts).iter().find(|b| b.0 == k).map(|b| b.1)
+}
+
 /// Bit in der Tastenmaske des neueren Click.
 const BITS: [(u32, Knopf); 10] =
     [(0, Knopf::Links), (1, Knopf::Hoch), (2, Knopf::Rechts), (3, Knopf::Runter), (4, Knopf::A), (5, Knopf::B), (6, Knopf::Y), (7, Knopf::Z), (8, Knopf::Minus), (12, Knopf::Plus)];
@@ -152,9 +194,9 @@ pub struct Click {
     naechster_gruss: f64,
 }
 impl Click {
-    pub fn neu(jetzt: f64) -> Self {
+    pub fn neu(gesperrt: bool, jetzt: f64) -> Self {
         // Die Abonnements brauchen einen Moment, bis der Click sie beachtet.
-        Click { letzter_druck: jetzt, naechster_gruss: jetzt + 500.0, ..Default::default() }
+        Click { gesperrt, letzter_druck: jetzt, naechster_gruss: jetzt + 500.0, ..Default::default() }
     }
     /// Nimmt ein Paket an und liefert neu gedrückte Tasten.
     pub fn daten(&mut self, merkmal: u16, b: &[u8], jetzt: f64) -> Vec<Knopf> {
@@ -254,7 +296,7 @@ mod tests {
     }
     #[test]
     fn begruessung() {
-        let mut c = Click::neu(0.0);
+        let mut c = Click::neu(false, 0.0);
         assert_eq!(c.takt(true, false, 250.0), None);
         assert_eq!(c.takt(true, false, 500.0), Some(GRUSS));
         assert_eq!(c.takt(true, false, 2500.0), Some(GRUSS), "ohne Antwort noch einmal");

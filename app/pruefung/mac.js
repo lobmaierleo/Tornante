@@ -45,8 +45,25 @@
       // Demo vor dem Gerätedialog einschalten, damit die Prüfung kein echtes Bluetooth anfasst
       await ruf('aufruf', { eingabe: '{"art":"demo","an":true}' });
       await bis(/Trainer verbunden.*Puls \d+ bpm/, 'Demo-Geräte');
+      await ruf('aufruf', { eingabe: '{"art":"click_erklaert"}' });
+      for (const id of ['demo:click-links', 'demo:click-rechts']) await ruf('aufruf', { eingabe: JSON.stringify({ art: 'geraet_verbinden', id }) });
+      await bis(/Wählen A Drücken/, 'Tastenhilfe zum Click');
+      await schlafe(300);
+      if (!document.querySelector('.flaeche:popover-open .marke') || !document.activeElement.innerText.includes('Losfahren')) throw new Error('Marke zum Click fehlt');
+      await melde('✓ Zwift Click wählt Knöpfe auf dem Bildschirm');
+      for (const id of ['demo:click-links', 'demo:click-rechts']) await ruf('aufruf', { eingabe: JSON.stringify({ art: 'geraet_trennen', id }) });
+      for (let i = 0; i < 50 && document.querySelector('.hilfe'); i++) await schlafe(100);
+      document.activeElement?.blur();
+      await ruf('aufruf', { eingabe: '{"art":"musik_verbinden","an":true}' });
       await taste('Enter');
       await bis(/Einfahren noch/, 'Losfahren');
+      await bis(/Die Passhöhe/, 'Player');
+      await klick('Nächster Titel');
+      await bis(/Rückenwind/, 'Nächster Titel');
+      const symbol = new Image();
+      symbol.src = navigator.userAgent.includes('Windows') ? 'http://huelle.localhost/1' : 'huelle://localhost/1';
+      await symbol.decode().catch(() => { throw new Error('Das Fenster lädt kein Bild aus der App'); });
+      await melde('✓ Player mit nachgebauter Musik, Bild aus der App');
       await taste('ArrowRight');
       await bis(/Intervall 1 von 3.*im Ziel/, 'Überspringen');
       await melde('✓ Workout läuft, Überspringen, Leistung im Ziel');

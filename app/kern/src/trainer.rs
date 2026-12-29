@@ -252,6 +252,12 @@ impl Trainer {
         self.offen = None;
         match (offen.befehl, ergebnis) {
             (Steuerbefehl::SteuerungAnfordern, Ergebnis::Erfolg) => self.hat_steuerung = true,
+            // Inzwischen fährt der Nutzer weiter: Der Reset hat die Steuerung beendet, sie muss neu angefordert werden.
+            (Steuerbefehl::Zuruecksetzen, Ergebnis::Erfolg) if self.aktiv() => {
+                self.hat_steuerung = false;
+                self.gestartet = false;
+                self.gesetzt = None;
+            }
             (Steuerbefehl::Zuruecksetzen, Ergebnis::Erfolg) => self.freigegeben(),
             (_, Ergebnis::Erfolg) => {}
             // Start ist nur eine Höflichkeit: Lehnt der Trainer ihn ab, zählt allein die Zielvorgabe.
@@ -470,6 +476,21 @@ mod tests {
         assert_eq!(laufe(&mut t, 200.0, 1000.0), [vec![1]]);
     }
 
+    #[test]
+    fn weiter_waehrend_des_zuruecksetzens() {
+        let mut t = trainer();
+        t.uebernimm();
+        t.setze(Some(Vorgabe::Leistung(200.0)));
+        laufe(&mut t, 0.0, 2000.0);
+        t.gib_frei();
+        assert_eq!(t.takt(2000.0).0.unwrap()[0], 5);
+        t.antwort(&[0x80, 5, 1]);
+        assert_eq!(t.takt(2100.0).0, Some(vec![1]));
+        t.uebernimm();
+        t.setze(Some(Vorgabe::Leistung(200.0)));
+        t.antwort(&[0x80, 1, 1]);
+        assert_eq!(laufe(&mut t, 2200.0, 2000.0), [vec![0], vec![7], vec![5, 200, 0]]);
+    }
     #[test]
     fn tacx_und_wahoo_mit_festen_grenzen() {
         for p in [Protokoll::Tacx, Protokoll::Wahoo] {

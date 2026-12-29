@@ -1,7 +1,8 @@
 // Zonen als Farbe. Grenzen wie im Kern (aufzeichnung.rs, `zone`): Obergrenzen der Zonen 1 bis 6 in Prozent der FTP.
+import type { Text } from './sprache.svelte';
 import type { Block } from './typen';
 
-export const NAMEN = ['Erholung', 'Grundlage', 'Tempo', 'Schwelle', 'VO₂max', 'Anaerob', 'Sprint'];
+export const NAMEN: Text[] = ['Erholung', 'Grundlage', 'Tempo#Zone', 'Schwelle', 'VO₂max', 'Anaerob', 'Sprint'];
 /** 1 bis 7; `anteil` 1 = FTP */
 export function zone(anteil: number, grenzen: number[]): number {
   const i = grenzen.findIndex((g) => Math.round(anteil * 100) <= g);

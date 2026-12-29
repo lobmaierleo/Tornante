@@ -16,9 +16,14 @@ Offene Stelle: Der Widerstand wird als ein Byte in Zehntelstufen geschickt, wie 
 - **Lenkertasten:** [OpenBikeControl](https://github.com/OpenBikeControl/openbikecontrol-protocol) (MIT).
 - **Moxy, weggelassen:** Die Herstellerdokumente ([Anzeigemöglichkeiten](https://www.moxymonitor.com/wp-content/themes/moxymonitor/documents/Moxy-Data-Display-Options.pdf), [Handbuch](https://www.moxymonitor.com/wp-content/uploads/Moxy-Owners-Manual-Online-Version-Rev-8.pdf)) beschreiben nur ANT+.
 
-- **Zwift Click:** Zwift dokumentiert das Protokoll nicht. Kennungen, Begrüßung, Tastenpakete und das Verhalten des linken Teils stammen aus den Beschreibungen von [zwiftplay](https://github.com/ajchellew/zwiftplay), [openclick-bridge](https://github.com/joshhills/openclick-bridge/blob/main/docs/PROTOCOL_NOTES.md) (MIT), [zwift-cog-v2](https://github.com/Johannes11833/zwift-cog-v2) (MIT) und [click2keyboard](https://github.com/thezenox/click2keyboard) (MIT). Kein Code übernommen. Nur mit simulierten Paketen geprüft.
+- **Zwift Click:** Zwift dokumentiert das Protokoll nicht. Kennungen, Begrüßung, Tastenpakete und das Verhalten des linken Teils stammen aus den Beschreibungen von [zwiftplay](https://github.com/ajchellew/zwiftplay), [openclick-bridge](https://github.com/joshhills/openclick-bridge/blob/main/docs/PROTOCOL_NOTES.md) (MIT), [zwift-cog-v2](https://github.com/Johannes11833/zwift-cog-v2) (MIT) und [click2keyboard](https://github.com/thezenox/click2keyboard) (MIT). Kein Code übernommen. Die zweiteilige Bauart ist am 28.12.2026 am echten Gerät geprüft, die einteilige nur mit simulierten Paketen.
 
 Aus den MIT-Bibliotheken stammt nur das Wissen über Bytes und Kennungen, kein Code.
+
+## Musik
+- Mac: Dass MediaRemote seit macOS 15.4 nur Apples eigenen Programmen antwortet und über `osascript` erreichbar bleibt, steht in mehreren Projektbeschreibungen, etwa [deckd](https://github.com/jonocodes/deckd/issues/56). Klassen und Werte am eigenen Mac mit macOS 27.2 nachgesehen, kein Code übernommen.
+- Titelbild: Skript-Wörterbuch der installierten Spotify-App (`sdef /Applications/Spotify.app`, Version 1.3.12).
+- Windows: [Mediensteuerung](https://learn.microsoft.com/uwp/api/windows.media.control) und [Lautstärke des Geräts](https://learn.microsoft.com/windows/win32/api/endpointvolume/nn-endpointvolume-iaudioendpointvolume) in Microsofts Dokumentation.
 
 ## FIT
 - [Activity File](https://developer.garmin.com/fit/articles/file-types/activity.html), [Encoding Activity Files](https://developer.garmin.com/fit/articles/cookbook/encoding_activity_files.html), [File Types](https://developer.garmin.com/fit/file-types/): Pflichtnachrichten und Reihenfolge.

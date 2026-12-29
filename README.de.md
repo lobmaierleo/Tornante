@@ -1,47 +1,62 @@
 <div align="center">
 
-<img src="app/ui/public/icon.svg" width="84" alt="">
+<img src="app/ui/public/icon.svg" width="72" alt="">
 
 # Tornante
 
-**Strukturiertes Training auf der Rolle, ohne Abo, ohne Konto, ohne Ballast.**<br>
-Eine schnelle, quelloffene Trainings-App für Smarttrainer, auf dem Mac und im Browser.
+Eine kostenlose, quelloffene Trainings-App für Smarttrainer.<br>
+Läuft auf dem Mac, unter Windows und im Browser. Ohne Konto.
 
-[**Live-Demo ausprobieren**](https://lobmaierleo.github.io/tornante/?demo&tempo=20) &nbsp; [App öffnen](https://lobmaierleo.github.io/tornante/) &nbsp; [Für den Mac laden](https://github.com/lobmaierleo/tornante/releases/latest) &nbsp; [English](README.md)
+[Demo](https://lobmaierleo.github.io/Tornante/?demo&tempo=20) · [Im Browser öffnen](https://lobmaierleo.github.io/Tornante/) · [Herunterladen](https://github.com/lobmaierleo/Tornante/releases/latest) · [English](README.md)
 
-<img src="docs/bilder/fahrt.webp" alt="Ein VO₂max-Workout im Zeitraffer" width="100%">
+<img src="docs/bilder/fahrt.webp" alt="Ein Workout im Zeitraffer: Leistung, Ziel, Trittfrequenz und Puls über dem Plan" width="100%">
 
 </div>
 
-Die Demo läuft mit simulierten Geräten in 20-facher Geschwindigkeit. Du brauchst weder Trainer noch Anmeldung. *Tornante* ist italienisch für Kehre, wie die am Pass hinter der App.
+## Funktionen
 
-## Warum Tornante
+- Strukturierte Workouts im ERG-Modus, freies Fahren mit Steigung oder festem Widerstand
+- Workout-Editor in Watt, mit ZWO-Import und -Export
+- Funktioniert mit Zwift Cog und Click: virtuelle Gänge und Bedienung am Lenker
+- Fahrten werden laufend gesichert und lassen sich nach einem Absturz fortsetzen
+- Verlauf und FIT-Export; deine Daten bleiben auf deinem Gerät
+- Zeigt und steuert, was auf dem Rechner gerade spielt, etwa Spotify, Apple Music oder ein Browser-Tab (Mac- und Windows-App)
 
-- **Zwift Cog und Click ohne Zwift.** Click verbinden und durch 21 virtuelle Gänge schalten, beim freien Fahren und in Workouts mit Steigung. Eine bebilderte Anleitung zeigt live, welche Taste du drückst.
-- **Du planst in Watt.** Zieh den Block auf 230 W und sechs Minuten. Prozent der FTP gibt es auf Wunsch.
-- **Nichts geht verloren.** Die Fahrt wird laufend gesichert. Nach einem Absturz fährst du weiter, wo du warst. Fällt der Trainer aus, pausiert das Workout, und der Widerstand kommt erst zurück, wenn du es sagst.
-- **ERG, das dich atmen lässt.** Bricht deine Trittfrequenz ein, sinkt das Ziel auf 60 % und kehrt über zehn Sekunden zurück.
-- **Es gehört dir.** Kein Konto, kein Server, kein Tracking. Deine Fahrten bleiben auf deinem Gerät, bis du sie als FIT-Datei exportierst. Nach dem ersten Laden geht alles ohne Internet.
-- **Es ist klein.** Der Mac-Download hat unter 10 MB, die Browser-Version startet nach rund 0,5 MB.
+Die Oberfläche gibt es auf Deutsch, Englisch, Französisch, Italienisch und Spanisch. Sie folgt dem System und lässt sich im Profil umstellen.
 
-<img src="docs/bilder/editor.webp" alt="Workout-Editor: Blöcke mit der Maus ziehen" width="100%">
+<img src="docs/bilder/editor.webp" alt="Workout-Editor: Blöcke ziehen, um Leistung und Dauer zu ändern" width="100%">
 
-## Loslegen
+## Installieren
 
-**Im Browser:** [lobmaierleo.github.io/tornante](https://lobmaierleo.github.io/tornante/) in Chrome oder Edge öffnen, `G` drücken, Trainer verbinden. Safari und Firefox können kein Web Bluetooth, dort läuft nur die Demo.
+- **Browser:** [Tornante](https://lobmaierleo.github.io/Tornante/) in Chrome oder Edge öffnen. Safari und Firefox können kein Web Bluetooth, dort läuft nur die Demo.
+- **Mac (ab macOS 13):** den [Download](https://github.com/lobmaierleo/Tornante/releases/latest) entpacken und Tornante in „Programme“ legen. Die App ist nicht von Apple beglaubigt; erlaube den ersten Start unter Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“.
+- **Windows:** den [Installer](https://github.com/lobmaierleo/Tornante/releases/latest) starten. Er ist nicht signiert, deshalb warnt Windows zuerst.
 
-**Auf dem Mac (ab macOS 13):** die [neueste Version](https://github.com/lobmaierleo/tornante/releases/latest) laden, entpacken und in den Ordner „Programme“ legen. Die App ist nicht von Apple beglaubigt, deshalb blockiert macOS den ersten Start. Erlauben kannst du ihn unter Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“.
+Schließ andere Trainings-Apps vor dem Verbinden; die meisten Trainer erlauben nur eine Verbindung.
 
-**Auf dem Rad:** andere Trainings-Apps vorher schließen und beim ersten Mal vorsichtig beginnen.
+## Geräte
 
-## Stand
+| Gerät | Unterstützt | Am echten Gerät erprobt |
+|---|---|---|
+| Smarttrainer mit Bluetooth FTMS | ERG, Steigung, Widerstand | Van Rysel |
+| Tacx und ältere Wahoo-Trainer ohne FTMS | ERG, Steigung, bis 400 W | noch nicht |
+| Sensoren für Leistung, Puls, Trittfrequenz und Tempo | Bluetooth | Garmin Rally, HRM 600 |
+| Zwift Click | einteilig und zweiteilig | zweiteilig |
+| Lenkertasten mit [OpenBikeControl](https://github.com/OpenBikeControl/openbikecontrol-protocol) | Schalten | noch nicht |
+| CORE | Kern- und Hauttemperatur | noch nicht |
 
-Tornante ist jung. Ganze Fahrten mit simulierten Geräten werden automatisch geprüft, samt Ausfällen und Abstürzen. Ein früher Prototyp hat einen echten FTMS-Trainer in Chrome verbunden und gesteuert. **Noch nicht an echten Geräten bestätigt** sind das Gefühl der virtuellen Gänge, Zwift Click, Tacx, ältere Wahoo-Trainer und CORE. Hast du eines davon? [Dein Bericht](https://github.com/lobmaierleo/tornante/issues/new/choose) hilft sehr.
+ANT+ wird nicht unterstützt. Erprobt wurde mit der Mac-App. Die Windows-App ist bisher nur mit simulierten Geräten getestet.
 
-Der linke Teil des neueren Click sperrt sich nach kurzer Zeit, wenn Zwift ihn nicht freigibt. Tornante umgeht das nicht, sondern sagt es dir; `B` am rechten Teil schaltet dann leichter.
+Der linke Teil des zweiteiligen Click sperrt sich, wenn Zwift ihn nicht ab und zu freigibt. Tornante umgeht das nicht; der rechte Teil übernimmt dann die wichtigsten Funktionen.
 
-## Mehr
+[Berichte zu anderen Geräten](https://github.com/lobmaierleo/Tornante/issues/new/choose) sind willkommen.
 
-[Mitmachen und selbst bauen](CONTRIBUTING.md), [Entscheidungen](docs/entscheidungen.md), [Quellen der Protokolle](docs/quellen.md), [Abhängigkeiten](docs/abhaengigkeiten.md). Lizenz: [AGPL-3.0](LICENSE).
+## Entwicklung
 
-Tornante ist ein unabhängiges Projekt und steht in keiner Verbindung zu den genannten Marken. Die Namen gehören ihren Inhabern und beschreiben nur die Kompatibilität.
+Ein Rust-Kern enthält die ganze Logik, dazu kommen eine Oberfläche in Svelte und Tauri für die Desktop-Apps. Wie du es baust, steht in [CONTRIBUTING.md](CONTRIBUTING.md). Hintergründe: [Entscheidungen](docs/entscheidungen.md), [Quellen der Protokolle](docs/quellen.md).
+
+## Lizenz
+
+[AGPL-3.0](LICENSE)
+
+Tornante ist ein unabhängiges Projekt und steht in keiner Verbindung zu Zwift, Spotify, Garmin, Decathlon, Tacx, Wahoo oder CORE. Die Namen gehören ihren Inhabern und beschreiben nur die Kompatibilität.

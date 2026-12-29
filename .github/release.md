@@ -1,7 +1,14 @@
-The first public version of Tornante, for macOS 13 or later on Apple silicon and Intel.
+**New in 1.4.0**
 
-**Install:** unzip and move Tornante to your Applications folder. The app is not notarized by Apple, so macOS blocks the first start. Allow it under System Settings → Privacy & Security → "Open Anyway".
+- **Windows app (first version):** so far only tested with simulated devices.
+- **Zwift Click:** every button has one fixed function, shown on screen while you ride. The left half is now used too.
+- **After a workout** you can keep riding freely until you end the ride.
+- **After a pause** the full target is back about two seconds after you start pedalling.
+- **Steadier power reading:** average it over 1 to 30 seconds, set in the profile.
+- **Skipped an interval by mistake?** Go back to where you were.
 
-**No Mac?** Use the [browser version](https://lobmaierleo.github.io/tornante/) in Chrome or Edge, or [try the demo](https://lobmaierleo.github.io/tornante/?demo&tempo=20) without a trainer.
+**Mac (macOS 13 or later):** unzip and move Tornante to Applications. Allow the first start under System Settings → Privacy & Security → "Open Anyway".
+**Windows:** run the installer. It is not signed, so Windows shows a warning first.
+**Browser:** [open Tornante](https://lobmaierleo.github.io/Tornante/) in Chrome or Edge.
 
-The interface is in German. Virtual shifting, Zwift Click, Tacx, older Wahoo trainers and CORE have only been tested with simulated devices so far. [Tell us how yours behaves.](https://github.com/lobmaierleo/tornante/issues/new/choose)
+Your rides and workouts are kept. The interface is available in English, German, French, Italian and Spanish.

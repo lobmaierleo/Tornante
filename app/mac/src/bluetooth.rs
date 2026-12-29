@@ -51,6 +51,8 @@ struct Bt {
     /// Bekannte Geräte, die noch auftauchen müssen.
     warten: HashMap<String, Instant>,
     scannt: bool,
+    /// Der Funk ist an. Eine Suche bei ausgeschaltetem Funk gilt unter Windows als gestartet, findet aber nie etwas.
+    funkt: bool,
     verbunden: HashMap<String, UnboundedSender<Geraeteauftrag>>,
     fertig: UnboundedSender<(String, Option<UnboundedSender<Geraeteauftrag>>)>,
 }
@@ -74,10 +76,12 @@ pub async fn laufe(mut auftraege: UnboundedReceiver<Auftrag>, melde: Melde) {
         }
     };
     let (fertig, mut fertige) = unbounded_channel();
-    let mut bt = Bt { adapter, melde, suche: false, warten: HashMap::new(), scannt: false, verbunden: HashMap::new(), fertig };
+    let mut bt = Bt { adapter, melde, suche: false, warten: HashMap::new(), scannt: false, funkt: true, verbunden: HashMap::new(), fertig };
     // Direkt nach dem Start ist der Zustand oft noch unbekannt; ein Ereignis folgt.
-    if let Ok(CentralState::PoweredOff) = bt.adapter.adapter_state().await {
-        (bt.melde)(json!({ "art": "bluetooth", "an": false }));
+    let zustand = bt.adapter.adapter_state().await;
+    bt.funkt = !matches!(zustand, Ok(CentralState::PoweredOff));
+    if !bt.funkt || matches!(zustand, Ok(CentralState::PoweredOn)) {
+        (bt.melde)(json!({ "art": "bluetooth", "an": bt.funkt }));
     }
     bt.auftrag(erster).await;
     let mut takt = tokio::time::interval(Duration::from_secs(1));
@@ -153,7 +157,7 @@ impl Bt {
         self.adapter.peripherals().await.ok()?.into_iter().find(|p| p.id().to_string() == id)
     }
     async fn scan(&mut self) {
-        let soll = self.suche || !self.warten.is_empty();
+        let soll = self.funkt && (self.suche || !self.warten.is_empty());
         if soll && !self.scannt {
             let filter = ScanFilter { services: DIENSTE.iter().filter(|d| d.nur_mit.is_empty()).map(|d| lang(d.nr)).collect() };
             self.scannt = self.adapter.start_scan(filter).await.is_ok();
@@ -201,8 +205,10 @@ impl Bt {
             }
             CentralEvent::StateUpdate(z) => {
                 let an = z != CentralState::PoweredOff;
+                self.funkt = an;
+                // Jeder Wechsel bricht eine laufende Suche ab.
+                self.scannt = false;
                 if !an {
-                    self.scannt = false;
                     for id in std::mem::take(&mut self.verbunden).into_keys() {
                         (self.melde)(json!({ "art": "getrennt", "id": id }));
                     }

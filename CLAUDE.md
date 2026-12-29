@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Tornante ist eine Trainings-App für Smarttrainer (macOS und Browser). Code, Kommentare, Oberfläche und Doku sind auf Deutsch, `README.md` und `CONTRIBUTING.md` auf Englisch, `README.de.md` mitpflegen.
+Tornante ist eine Trainings-App für Smarttrainer (macOS, Windows und Browser). Code, Kommentare und Doku sind auf Deutsch, die Oberfläche gibt es auf Deutsch, Englisch, Französisch, Italienisch und Spanisch. `README.md` und `CONTRIBUTING.md` sind auf Englisch, `README.de.md` mitpflegen.
 
 ## Befehle
 
@@ -13,13 +13,14 @@ Alles in `app/` ausführen. Fehlt `cargo` im PATH: `. ~/.cargo/env`.
 | Oberfläche samt WASM-Kern bauen | `npm --prefix ui run build` |
 | Entwickeln, `localhost:5199` | `npm --prefix ui run dev` |
 | Gebaute Version, `localhost:5198` | `npm --prefix ui run preview` |
-| Typen prüfen, Warnungen sind Fehler | `npm --prefix ui run check` |
-| Alle Rust-Tests (macOS; sonst `-p kern`) | `cargo test --workspace --exclude kern-wasm` |
+| Typen und Übersetzungen prüfen, Warnungen sind Fehler | `npm --prefix ui run check` |
+| Alle Rust-Tests (macOS, Windows; sonst `-p kern`) | `cargo test --workspace --exclude kern-wasm` |
 | Ein Test | `cargo test -p kern <Name>`, Ablauftests mit `--test einheit <Name>` |
 | Kern nativ gegen WASM, Byte für Byte | `node pruefung/abgleich.mjs` |
 | Ganze Fahrt in Chrome, vorher bauen | `node pruefung/browser.mjs <Ordner>` |
-| Ganze Fahrt in der Mac-App | `pruefung/mac.sh <absoluter Ordner>` |
-| Mac-App bauen, nach der Oberfläche | `cd mac && ../ui/node_modules/.bin/tauri build` |
+| Demo in allen Sprachen in Chrome, vorher bauen | `node pruefung/sprachen.mjs <Ordner>` |
+| Ganze Fahrt in der App (Mac, Windows in Git-Bash) | `pruefung/mac.sh <absoluter Ordner>` |
+| App bauen, nach der Oberfläche | `cd mac && ../ui/node_modules/.bin/tauri build` |
 | Lizenzliste und Lizenztexte erneuern | `python3 pruefung/lizenzen.py` |
 | README-Bilder neu aufnehmen (ffmpeg) | `node pruefung/bilder.mjs` |
 
@@ -33,10 +34,13 @@ Alles in `app/` ausführen. Fehlt `cargo` im PATH: `. ~/.cargo/env`.
 
 **Wirkungen führt die Plattform aus** (verbinden, schreiben, speichern, Ton, wach bleiben):
 - Browser: `wasm/` (drei Funktionen, kein wasm-bindgen), `ui/src/plattform/browser.ts`, Web Bluetooth und IndexedDB.
-- Mac: `mac/src/main.rs` hält den Kern in einem eigenen Faden, unabhängig vom Fenster; `btleplug` und SQLite. `ui/src/plattform/mac.ts` reicht nur durch.
+- App für Mac und Windows, beide in `mac/`: `mac/src/main.rs` hält den Kern in einem eigenen Faden, unabhängig vom Fenster; `btleplug` und SQLite. `ui/src/plattform/desktop.ts` reicht nur durch. Windows überschreibt Teile der Konfiguration in `tauri.windows.conf.json`; Listen wie `windows` ersetzt es ganz, also beide pflegen.
+- Musik (was auf dem Rechner gerade spielt): nur in der App, `mac/src/musik.rs` mit `musik.js` und `musik_windows.rs`; Logik und Demo-Nachbau in `kern/src/musik.rs`. Auf jeden Befehl muss genau ein `musik_stand` folgen.
 - Eine neue Wirkung oder ein neuer Speicherzugriff muss auf beiden Seiten ankommen. Beide speichern dieselben Schlüssel-Wert-Tabellen.
 
 **Die Oberfläche (`ui/`)** zeigt `z.a` (die letzte Ansicht) und schickt Eingaben mit `tu(art, daten)` aus `zustand.svelte.ts`. Logik und Berechnungen gehören in den Kern. `typen.ts` spiegelt die Rust-Strukturen von Hand; beide zusammen ändern.
+
+**Texte:** Im Code steht der deutsche Text, `t('…')` in der Oberfläche und `t("…")` oder `tf("… {} …", &[…])` im Kern übersetzen ihn. Jeder neue Text braucht alle Sprachen: `ui/src/sprachen/*.ts` oder die Tabelle in `kern/src/sprache.rs`; Typprüfung und Kerntest melden fehlende. Gleiche deutsche Wörter mit verschiedener Bedeutung trennt ein Zusatz (`Pause#Abschnitt`). Zahlen und Prozent über `komma`, `prozent` und `pz`. Konstanten außerhalb von Komponenten enthalten nur Schlüssel, sonst bleibt beim Umschalten die alte Sprache stehen.
 
 **Simulierte Geräte** (`kern/src/simulation.rs`) sprechen dieselben Bytes wie echte. Demo, Kerntests und alle Prüfungen in `pruefung/` hängen daran. Sie beweisen nichts über echte Hardware.
 
@@ -55,6 +59,6 @@ Gründe für das meiste davon stehen in `docs/entscheidungen.md`.
 
 ## Veröffentlichen
 
-Jeder Push auf `main` ist öffentlich und erneuert die Demo auf GitHub Pages. Für eine Mac-Version die Nummer in `app/Cargo.toml`, `app/mac/tauri.conf.json` und `app/ui/package.json` erhöhen, `.github/release.md` anpassen und die Marke `vX.Y.Z` pushen; sie muss zu `tauri.conf.json` passen.
+`main` ist geschützt: Änderungen kommen nur über einen Pull Request mit grüner CI hinein, danach den Zweig löschen. Jede Übernahme ist öffentlich und erneuert die Demo auf GitHub Pages. Für eine neue Version (Mac und Windows) die Nummer in `app/Cargo.toml`, `app/mac/tauri.conf.json` und `app/ui/package.json` erhöhen, `.github/release.md` anpassen und die Marke `vX.Y.Z` pushen; sie muss zu `tauri.conf.json` passen.
 
 `app/neue-version.sh` tauscht die lokal benutzte App gegen den Bau in `app/target/neu` (mit `CARGO_TARGET_DIR` dorthin bauen). Eine laufende App nie beenden.

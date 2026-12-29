@@ -3,10 +3,11 @@
 Warum Tornante sich so verhält, wie es sich verhält.
 
 ## Technik
-- **Eine Schnittstelle:** Der Kern bekommt Eingaben als JSON und antwortet mit Ansicht und Wirkungen (verbinden, schreiben, speichern, Ton). Browser und Mac führen nur aus. Darum verhalten sich beide gleich.
+- **Eine Schnittstelle:** Der Kern bekommt Eingaben als JSON und antwortet mit Ansicht und Wirkungen (verbinden, schreiben, speichern, Ton). Browser und App führen nur aus. Darum verhalten sich beide gleich.
 - **Kein `wasm-bindgen`:** drei eigene Funktionen genügen.
 - **Speicher:** dieselben Schlüssel-Wert-Tabellen in IndexedDB und SQLite. Messwerte werden in Stücken zu 60 Punkten gesichert.
 - **Mac:** Der Kern läuft in einem eigenen Faden und braucht das Fenster nicht. Während der Fahrt bleibt der Bildschirm an. Beim Beenden nimmt die App erst den Widerstand zurück (höchstens 4 Sekunden).
+- **Windows:** dieselbe App aus demselben Code, `app/mac` enthält beide. Eigen sind nur das Wachhalten, Spotify, der Installer und die Sperre gegen einen zweiten Start: Zwei Apps würden um Trainer und Speicher streiten. Der Installer braucht keine Adminrechte. Er ist nicht signiert, deshalb warnt Windows beim ersten Start.
 - **Name:** „Tornante“, italienisch für Kehre. Bis Version 1.1 hieß die App „Indoor Cycling“; Kennung `local.indoor-cycling`, SQLite-Datei und IndexedDB heißen weiter so. Wer die Kennung ändert, bekommt einen leeren Datenordner.
 
 ## Trainer und Sicherheit
@@ -15,11 +16,15 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - Meldet der Trainer keinen Leistungsbereich, gibt es kein ERG.
 - Nach einem Abbruch des Trainers pausiert die Fahrt. Weiter geht es erst nach „Weiter“.
 - Eine Zeitlücke über 10 s (etwa Ruhezustand) führt zur Pause.
-- **ERG-Schutz:** Unter 50 Umdrehungen sinkt das Ziel auf 60 % und kehrt über 10 s zurück. Ohne Trittfrequenz entscheidet das Tempo.
+- **ERG-Schutz:** Fällt die Trittfrequenz unter 70 % der gewohnten (oder der niedrigeren geplanten), höchstens aber unter 50, sinkt das Ziel auf 60 % und kehrt nach der Erholung über 5 s zurück. Eine feste Grenze machte Kraftausdauer mit 48 Umdrehungen unmöglich. Ohne Trittfrequenz entscheidet das Tempo.
+- **Anfahren:** Nach Start und „Weiter“ beginnt die Last bei 60 % und steht nach 2 s ganz, sobald getreten wird. So steht niemand mit voller Last im Stand.
+- **Uhr und Last warten auf den Tritt.** 3 s nach dem letzten Messwert über null hält die Fahrt an und setzt beim Treten von selbst fort. Bergab rollen zählt außerhalb von ERG als Fahren. Ein zweites „Weiter“ fährt trotz fehlendem Tritt, etwa bei einem stummen Sensor. Liefert kein Gerät Trittfrequenz oder Leistung, läuft die Uhr immer. Alle anderen Pausen enden nur mit „Weiter“; kommt während des Stillstands ein Abbruch dazu, gilt der.
+- **Abgleich mit den Pedalen:** Misst ein anderes Gerät die Leistung, bekommt der Trainer im ERG so viel mehr oder weniger Ziel, dass dort der Zielwert steht. Gemittelt über 30 s, höchstens ±15 %, erst ab 2 % Unterschied. Am 28.12.2026 mit Van Rysel und Rally-Pedalen gefahren und für gut befunden, ohne Messreihe.
+- Bestätigt der Trainer nach „Beenden“ die Entlastung nicht, bleibt eine Warnung stehen, bis man sie gelesen hat.
 - Losfahren ohne Trainer ist erlaubt, mit Hinweis.
 
 ## Werte und Anzeige
-- Leistung angezeigt als Mittel über 3 s, gespeichert als Mittel über 1 s.
+- Leistung angezeigt als Mittel über 3 s (einstellbar), gespeichert als Mittel über 1 s.
 - „Im Ziel“ heißt ±5 %, mindestens ±10 W.
 - Intensität 50 bis 150 % in Schritten von 5.
 - Quellen: Pedale vor Trittfrequenzsensor vor Trainer. Eine feste Wahl wird nicht heimlich ersetzt.
@@ -76,12 +81,57 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - In der Fahrt läuft die gefahrene Leistung als Linie über den Plan. Der Kern liefert sie als `spur` mit höchstens etwa 400 Werten; nach dem Überspringen reißt sie ab.
 - Schrift Archivo statt Geist, eine Datei für alle Breiten und Stärken.
 
+## Leistung anzeigen
+- **Die große Zahl ist ein Mittelwert über 1 bis 30 Sekunden**, voreingestellt 3. Pedale messen jeden Tritt und springen stärker als ein Trainer. Ändern lässt sich das nur im Profil; eine Auswahl beim Fahren wollte der Nutzer nicht. „Im Ziel“, Zone und W/kg folgen derselben Zahl.
+- Nach einem neuen Ziel zählt nur, was seitdem gefahren wurde, sonst zeigte ein langes Mittel noch den alten Abschnitt.
+- Aufgezeichnet wird unverändert jede Sekunde.
+
+## Last nach Pausen
+- **Nach einer Pause steht das volle Ziel zwei Sekunden nach dem ersten Tritt**, beginnend bei 60 %. Die früheren zehn Sekunden waren dem Nutzer viel zu langsam. Nach einem Einbruch der Trittfrequenz dauert es fünf.
+
+## Nach dem Workout
+- **Die Fahrt läuft frei weiter, bis der Nutzer sie beendet.** Das Ziel fällt dabei auf höchstens die halbe FTP: Wer nach einem harten Schluss nur ausrollen will, soll nicht gegen die Last kämpfen. Endet das Workout auf einer Steigung, geht es auf ebener Straße im selben Gang weiter.
+- Das freie Stück ist eine eigene Runde. Wer absteigt, wird wie immer angehalten und entlastet.
+
 ## Zwift Cog und Click
-- **Der linke Teil und Zwifts Sperre:** Der zweiteilige Click sperrt links nach kurzer Zeit, wenn Zwift ihn nicht regelmäßig freigibt. Andere Projekte melden sich dafür mit dem Zwift-Konto als „Zwift-Spiel“ an oder starten den Click jede Minute neu. Beides bauen wir nicht: Das eine braucht das Zwift-Passwort und eine inoffizielle Schnittstelle, das andere unterbricht die Tasten für Sekunden. Stattdessen erkennt die App die Sperre, sagt es, und B rechts schaltet immer leichter.
-- **Belegung:** + schwerer, − und B leichter, Y Mitte, ↑ ↓ Steigung oder Watt, A und ← Pause, Z und → Überspringen oder neue Runde.
+- **Der linke Teil und Zwifts Sperre:** Der zweiteilige Click sperrt links nach kurzer Zeit, wenn Zwift ihn nicht regelmäßig freigibt. Andere Projekte melden sich dafür mit dem Zwift-Konto als „Zwift-Spiel“ an oder starten den Click jede Minute neu. Beides bauen wir nicht: Das eine braucht das Zwift-Passwort und eine inoffizielle Schnittstelle, das andere unterbricht die Tasten für Sekunden. Stattdessen erkennt die App die Sperre, sagt es und gibt dem rechten Teil eine Ersatzbelegung.
+- **Jede Taste hat beim Fahren genau eine Funktion, jede Funktion genau eine Taste.** Kein Umschalten, kein Mehrfachdruck. Links: − leichter, ↑ Betriebsart, ↓ mehr Werte, → überspringen (frei: neue Runde), ← Überspringen zurücknehmen. Rechts: + schwerer, A Pause und Weiter, B beenden mit Rückfrage, Y Musik an und aus, Z nächster Titel. Die vorige Belegung (Z mehrfach drücken, Y schaltet fünf Sekunden auf Musik, B wie −) war dem Nutzer zu kompliziert.
+- Die Liste steht nur in `click::BELEGUNG`. Tastenzeichen und Anleitung lesen sie aus der Ansicht und können nicht davon abweichen.
+- **Ersatz, solange der linke Teil gesperrt oder nicht verbunden ist:** + schwerer, B leichter, A Pause, Z überspringen, Y Musik. Ein Teil, der nur schläft, ändert die Belegung nicht.
+- Ohne Taste bleiben Lautstärke, voriger Titel und in der Betriebsart Steigung oder Widerstand der Grundwert: Zehn Tasten reichen nicht für alles, und die Gänge verändern dort dasselbe.
 - **Doppelte Meldung:** Der linke Teil reicht Tasten des rechten bis zu 200 ms später weiter. Derselbe Druck von einem anderen Teil zählt 500 ms lang nicht.
 - **Schlafen:** Während der Fahrt hält die App den Click wach und verbindet ihn nach dem Aufwachen sofort neu. Ohne Fahrt darf er nach 10 Minuten schlafen (Knopfzelle).
 - **Trainer mit Zwifts Dienst** gelten nie als Click; dort bleibt dieser Dienst ungeöffnet.
+
+## Überspringen und zurück
+- **„Zurück“ führt genau an die Stelle vor dem letzten Überspringen**, auch nach mehreren Sprüngen, Minuten später und nach einem Absturz. Der Knopf erscheint erst, wenn es etwas zurückzunehmen gibt.
+- Was dazwischen gefahren wurde, bleibt in Fahrzeit und FIT-Datei. Nur im Plan verschwindet die Linie, sonst liefe sie doppelt.
+- Nach dem letzten Abschnitt endet nur das Workout, nicht die Fahrt. Deshalb braucht auch dort niemand eine Rückfrage, und „Zurück“ führt selbst aus dem freien Weiterfahren noch ins Workout.
+
+## Tasten auf dem Bildschirm
+- **Ist ein Click verbunden, steht an jedem Knopf der Fahrt seine Taste.** Ohne Click erscheint nichts davon.
+- **Menüs und Rückfragen** gehen auch, während die Fahrt läuft. Solange eines offen ist, wirkt keine Taste aufs Rad (`click_auswahl`); die Oberfläche meldet dem Kern Öffnen und Schließen.
+- **Überall außer beim Fahren** wandert eine Marke: + und − wählen, A drückt, B geht zurück. Auf den Hauptseiten wechseln ← und → die Seite. In Rückfragen steht die Marke nie auf dem Löschen.
+- **Im Workout-Editor ist die Bedienung mit dem Click aus** (Wunsch des Nutzers): Dort sitzt man am Rechner. Auch Text, Zahlen und die Datei- und Gerätewahl des Browsers brauchen Maus oder Tastatur.
+- Der ältere Click hat nur + und −. Damit lässt sich schalten, aber nichts auswählen.
+
+## Musik
+- **Der Player zeigt und steuert, was auf dem Rechner gerade spielt**, egal ob Spotify, Apple Music oder ein Video im Browser. Welche App das ist, entscheidet das System, wie bei den Medientasten der Tastatur. Zuerst ging nur Spotify; das war dem Nutzer zu eng.
+- **Windows** hat dafür die Mediensteuerung, samt Bild.
+- **Mac:** Apple bietet keine dokumentierte Schnittstelle. Die App fragt MediaRemote, das zu macOS gehört und seit macOS 15.4 nur noch Apples eigenen Programmen antwortet. Deshalb läuft `musik.js` in `osascript` neben der App. Ein Update von macOS kann das jederzeit beenden; dann meldet der Player „nicht verfügbar“, das Training läuft weiter.
+- Das Bild liefert dieser Weg nicht. Von Spotify holt die App es über ein Apple-Event (macOS fragt einmal), sonst zeigt sie das Symbol der App. Das Fenster lädt Bilder nur aus der App selbst (`huelle`) und von Spotifys Bildservern; andere Adressen verwirft der Kern.
+- **+ und − stellen die Lautstärke des Geräts.** Eine eigene je App gibt es auf dem Mac nicht für alle.
+- Die App sieht erst nach, wenn der Nutzer die Musik verbindet, speichert nichts davon und öffnet nie von selbst einen Spieler.
+- Der Player steht nur auf dem Fahrbildschirm: groß in der Ecke, in kleinen Fenstern als Zeile unter der Überschrift.
+- Demo und Prüfungen nutzen einen nachgebauten Spieler mit erfundenen Titeln.
+
+## Sprachen
+- **Deutsch, Englisch, Französisch, Italienisch und Spanisch.** Voreingestellt ist die Sprache des Systems, gewählt wird im Profil. Kennt die App die Systemsprache nicht, zeigt sie Englisch.
+- **Der deutsche Text ist der Schlüssel.** So bleibt der Code lesbar, und eine fehlende Übersetzung fällt schon beim Prüfen auf statt beim Nutzer. Eine Bibliothek braucht es dafür nicht.
+- Hinweise, Fehler und Abschnittsnamen entstehen im Kern und werden dort übersetzt. Er nennt der Oberfläche auch die geltende Sprache, deshalb sind beide nie verschieden.
+- Umschalten wirkt sofort, auch während einer Fahrt. Namen von Fahrten und Workouts gehören dem Nutzer und bleiben, wie sie gespeichert sind.
+- Zahlen und Datum folgen der Sprache und der Region des Systems.
+- Die Übersetzungen hat noch niemand mit der jeweiligen Muttersprache geprüft.
 
 ## Eigene Gruppen, leere Bibliothek
 - Die App bringt keine Workouts mehr mit. Die alten leben nur als Testdaten in `kern/tests/daten/workouts.json`.
