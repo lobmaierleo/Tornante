@@ -97,7 +97,7 @@
       </li>
     </ul>
     {#if a.musik.verbunden}
-      <p class="hinweis">{t('Der Player erscheint beim Fahren.')}{#if a.click && !a.click.nur_rechts}{' '}{t('Am Click schaltet Y die Musik an und aus, Z zum nächsten Titel.')}{/if}</p>
+      <p class="hinweis">{t('Der Player erscheint beim Fahren, sobald etwas läuft.')}{#if a.click && !a.click.nur_rechts}{' '}{t('Am Click schaltet Y die Musik an und aus, Z zum nächsten Titel, zweimal schnell Z zum vorigen.')}{/if}</p>
     {:else}
       <p class="hinweis">{t('Zeigt und steuert beim Fahren, was auf diesem Rechner gerade spielt: Spotify, Apple Music, YouTube im Browser und andere.')}</p>
     {/if}

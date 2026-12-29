@@ -45,6 +45,7 @@ export interface Stellwert { was: 'intensitaet' | 'leistung' | 'steigung' | 'wid
 export interface Fahrt {
   name: string; workout: Workout | null; ftp: number; pausiert: null | 'nutzer' | 'trainer_getrennt' | 'steuerfehler' | 'unterbrochen' | 'wiederhergestellt' | 'stillstand';
   zeit_s: number; titel: string; rest_s: number | null; /** Das Workout ist zu Ende, es geht frei weiter. */ geschafft: boolean; /** Es wurde übersprungen, „Zurück“ geht. */ zurueck: boolean; block: number | null; position_s: number | null; spur: [number, number][] | null;
+  /** Bisherige Leistung ohne Plan; `stellen` Werte füllen das Bild. */ verlauf: { watt: number[]; stellen: number } | null;
   danach: { art: Blockart; dauer_s: number; watt: number | null; steigung: number | null } | null; text: string | null; ziel_tf: number | null; ziel_w: number | null;
   ziel_steigung: number | null; schaltung: { gang: number; gaenge: number; neutral: number } | null;
   abweichung: null | 'im_ziel' | 'zu_hoch' | 'zu_niedrig'; modus: Modus; modi: Modus[]; stellwert: Stellwert | null;
@@ -53,7 +54,7 @@ export interface Fahrt {
 }
 /** Was auf diesem Rechner gerade spielt; `lage` ist null, bis die erste Antwort da ist. */
 export interface Musik {
-  verbunden: boolean; lage: null | 'fehlt' | 'leer' | 'pause' | 'laeuft';
+  verbunden: boolean; /** Nur solange etwas läuft und kurz danach. */ sichtbar: boolean; lage: null | 'fehlt' | 'leer' | 'pause' | 'laeuft';
   titel: { name: string; interpret: string; bild: string | null; dauer_s: number } | null; position_s: number;
   /** Null, wenn sie sich nicht stellen lässt. */ lautstaerke: number | null;
   /** Gibt es einen nächsten oder vorigen Titel? */ vor: boolean; zurueck: boolean;

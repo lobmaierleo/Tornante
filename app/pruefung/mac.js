@@ -56,7 +56,7 @@
       document.activeElement?.blur();
       await ruf('aufruf', { eingabe: '{"art":"musik_verbinden","an":true}' });
       await taste('Enter');
-      await bis(/Einfahren noch/, 'Losfahren');
+      await bis(/Einfahren.*noch im Abschnitt/, 'Losfahren');
       await bis(/Die Passhöhe/, 'Player');
       await klick('Nächster Titel');
       await bis(/Rückenwind/, 'Nächster Titel');
@@ -94,7 +94,7 @@
       await klick('Fortsetzen');
       await bis(/Bereit zum Weiterfahren/, 'Fortgesetzt');
       await taste(' ');
-      await bis(/noch.*im Ziel/, 'Weiterfahrt', 40000);
+      await bis(/im Ziel.*noch im Abschnitt/, 'Weiterfahrt', 40000);
       await melde(`✓ Nach dem Absturz fortgesetzt, gesichert bis ${n}`);
       await taste('Escape');
       await klick('Beenden');
@@ -141,11 +141,11 @@
         await schlafe(300);
         [...document.querySelectorAll('.liste .reihe')].find((b) => b.innerText.startsWith('Neues Workout')).click();
         await klick('Losfahren');
-        await bis(/Anstieg noch.*Gang 11.*Körperkern/, `${art}: Steigung`);
+        await bis(/Anstieg danach.*Gang 11.*Körperkern/, `${art}: Steigung`);
         await taste('h');
         await bis(/Gang 12/, 'Schalten');
         await taste('ArrowRight');
-        await bis(/Einfahren noch.*im Ziel/, `${art}: Zielleistung`);
+        await bis(/Einfahren.*im Ziel.*noch im Abschnitt/, `${art}: Zielleistung`);
         await taste('Escape');
         await klick('Beenden');
         await bis(/gespeichert.*Ø Leistung/, 'Zusammenfassung');

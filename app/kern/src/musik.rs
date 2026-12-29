@@ -6,6 +6,8 @@ use serde_json::{json, Value};
 
 /// Nach einem Befehl braucht der Spieler einen Moment, bis der neue Titel dasteht.
 const NACHFRAGE_MS: f64 = 400.0;
+/// So lange bleibt der Player nach dem Anhalten stehen, damit man gleich wieder fortsetzen kann.
+const NACHLAUF_MS: f64 = 30_000.0;
 /// Bilder nur aus der App selbst oder von Spotifys eigenen Servern.
 /// Muss zur `csp` in `mac/tauri.conf.json` und `mac/tauri.windows.conf.json` passen.
 const BILDER: [&str; 2] = ["i.scdn.co", ".spotifycdn.com"];
@@ -78,6 +80,8 @@ pub struct Musik {
     naechste_frage: f64,
     /// Zuletzt ging ein Befehl hinaus, dessen Folge sich erst gleich zeigt.
     befohlen: bool,
+    /// Bis dahin bleibt der Player auch bei angehaltener Musik zu sehen.
+    sichtbar_bis: f64,
 }
 impl Musik {
     pub fn takt(&mut self, jetzt: f64) -> Option<Befehl> {
@@ -119,6 +123,7 @@ impl Musik {
         };
         self.unterwegs += 1;
         self.befohlen = true;
+        self.sichtbar_bis = jetzt + NACHLAUF_MS;
         Some(b)
     }
     /// Nimmt eine Antwort an. `true`, wenn sich mehr geändert hat als die Position.
@@ -147,6 +152,9 @@ impl Musik {
             _ => 1000.0,
         };
         self.naechste_frage = jetzt + warte;
+        if neu.lage == Lage::Laeuft || self.stand.as_ref().is_some_and(|s| s.lage == Lage::Laeuft) {
+            self.sichtbar_bis = jetzt + NACHLAUF_MS;
+        }
         self.stand = Some(neu);
         self.seit = jetzt;
         anders
@@ -157,9 +165,19 @@ impl Musik {
         (s.position_s + lief).clamp(0.0, s.titel.as_ref().map_or(0.0, |t| t.dauer_s.max(0.0)))
     }
 
+    /// Der Player erscheint nur, solange etwas läuft, und kurz danach.
+    fn sichtbar(&self, jetzt: f64) -> bool {
+        self.stand.as_ref().is_some_and(|s| match s.lage {
+            Lage::Laeuft => true,
+            Lage::Pause => jetzt < self.sichtbar_bis,
+            Lage::Leer | Lage::Fehlt => false,
+        })
+    }
+
     pub fn ansicht(&self, jetzt: f64) -> Value {
         let s = self.stand.as_ref();
         json!({
+            "sichtbar": self.sichtbar(jetzt),
             "lage": s.map(|s| s.lage),
             "titel": s.and_then(|s| s.titel.as_ref()),
             "position_s": self.position(jetzt),
@@ -243,6 +261,35 @@ mod tests {
         assert_eq!(m.ansicht(1e9)["position_s"], 100.0);
         m.wuensche(Wunsch::Umschalten, 2000.0);
         assert_eq!((&m.ansicht(9000.0)["position_s"], &m.ansicht(0.0)["lage"]), (&json!(12.0), &json!("pause")));
+    }
+    #[test]
+    fn nur_zu_sehen_wenn_etwas_laeuft() {
+        let sichtbar = |m: &Musik, t: f64| m.ansicht(t)["sichtbar"] == json!(true);
+        let mut m = Musik::default();
+        assert!(!sichtbar(&m, 0.0), "noch keine Antwort");
+        // Seit Stunden angehaltene Musik zählt nicht.
+        m.antwort(stand(Lage::Pause, 50), 0.0);
+        assert!(!sichtbar(&m, 0.0));
+        m.antwort(stand(Lage::Laeuft, 50), 1000.0);
+        assert!(sichtbar(&m, 1000.0) && sichtbar(&m, 1e6));
+        // Angehalten: Der Knopf zum Fortsetzen bleibt noch kurz, egal wo angehalten wurde.
+        m.antwort(stand(Lage::Pause, 50), 2000.0);
+        assert!(sichtbar(&m, 31_000.0) && !sichtbar(&m, 32_000.0));
+        // Fortsetzen geht auch, wenn er schon weg ist, etwa mit dem Click.
+        assert_eq!(m.wuensche(Wunsch::Umschalten, 60_000.0), Some(Befehl::Umschalten));
+        assert!(sichtbar(&m, 60_000.0));
+        m.wuensche(Wunsch::Umschalten, 70_000.0);
+        assert!(sichtbar(&m, 99_000.0) && !sichtbar(&m, 100_000.0));
+        // Wer den Player gerade bedient, dem verschwindet er nicht unter der Hand.
+        m.wuensche(Wunsch::Lauter, 99_000.0);
+        assert!(sichtbar(&m, 128_000.0) && !sichtbar(&m, 129_000.0));
+        // Spieler geschlossen oder keine Auskunft: sofort weg.
+        for lage in [Lage::Leer, Lage::Fehlt] {
+            let mut m = Musik::default();
+            m.antwort(stand(Lage::Laeuft, 50), 0.0);
+            m.antwort(Stand { titel: None, ..stand(lage, 50) }, 1000.0);
+            assert!(!sichtbar(&m, 1000.0));
+        }
     }
     #[test]
     fn nur_was_der_spieler_kann() {

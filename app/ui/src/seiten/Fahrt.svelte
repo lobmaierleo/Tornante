@@ -7,6 +7,7 @@
   import { tu, z } from '../zustand.svelte';
   import { funktion } from '../teile/click';
   import Dialog from '../teile/Dialog.svelte';
+  import Leistungsverlauf from '../teile/Leistungsverlauf.svelte';
   import Musik from '../teile/Musik.svelte';
   import Profil from '../teile/Profil.svelte';
   import Symbol from '../teile/Symbol.svelte';
@@ -26,7 +27,31 @@
   const leiste = $derived(f.stellwert?.was === 'gang' ? null : f.stellwert);
   const extras = $derived(([['kerntemperatur', t('Körperkern')], ['hauttemperatur', t('Haut')]] as const).filter(([g]) => a.profil.extras.includes(g) && a.werte[g] != null));
   const setze = (modus: Modus) => { menue = false; void tu('modus', { modus }); };
+  /** Der große Wert in der Mitte: im Workout die Restzeit, sonst der Gang, sonst die Fahrzeit. */
+  const mitte = $derived(f.rest_s != null ? 'rest' : f.schaltung ? 'gang' : 'zeit');
+  const HOEHE = 'clamp(56px,24vh - 54px,250px)';
 
+  // Ruhige Leiste: Wer nur fährt, sieht unten nur „Pause“. Jede Bewegung und jede Taste holt den Rest zurück.
+  const RUHE_MS = 6000;
+  let ruhig = $state(false), wecker: ReturnType<typeof setTimeout>, zeiger = '';
+  const beschaeftigt = $derived(!!f.pausiert || menue || endet || z.geraeteOffen || z.anleitung);
+  function wecke() {
+    ruhig = false;
+    clearTimeout(wecker);
+    if (!beschaeftigt) wecker = setTimeout(schlafe, RUHE_MS);
+  }
+  function schlafe() {
+    // Unter einer ruhenden Maus oder dem Tastaturfokus verschwindet kein Knopf.
+    const benutzt = '.weicht:focus-visible, .weicht :focus-visible' + (matchMedia('(hover: hover)').matches ? ', .weicht:is(button):hover, .weicht button:hover' : '');
+    if (document.querySelector(benutzt)) wecke(); else ruhig = true;
+  }
+  $effect(() => { void beschaeftigt; untrack(wecke); return () => clearTimeout(wecker); });
+  function bewegt(e: PointerEvent) {
+    // Browser melden auch dann eine Bewegung, wenn sich nur die Seite unter der Maus ändert.
+    const ort = `${e.screenX} ${e.screenY}`;
+    if (ort !== zeiger) wecke();
+    zeiger = ort;
+  }
 
   // Was der Kern nicht selbst ausführt: Menüs und Fenster. Seine Zähler zeigen auch sehr kurze Drücke.
   const OEFFNET: Partial<Record<Funktion, () => void>> = { beenden: () => (endet = true), modus: () => (menue = true), werte: () => (mehr = !mehr) };
@@ -35,7 +60,9 @@
     const c = a.click;
     for (const [k, n] of Object.entries(c?.zaehler ?? {}) as [Knopf, number][]) {
       if (n > (gesehen[k] ?? 0) && !c!.auswahl && !z.anleitung) {
-        const oeffne = OEFFNET[funktion(c, k)!];
+        const was = funktion(c, k)!, oeffne = OEFFNET[was];
+        // Schalten geschieht dauernd und zeigt sich am Gang, dafür bleibt die Leiste ruhig.
+        if (!(f.schaltung && (was === 'schwerer' || was === 'leichter'))) untrack(wecke);
         if (oeffne) { z.geraeteOffen = false; oeffne(); }
       }
       gesehen[k] = n;
@@ -47,6 +74,7 @@
   $effect(() => { if (menue) wurzel.querySelector<HTMLButtonElement>('[role=menuitemradio][aria-checked=true]')?.focus(); });
 
   function taste(e: KeyboardEvent) {
+    if (!['h', 'r', 'PageUp', 'PageDown'].includes(e.key)) wecke();
     if (e.metaKey || e.ctrlKey || e.altKey || endet || z.geraeteOffen || e.target instanceof HTMLSelectElement) return;
     if (e.key === 'Escape' && menue) { menue = false; return; }
     const auf_knopf = e.target instanceof HTMLButtonElement;
@@ -67,19 +95,22 @@
   }
 </script>
 
-<svelte:window onkeydown={taste} onclick={(e) => menue && !(e.target as HTMLElement).closest('.wahl') && (menue = false)} />
+<svelte:window onkeydown={taste} onpointermove={bewegt} onpointerdown={wecke} onclick={(e) => menue && !(e.target as HTMLElement).closest('.wahl') && (menue = false)} />
 
 <div class="zeile zwischen kopf">
   <span aria-live="polite">{f.pausiert ? GRUND[f.pausiert] : f.titel}</span>
-  <span>{f.rest_s != null ? t('noch {zeit}', { zeit: uhr(f.rest_s) }) : f.runde.nr > 1 ? uhr(f.runde.dauer_s) : ''}</span>
+  {#if f.danach}
+    <span class="danach"><small>{t('danach')}</small> {t(ARTEN[f.danach.art])} {uhr(f.danach.dauer_s)}{#if f.danach.watt != null}<small class="vorgabe">{f.danach.watt} W</small>{:else if f.danach.steigung != null}<small class="vorgabe">{pz(prozent(f.danach.steigung))}</small>{/if}</span>
+  {:else if f.workout}<span class="danach"><small>{t('letzter Abschnitt')}</small></span>
+  {:else}<span>{f.runde.nr > 1 ? uhr(f.runde.dauer_s) : ''}</span>{/if}
 </div>
 
-{#if a.musik?.verbunden}<div class="ecke"><Musik m={a.musik} /></div>{/if}
+{#if a.musik?.sichtbar}<div class="ecke"><Musik m={a.musik} /></div>{/if}
 
-<div class={['mitte', { ruht: f.pausiert, mitmusik: a.musik?.verbunden }]}>
+<div class={['mitte', { ruht: f.pausiert, mitmusik: a.musik?.sichtbar }]}>
   {#if f.schaltung}
-    <button class="platte gang leichter" disabled={f.schaltung.gang <= 1} aria-label={t('Leichterer Gang')} aria-keyshortcuts="R" onclick={() => schalte(-1)}>−<Taste f="leichter" /></button>
-    <button class="platte gang schwerer" disabled={f.schaltung.gang >= f.schaltung.gaenge} aria-label={t('Schwererer Gang')} aria-keyshortcuts="H" onclick={() => schalte(1)}>+<Taste f="schwerer" /></button>
+    <button class="platte gang leichter" disabled={f.schaltung.gang <= 1} aria-label={t('Leichterer Gang')} aria-keyshortcuts="R" onclick={() => schalte(-1)}>−<small>{t('leichter')}</small><Taste f="leichter" /></button>
+    <button class="platte gang schwerer" disabled={f.schaltung.gang >= f.schaltung.gaenge} aria-label={t('Schwererer Gang')} aria-keyshortcuts="H" onclick={() => schalte(1)}>+<small>{t('schwerer')}</small><Taste f="schwerer" /></button>
   {/if}
   <div class="gross {f.abweichung ?? ''}">{ganz(a.werte.leistung)}<span>W</span></div>
   <p class="zeile zielzeile">
@@ -87,7 +118,7 @@
     {#if f.abweichung === 'im_ziel'}<Symbol name="haken" class="haken" /> {t('im Ziel')}
     {:else if f.abweichung === 'zu_niedrig'}<span class="zeile tief"><Symbol name="hoch" /> {t('{watt} W mehr', { watt: fehlt })}</span>
     {:else if f.abweichung === 'zu_hoch'}<span class="zeile hoch"><Symbol name="tief" /> {t('{watt} W weniger', { watt: fehlt })}</span>{/if}
-    {#if f.schaltung}<span class="leise" aria-live="polite">{t('Gang {nr}', { nr: f.schaltung.gang })}</span>{/if}
+    {#if f.schaltung && mitte !== 'gang'}<span class="leise" aria-live="polite">{t('Gang {nr}', { nr: f.schaltung.gang })}</span>{/if}
     {#if f.ziel_tf}<span class="leise">{f.ziel_tf} rpm</span>{/if}
   </p>
   <div class="hinweise" role="status">
@@ -99,14 +130,23 @@
 </div>
 
 <div>
-  <div class="zeile werte">
-    <div class="wert"><b>{ganz(a.werte.trittfrequenz)}<small>rpm</small></b><span>{t('Trittfrequenz')}</span></div>
-    <div class="wert"><b>{ganz(a.werte.puls)}<small>bpm</small></b><span>{t('Puls')}</span></div>
-    <div class="wert"><b>{uhr(f.zeit_s)}</b><span>{t('Fahrzeit')}</span></div>
-    {#each extras as [g, titel]}<div class="wert"><b>{grad(a.werte[g])}<small>°C</small></b><span>{titel}</span></div>{/each}
+  <div class="werte">
+    <div class="gruppe">
+      <div class="wert"><b>{ganz(a.werte.trittfrequenz)}<small>rpm</small></b><span>{t('Trittfrequenz')}</span></div>
+      <div class="wert"><b>{ganz(a.werte.puls)}<small>bpm</small></b><span>{t('Puls')}</span></div>
+    </div>
+    <div class="wert haupt-wert">
+      {#if mitte === 'rest'}<b>{uhr(f.rest_s!)}</b><span>{t('noch im Abschnitt')}</span>
+      {:else if mitte === 'gang'}<b aria-live="polite">{f.schaltung!.gang}</b><span>{t('Gang')}</span>
+      {:else}<b>{uhr(f.zeit_s)}</b><span>{t('Fahrzeit')}</span>{/if}
+    </div>
+    <div class="gruppe">
+      {#if mitte !== 'zeit'}<div class="wert zeit"><b>{uhr(f.zeit_s)}</b><span>{t('Fahrzeit')}</span></div>{/if}
+      {#each extras as [g, titel]}<div class="wert"><b>{grad(a.werte[g])}<small>°C</small></b><span>{titel}</span></div>{/each}
+    </div>
   </div>
   <div class="mehrzeile">
-    <button class="link leise" aria-expanded={mehr} aria-keyshortcuts="W" onclick={() => (mehr = !mehr)}>{mehr ? t('Weniger Werte') : t('Mehr Werte')}<Taste innen f="werte" /></button>
+    <button class="link leise weicht" aria-expanded={mehr} aria-keyshortcuts="W" onclick={() => (mehr = !mehr)}>{mehr ? t('Weniger Werte') : t('Mehr Werte')}<Taste innen f="werte" /></button>
     {#if mehr}
       <dl>
         <div><dt>{t('Ø Leistung')}</dt><dd>{ganz(f.gesamt.leistung)} W</dd></div>
@@ -116,18 +156,19 @@
         <div><dt>{t('Arbeit')}</dt><dd>{Math.round(f.gesamt.arbeit_kj)} kJ</dd></div>
         <div><dt>{t('Tempo')}</dt><dd>{tempo(a.werte.tempo, imperial)}</dd></div>
         <div><dt>{t('Strecke')}</dt><dd>{strecke(f.gesamt.distanz_m, imperial)}</dd></div>
-        {#if f.danach}<div><dt>{t('Danach')}</dt><dd>{t(ARTEN[f.danach.art])} {uhr(f.danach.dauer_s)}{f.danach.watt != null ? `, ${f.danach.watt} W` : ''}{f.danach.steigung != null ? `, ${pz(prozent(f.danach.steigung))}` : ''}</dd></div>{/if}
       </dl>
     {/if}
   </div>
 </div>
 
 {#if f.workout}
-  <Profil bloecke={f.workout.bloecke} hoehe="clamp(64px,19.3vh - 24px,230px)" position={f.position_s} spur={f.spur} ftp={f.ftp} label={t('Workout-Profil, {jetzt} von {ganz} Minuten', { jetzt: minuten(f.position_s ?? 0), ganz: minuten(f.workout.dauer_s) })} />
+  <Profil bloecke={f.workout.bloecke} hoehe={HOEHE} position={f.position_s} spur={f.spur} ftp={f.ftp} label={t('Workout-Profil, {jetzt} von {ganz} Minuten', { jetzt: minuten(f.position_s ?? 0), ganz: minuten(f.workout.dauer_s) })} />
+{:else if f.verlauf}
+  <Leistungsverlauf {...f.verlauf} ftp={f.ftp} hoehe={HOEHE} label={t('Leistung bisher')} />
 {/if}
 
-<div class="zeile zwischen steuer" bind:this={wurzel}>
-  <div class="zeile">
+<div class={['steuer', { ruhig }]} bind:this={wurzel}>
+  <div class="zeile weicht">
     {#if leiste}
       <button class="platte stufe" aria-label={t('{name} senken', { name: t(STELLNAME[leiste.was]) })} aria-keyshortcuts="-" onclick={() => stelle(-1)}>−{#if !f.schaltung}<Taste f="leichter" />{/if}</button>
       <span class="stand" aria-label="{t(STELLNAME[leiste.was])} {stellwert(leiste)}">{stellwert(leiste)}</span>
@@ -143,11 +184,13 @@
         </div>
       {/if}
     </div>
-    <button class="haupt pause" aria-keyshortcuts="Space" onclick={pause}><Symbol name={f.pausiert ? 'start' : 'pause'} voll={!!f.pausiert} dick={!f.pausiert} />{f.pausiert ? t('Weiter#Fahrt') : t('Pause')}<Taste f="pause" /></button>
+  </div>
+  <button class="haupt pause" aria-keyshortcuts="Space" onclick={pause}><Symbol name={f.pausiert ? 'start' : 'pause'} voll={!!f.pausiert} dick={!f.pausiert} />{f.pausiert ? t('Weiter#Fahrt') : t('Pause')}<Taste f="pause" /></button>
+  <div class="zeile weicht rechts">
     <button class="platte" aria-label={f.workout ? t('Überspringen') : t('Neue Runde')} aria-keyshortcuts="ArrowRight" onclick={ueberspringe}><Symbol name={f.workout ? 'weiter' : 'runde'} /><span class="lang">{f.workout ? t('Überspringen') : t('Runde')}</span><Taste f="ueberspringen" /></button>
     {#if f.zurueck}<button class="platte" data-zurueck aria-label={t('Zurück vor das Überspringen')} aria-keyshortcuts="ArrowLeft" onclick={zurueck}><span class="spiegel"><Symbol name="weiter" /></span><span class="lang">{t('Zurück')}</span><Taste f="zurueck" /></button>{/if}
+    <button class={f.geschafft ? 'platte' : 'leise'} aria-keyshortcuts="Escape" onclick={() => (endet = true)}>{t('Beenden')}<Taste f="beenden" /></button>
   </div>
-  <button class={f.geschafft ? 'platte' : 'leise'} aria-keyshortcuts="Escape" onclick={() => (endet = true)}>{t('Beenden')}<Taste f="beenden" /></button>
 </div>
 
 {#if endet}
@@ -161,9 +204,13 @@
   button { min-height: 60px; font-size: 20px; }
   .steuer button { position: relative; }
   .spiegel { display: grid; transform: scaleX(-1); }
-  .kopf { font-size: 40px; font-weight: 600; font-stretch: 106%; letter-spacing: -0.02em; line-height: 1.1; }
+  .danach { text-align: right; }
+  .danach small { font-size: .62em; font-weight: 600; letter-spacing: 0; color: var(--tinte2); }
+  .danach .vorgabe { margin-left: .5em; }
+  .kopf { align-items: baseline; font-size: 40px; font-weight: 600; font-stretch: 106%; letter-spacing: -0.02em; line-height: 1.1; }
   .mitte { text-align: center; position: relative; }
-  .gang { position: absolute; top: clamp(20px, 6vh, 60px); width: 120px; height: 120px; padding: 0; font-size: 52px; border-radius: 14px; }
+  .gang { position: absolute; top: clamp(20px, 6vh, 60px); width: 120px; height: 120px; padding: 0; font-size: 52px; border-radius: 14px; flex-direction: column; gap: 6px; line-height: 1; }
+  .gang small { font-size: 17px; font-weight: 600; }
   .ecke { position: absolute; top: 88px; right: 48px; z-index: 1; }
   .mitmusik .gang { top: 172px; }
   .leichter { left: 0; }
@@ -176,9 +223,13 @@
   .hinweise { min-height: 30px; margin-top: 8px; font-size: 20px; }
   .hinweise p { display: flex; justify-content: center; align-items: center; gap: 10px; line-height: 1.5; }
   .hinweise .text { font-weight: 600; font-size: 24px; }
-  .werte { justify-content: center; gap: clamp(48px, 7.6vw, 130px); }
+  /* Die Mitte steht immer genau unter der Leistung, egal wie viele Werte es links und rechts gibt. */
+  .werte { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 24px; }
+  .gruppe { display: flex; justify-content: space-evenly; gap: 16px; }
   .wert { text-align: center; }
-  .wert b { font-size: 66px; }
+  .wert b { font-size: clamp(34px, 5vw, 66px); white-space: nowrap; }
+  .haupt-wert { min-width: 270px; }
+  .haupt-wert b { font-size: clamp(76px, 12.4vh, 118px); line-height: .9; }
   .wert small { font-size: 26px; font-weight: 500; letter-spacing: 0; margin-left: 7px; }
   .wert span { font-size: 20px; font-weight: 600; color: var(--tinte); display: block; margin-top: 8px; }
   .mehrzeile { text-align: center; margin-top: 2px; }
@@ -188,8 +239,14 @@
   dt { color: var(--tinte2); font-size: 16px; }
   dd { font-weight: 600; }
   /* Bleibt am unteren Rand, auch wenn der Rest nicht ins Fenster passt: Pause muss immer erreichbar sein. */
-  .steuer { width: 100%; position: sticky; bottom: 12px; z-index: 1; }
+  .steuer { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; width: 100%; position: sticky; bottom: 12px; z-index: 1; }
   .steuer > .zeile { gap: 10px; }
+  .rechts > :last-child { margin-left: auto; }
+  /* Unsichtbar, aber für Tastatur und Vorleser noch da. */
+  .weicht, .weicht > * { transition: opacity .25s, background-color .15s; }
+  :global(.seite:has(> .ruhig)) { cursor: none; }
+  :global(.seite:has(> .ruhig) .weicht), :global(.seite:has(> .ruhig) .weicht > *) { opacity: 0; pointer-events: none; transition-duration: .9s; }
+  @media (prefers-reduced-motion: reduce) { .weicht, .weicht > * { transition: none; } }
   .stufe { width: 60px; padding: 0; font-size: 28px; }
   .stand { font-size: 20px; font-weight: 600; min-width: 86px; text-align: center; }
   .pause { padding: 0 40px; }
@@ -210,23 +267,37 @@
   /* Der Player steht hier als Zeile im Fluss, siehe Musik.svelte. */
   @media (max-width: 1080px), (max-height: 760px) {
     .ecke { position: static; width: 100%; }
+    .mitmusik { padding-top: 6px; }
     .mitmusik .gang { top: clamp(0px, 3dvh, 40px); }
     .mitmusik .gross { font-size: clamp(84px, 20dvh, 300px); }
   }
   @media (max-width: 1080px) {
-    .wert b { font-size: clamp(36px, 8vw, 66px); }
-    .wert small { font-size: 18px; }
-    .werte { gap: 12px clamp(20px, 6vw, 110px); }
+    .wert small { font-size: 18px; margin-left: 4px; }
+    .wert span { font-size: clamp(16px, 2.2vw, 20px); white-space: nowrap; }
+    .werte { gap: 12px; }
+    .haupt-wert { min-width: 0; }
+    .haupt-wert b { font-size: clamp(56px, 9vw, 104px); }
     .kopf { font-size: clamp(24px, 5vw, 40px); }
     .steuer, .steuer .zeile { flex-wrap: nowrap; gap: 6px; }
     .steuer button { padding: 0 14px; }
   }
-  @media (max-width: 820px) { .lang { display: none; } .steuer button { font-size: 18px; } }
+  @media (max-width: 1240px) { .lang { display: none; } .steuer button { font-size: 18px; } }
   @media (max-width: 620px) {
     .gross, .mitmusik .gross { font-size: min(34vw, 18dvh); }
     .gang { position: static; width: 44%; height: 72px; margin: 0 2% 20px; font-size: 36px; }
-    .steuer { flex-wrap: wrap; justify-content: center; }
+    .steuer { display: flex; flex-wrap: wrap; justify-content: center; }
     .steuer .zeile { display: contents; }
+    .rechts > :last-child { margin-left: 0; }
+    .gang { flex-direction: row; }
+    .danach .vorgabe { display: none; }
+    /* Oben die zwei Zeiten, darunter der Rest. */
+    .werte { grid-template-columns: repeat(6, 1fr); }
+    .wert { grid-column: span 2; }
+    .zeit { grid-column: span 3; order: -1; }
+    .haupt-wert:not(:has(~ .gruppe .zeit)) { grid-column: 1 / -1; }
+    .mitmusik { padding-top: 14px; }
+    .gruppe { display: contents; }
+    .haupt-wert { grid-column: span 3; order: -2; }
     .menue { min-width: 0; width: min(300px, calc(100vw - 90px)); }
     .menue small { white-space: normal; }
   }

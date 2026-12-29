@@ -81,6 +81,12 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - In der Fahrt läuft die gefahrene Leistung als Linie über den Plan. Der Kern liefert sie als `spur` mit höchstens etwa 400 Werten; nach dem Überspringen reißt sie ab.
 - Schrift Archivo statt Geist, eine Datei für alle Breiten und Stärken.
 
+## Fahrbildschirm
+- **In der Mitte steht unter der Leistung, was gerade zählt:** im Workout die Restzeit des Abschnitts, beim freien Fahren der Gang, ohne Schaltung die Fahrzeit. Oben rechts steht der nächste Abschnitt; er war vorher unter „Mehr Werte“ versteckt.
+- **Ruhige Leiste:** Nach 6 Sekunden ohne Maus und Tasten bleibt unten nur „Pause“. „Pause“ steht deshalb immer in der Mitte und bewegt sich nie, sonst wiche der Knopf der Maus aus. Es ändert sich nur die Deckkraft, kein Platz, damit die Zahlen nicht springen. Unter einer ruhenden Maus, in Pausen und bei offenen Fenstern bleibt alles stehen.
+- **Schalten weckt die Leiste nicht.** Es geschieht dauernd und zeigt sich am Gang. Die großen Schalttasten bleiben immer sichtbar.
+- **Freie Fahrt zeichnet ihre Leistung** wie den Plan eines Workouts. Das Bild fasst mindestens zehn Minuten und füllt sich von links. Die Farbe folgt einem kurzen Mittel, sonst entstünde an einer Zonengrenze ein Strichcode.
+
 ## Leistung anzeigen
 - **Die große Zahl ist ein Mittelwert über 1 bis 30 Sekunden**, voreingestellt 3. Pedale messen jeden Tritt und springen stärker als ein Trainer. Ändern lässt sich das nur im Profil; eine Auswahl beim Fahren wollte der Nutzer nicht. „Im Ziel“, Zone und W/kg folgen derselben Zahl.
 - Nach einem neuen Ziel zählt nur, was seitdem gefahren wurde, sonst zeigte ein langes Mittel noch den alten Abschnitt.
@@ -95,10 +101,11 @@ Warum Tornante sich so verhält, wie es sich verhält.
 
 ## Zwift Cog und Click
 - **Der linke Teil und Zwifts Sperre:** Der zweiteilige Click sperrt links nach kurzer Zeit, wenn Zwift ihn nicht regelmäßig freigibt. Andere Projekte melden sich dafür mit dem Zwift-Konto als „Zwift-Spiel“ an oder starten den Click jede Minute neu. Beides bauen wir nicht: Das eine braucht das Zwift-Passwort und eine inoffizielle Schnittstelle, das andere unterbricht die Tasten für Sekunden. Stattdessen erkennt die App die Sperre, sagt es und gibt dem rechten Teil eine Ersatzbelegung.
-- **Jede Taste hat beim Fahren genau eine Funktion, jede Funktion genau eine Taste.** Kein Umschalten, kein Mehrfachdruck. Links: − leichter, ↑ Betriebsart, ↓ mehr Werte, → überspringen (frei: neue Runde), ← Überspringen zurücknehmen. Rechts: + schwerer, A Pause und Weiter, B beenden mit Rückfrage, Y Musik an und aus, Z nächster Titel. Die vorige Belegung (Z mehrfach drücken, Y schaltet fünf Sekunden auf Musik, B wie −) war dem Nutzer zu kompliziert.
+- **Jede Taste hat beim Fahren genau eine Funktion, jede Funktion genau eine Taste.** Kein Umschalten, und Mehrfachdruck nur bei Z. Links: − leichter, ↑ Betriebsart, ↓ mehr Werte, → überspringen (frei: neue Runde), ← Überspringen zurücknehmen. Rechts: + schwerer, A Pause und Weiter, B beenden mit Rückfrage, Y Musik an und aus, Z nächster Titel, zweimal schnell Z voriger Titel (Wunsch des Nutzers). Die vorige Belegung (Z mehrfach drücken, Y schaltet fünf Sekunden auf Musik, B wie −) war dem Nutzer zu kompliziert.
 - Die Liste steht nur in `click::BELEGUNG`. Tastenzeichen und Anleitung lesen sie aus der Ansicht und können nicht davon abweichen.
 - **Ersatz, solange der linke Teil gesperrt oder nicht verbunden ist:** + schwerer, B leichter, A Pause, Z überspringen, Y Musik. Ein Teil, der nur schläft, ändert die Belegung nicht.
-- Ohne Taste bleiben Lautstärke, voriger Titel und in der Betriebsart Steigung oder Widerstand der Grundwert: Zehn Tasten reichen nicht für alles, und die Gänge verändern dort dasselbe.
+- Ohne Taste bleiben Lautstärke und in der Betriebsart Steigung oder Widerstand der Grundwert: Zehn Tasten reichen nicht für alles, und die Gänge verändern dort dasselbe.
+- **Zweimal Z:** Ein einzelner Druck wartet 400 ms auf einen zweiten, bevor der nächste Titel kommt. Sofort zu springen und danach zurückzunehmen wäre hörbar und bei vielen Spielern unzuverlässig, weil „zurück“ dort oft erst an den Titelanfang springt. In der Ersatzbelegung überspringt Z weiter sofort den Abschnitt.
 - **Doppelte Meldung:** Der linke Teil reicht Tasten des rechten bis zu 200 ms später weiter. Derselbe Druck von einem anderen Teil zählt 500 ms lang nicht.
 - **Schlafen:** Während der Fahrt hält die App den Click wach und verbindet ihn nach dem Aufwachen sofort neu. Ohne Fahrt darf er nach 10 Minuten schlafen (Knopfzelle).
 - **Trainer mit Zwifts Dienst** gelten nie als Click; dort bleibt dieser Dienst ungeöffnet.
@@ -122,7 +129,8 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - Das Bild liefert dieser Weg nicht. Von Spotify holt die App es über ein Apple-Event (macOS fragt einmal), sonst zeigt sie das Symbol der App. Das Fenster lädt Bilder nur aus der App selbst (`huelle`) und von Spotifys Bildservern; andere Adressen verwirft der Kern.
 - **+ und − stellen die Lautstärke des Geräts.** Eine eigene je App gibt es auf dem Mac nicht für alle.
 - Die App sieht erst nach, wenn der Nutzer die Musik verbindet, speichert nichts davon und öffnet nie von selbst einen Spieler.
-- Der Player steht nur auf dem Fahrbildschirm: groß in der Ecke, in kleinen Fenstern als Zeile unter der Überschrift.
+- **Der Player ist nur zu sehen, wenn etwas läuft** (Wunsch des Nutzers). Nach dem Anhalten bleibt er 30 Sekunden stehen, damit man gleich fortsetzen kann. Danach holt ihn die Musiktaste am Click oder die Musik-App zurück.
+- Er steht nur auf dem Fahrbildschirm: groß in der Ecke, in kleinen Fenstern als Zeile unter der Überschrift.
 - Demo und Prüfungen nutzen einen nachgebauten Spieler mit erfundenen Titeln.
 
 ## Sprachen

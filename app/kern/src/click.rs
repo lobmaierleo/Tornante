@@ -14,6 +14,8 @@ const LEERE_ANTWORT: &[u8] = &[0xFF, 0x04, 0x00];
 pub const HERSTELLER: u16 = 0x094A;
 /// Zwei Teile melden denselben Druck, der linke reicht ihn bis zu 200 ms später weiter.
 pub const ECHO_MS: f64 = 500.0;
+/// Zweimal Z innerhalb dieser Zeit heißt voriger Titel. So lange wartet ein einzelner Druck auf den zweiten.
+pub const DOPPEL_MS: f64 = 400.0;
 /// Ohne Fahrt und ohne Tastendruck darf der Click danach schlafen, das schont die Knopfzelle.
 const WACH_MS: f64 = 600_000.0;
 
@@ -70,9 +72,11 @@ pub enum Funktion {
     Modus,
     Werte,
     Musik,
+    /// Einmal: nächster Titel, zweimal schnell: voriger.
     Titel,
 }
-/// Jede Taste hat genau eine Funktion und jede Funktion genau eine Taste. Bildschirm und Anleitung lesen dieselbe
+/// Jede Taste hat genau eine Funktion und jede Funktion genau eine Taste, nur Z wechselt den Titel in beide
+/// Richtungen. Bildschirm und Anleitung lesen dieselbe
 /// Liste über die Ansicht. In Menüs und Rückfragen gilt stattdessen: + und − wählen, A drückt, B geht zurück.
 pub const BELEGUNG: [(Knopf, Funktion); 10] = [
     (Knopf::Plus, Funktion::Schwerer),
