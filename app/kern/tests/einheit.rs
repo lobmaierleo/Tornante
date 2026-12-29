@@ -1092,7 +1092,7 @@ fn musik_in_der_app() {
     assert_eq!(befehle(&mut s), [json!({ "was": "lautstaerke", "prozent": 50 }), json!({ "was": "naechster" })]);
     // Bleibt nach einem Neustart verbunden
     start(&mut s);
-    assert_eq!(s.warte(1.0)["musik"]["verbunden"], true);
+    assert_eq!((&s.warte(1.0)["musik"]["verbunden"], &s.warte(1.0)["musik"]["sichtbar"]), (&json!(true), &json!(false)), "verbunden, aber es läuft nichts");
     assert_eq!(befehle(&mut s).len(), 1);
 }
 #[test]

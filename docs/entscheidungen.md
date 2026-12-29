@@ -122,7 +122,8 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - Das Bild liefert dieser Weg nicht. Von Spotify holt die App es über ein Apple-Event (macOS fragt einmal), sonst zeigt sie das Symbol der App. Das Fenster lädt Bilder nur aus der App selbst (`huelle`) und von Spotifys Bildservern; andere Adressen verwirft der Kern.
 - **+ und − stellen die Lautstärke des Geräts.** Eine eigene je App gibt es auf dem Mac nicht für alle.
 - Die App sieht erst nach, wenn der Nutzer die Musik verbindet, speichert nichts davon und öffnet nie von selbst einen Spieler.
-- Der Player steht nur auf dem Fahrbildschirm: groß in der Ecke, in kleinen Fenstern als Zeile unter der Überschrift.
+- **Der Player ist nur zu sehen, wenn etwas läuft** (Wunsch des Nutzers). Nach dem Anhalten bleibt er 30 Sekunden stehen, damit man gleich fortsetzen kann. Danach holt ihn die Musiktaste am Click oder die Musik-App zurück.
+- Er steht nur auf dem Fahrbildschirm: groß in der Ecke, in kleinen Fenstern als Zeile unter der Überschrift.
 - Demo und Prüfungen nutzen einen nachgebauten Spieler mit erfundenen Titeln.
 
 ## Sprachen

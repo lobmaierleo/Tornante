@@ -8,8 +8,7 @@
   let { m }: { m: Musik } = $props();
 
   const titel = $derived(m.titel);
-  const bedienbar = $derived(m.lage === 'laeuft' || m.lage === 'pause');
-  const zeilen = $derived(titel ? [titel.name, titel.interpret] : m.lage === 'fehlt' ? [t('Musik nicht verfügbar'), t('Das System gibt keine Auskunft')] : m.lage ? [t('Nichts läuft'), t('Starte Musik in einer App oder im Browser')] : [t('Musik'), t('Warte auf Antwort …')]);
+  const zeilen = $derived(titel ? [titel.name, titel.interpret] : [t('Musik'), '']);
   // Ohne Netz oder Bild bleibt der Platzhalter stehen.
   let kaputt = $state<string | null>(null);
   const bild = $derived(titel?.bild && titel.bild !== kaputt ? titel.bild : null);
@@ -34,20 +33,18 @@
     </div>
   </div>
   {#if titel?.dauer_s}<div class="lauf" aria-hidden="true"><i style:width="{(m.position_s / titel.dauer_s) * 100}%"></i></div>{/if}
-  {#if bedienbar}
-    <div class="tasten">
-      {@render knopf('voriger', t('Voriger Titel'), 'weiter', undefined, 'spiegel', m.zurueck)}
-      {#if m.lage === 'laeuft'}{@render knopf('umschalten', t('Musik anhalten'), 'pause', 'musik')}{:else}{@render knopf('umschalten', t('Musik abspielen'), 'start', 'musik')}{/if}
-      {@render knopf('naechster', t('Nächster Titel'), 'weiter', 'titel', '', m.vor)}
-      {#if m.lautstaerke != null}
-        <span class="laut">
-          {@render knopf('leiser', t('Leiser'), 'minus')}
-          <span class="pegel" role="img" aria-label={t('Lautstärke {wert}', { wert: pz(m.lautstaerke) })}><i style:height="{m.lautstaerke}%"></i></span>
-          {@render knopf('lauter', t('Lauter'), 'plus')}
-        </span>
-      {/if}
-    </div>
-  {/if}
+  <div class="tasten">
+    {@render knopf('voriger', t('Voriger Titel'), 'weiter', undefined, 'spiegel', m.zurueck)}
+    {#if m.lage === 'laeuft'}{@render knopf('umschalten', t('Musik anhalten'), 'pause', 'musik')}{:else}{@render knopf('umschalten', t('Musik abspielen'), 'start', 'musik')}{/if}
+    {@render knopf('naechster', t('Nächster Titel'), 'weiter', 'titel', '', m.vor)}
+    {#if m.lautstaerke != null}
+      <span class="laut">
+        {@render knopf('leiser', t('Leiser'), 'minus')}
+        <span class="pegel" role="img" aria-label={t('Lautstärke {wert}', { wert: pz(m.lautstaerke) })}><i style:height="{m.lautstaerke}%"></i></span>
+        {@render knopf('lauter', t('Lauter'), 'plus')}
+      </span>
+    {/if}
+  </div>
 </section>
 
 <style>

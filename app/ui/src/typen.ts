@@ -53,7 +53,7 @@ export interface Fahrt {
 }
 /** Was auf diesem Rechner gerade spielt; `lage` ist null, bis die erste Antwort da ist. */
 export interface Musik {
-  verbunden: boolean; lage: null | 'fehlt' | 'leer' | 'pause' | 'laeuft';
+  verbunden: boolean; /** Nur solange etwas läuft und kurz danach. */ sichtbar: boolean; lage: null | 'fehlt' | 'leer' | 'pause' | 'laeuft';
   titel: { name: string; interpret: string; bild: string | null; dauer_s: number } | null; position_s: number;
   /** Null, wenn sie sich nicht stellen lässt. */ lautstaerke: number | null;
   /** Gibt es einen nächsten oder vorigen Titel? */ vor: boolean; zurueck: boolean;

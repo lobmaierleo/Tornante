@@ -394,6 +394,12 @@ try {
     await bild(`musik-${width}`);
     if (unten > height || stoss) throw new Error(`Player bei ${width} × ${height}: Pause bis ${unten}, überdeckt ${stoss}`);
   }
+  // Angehalten verschwindet der Player nach 30 s, mit der Musik kommt er wieder.
+  const player = async (da, was) => { for (let i = 0; i < 400; i++) { if ((await js(`!!document.querySelector('.musik')`)) === da) return; await schlafe(100); } throw new Error(was); };
+  await player(false, 'Player bleibt ohne Musik stehen');
+  await bild('musik-aus');
+  await taste('g'); await klick('Click: Y'); await klick('Schließen');
+  await player(true, 'Player kommt mit der Musik nicht zurück');
   await taste('Escape');
   await klick('Beenden');
   await bis(/gespeichert|verworfen|zu kurz/i, 'Ende der Musikfahrt');
@@ -402,7 +408,7 @@ try {
   await klick('Musik trennen');
   await js(`[...document.querySelectorAll('dialog[open] li')].filter(l=>l.innerText.includes('Demo-Click')).forEach(l=>[...l.querySelectorAll('button')].find(b=>b.innerText.startsWith('Trennen'))?.click())`);
   await klick('Schließen');
-  ok('Musik: Player in jedem Fenster, am Click Y an und aus, Z nächster Titel');
+  ok('Musik: Player in jedem Fenster und nur, wenn etwas läuft, am Click Y an und aus, Z nächster Titel');
   // Mit verbundenem Click: Jeder Knopf zeigt seine Taste, Seiten und Dialoge gehen ganz ohne Maus.
   const ohneTasten = async () => { for (let i = 0; i < 40; i++) { if (!await js("!!document.querySelector('.hilfe,.taste')")) return; await schlafe(100); } throw new Error(`Tasten ohne Click: ${(await text()).slice(0, 900)}`); };
   await ohneTasten();

@@ -74,9 +74,9 @@
   <span>{f.rest_s != null ? t('noch {zeit}', { zeit: uhr(f.rest_s) }) : f.runde.nr > 1 ? uhr(f.runde.dauer_s) : ''}</span>
 </div>
 
-{#if a.musik?.verbunden}<div class="ecke"><Musik m={a.musik} /></div>{/if}
+{#if a.musik?.sichtbar}<div class="ecke"><Musik m={a.musik} /></div>{/if}
 
-<div class={['mitte', { ruht: f.pausiert, mitmusik: a.musik?.verbunden }]}>
+<div class={['mitte', { ruht: f.pausiert, mitmusik: a.musik?.sichtbar }]}>
   {#if f.schaltung}
     <button class="platte gang leichter" disabled={f.schaltung.gang <= 1} aria-label={t('Leichterer Gang')} aria-keyshortcuts="R" onclick={() => schalte(-1)}>−<Taste f="leichter" /></button>
     <button class="platte gang schwerer" disabled={f.schaltung.gang >= f.schaltung.gaenge} aria-label={t('Schwererer Gang')} aria-keyshortcuts="H" onclick={() => schalte(1)}>+<Taste f="schwerer" /></button>
