@@ -50,7 +50,7 @@ Alles in `app/` ausführen. Fehlt `cargo` im PATH: `. ~/.cargo/env`.
 - **Widerstand ist sicherheitskritisch.** Steuerbefehle laufen nur über `trainer.rs`. Pause, Ende, Fehler und Beenden müssen die Last lösen; dafür braucht jede Änderung einen Test.
 - **Zwifts Sperre am linken Click-Teil nicht umgehen**, nur erkennen und melden.
 - **Alte Daten bleiben lesbar.** `kern/tests/daten/v1.json` prüft das. Kennung `local.indoor-cycling`, `indoor-cycling.sqlite` und der IndexedDB-Name `indoor-cycling` stammen vom alten App-Namen und dürfen sich nicht ändern, sonst verlieren Nutzer ihre Daten.
-- **Pfade in der Oberfläche relativ halten** (`./…`), die Demo liegt in einem Unterordner.
+- **Pfade in der Oberfläche relativ halten** (`./…`), `pruefung/browser.mjs` prüft das in einem Unterordner.
 - **Gestaltung:** Kräftige Farbe heißt immer Leistungszone, alles andere bleibt neutral. Leistung zuerst in Watt, % der FTP nur auf Wunsch. Die Bibliothek startet leer.
 - **Neue Abhängigkeit:** danach `lizenzen.py` ausführen, die Texte liegen der App bei.
 - In der README nur Belegtes behaupten und an echten Geräten Ungetestetes so nennen.
@@ -59,6 +59,6 @@ Gründe für das meiste davon stehen in `docs/entscheidungen.md`.
 
 ## Veröffentlichen
 
-`main` ist geschützt: Änderungen kommen nur über einen Pull Request mit grüner CI hinein, danach den Zweig löschen. Jede Übernahme ist öffentlich und erneuert die Demo auf GitHub Pages. Für eine neue Version (Mac und Windows) die Nummer in `app/Cargo.toml`, `app/mac/tauri.conf.json` und `app/ui/package.json` erhöhen, `.github/release.md` anpassen und die Marke `vX.Y.Z` pushen; sie muss zu `tauri.conf.json` passen.
+`main` ist geschützt: Änderungen kommen nur über einen Pull Request mit grüner CI hinein, danach den Zweig löschen. Jede Übernahme ist öffentlich. Die Browser-Version wird nicht mehr gehostet, sie dient nur noch Entwicklung und Prüfungen. Für eine neue Version (Mac und Windows) die Nummer in `app/Cargo.toml`, `app/mac/tauri.conf.json` und `app/ui/package.json` erhöhen, `.github/release.md` anpassen und die Marke `vX.Y.Z` pushen; sie muss zu `tauri.conf.json` passen.
 
 `app/neue-version.sh` legt den Bau aus `app/target/neu` (mit `CARGO_TARGET_DIR` dorthin bauen) als `/Applications/Tornante.app` ab, die alte App kommt in den Papierkorb und `target/neu` wird gelöscht. Dort liegt die einzige lokal benutzte App; keine alten Bauten herumliegen lassen. Eine laufende App nie beenden.

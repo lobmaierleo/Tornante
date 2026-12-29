@@ -5,9 +5,9 @@
 # Tornante
 
 Eine kostenlose, quelloffene Trainings-App für Smarttrainer.<br>
-Läuft auf dem Mac, unter Windows und im Browser. Ohne Konto.
+Läuft auf dem Mac und unter Windows. Ohne Konto.
 
-[Demo](https://lobmaierleo.github.io/Tornante/?demo&tempo=20) · [Im Browser öffnen](https://lobmaierleo.github.io/Tornante/) · [Herunterladen](https://github.com/lobmaierleo/Tornante/releases/latest) · [English](README.md)
+[Herunterladen](https://github.com/lobmaierleo/Tornante/releases/latest) · [English](README.md)
 
 <img src="docs/bilder/fahrt.webp" alt="Ein Workout im Zeitraffer: Leistung, Ziel, Trittfrequenz und Puls über dem Plan" width="100%">
 
@@ -28,7 +28,6 @@ Die Oberfläche gibt es auf Deutsch, Englisch, Französisch, Italienisch und Spa
 
 ## Installieren
 
-- **Browser:** [Tornante](https://lobmaierleo.github.io/Tornante/) in Chrome oder Edge öffnen. Safari und Firefox können kein Web Bluetooth, dort läuft nur die Demo.
 - **Mac (ab macOS 13):** den [Download](https://github.com/lobmaierleo/Tornante/releases/latest) entpacken und Tornante in „Programme“ legen. Die App ist nicht von Apple beglaubigt; erlaube den ersten Start unter Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“.
 - **Windows:** den [Installer](https://github.com/lobmaierleo/Tornante/releases/latest) starten. Er ist nicht signiert, deshalb warnt Windows zuerst.
 
