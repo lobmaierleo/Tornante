@@ -1697,7 +1697,7 @@ dependencies = [
 
 [[package]]
 name = "kern"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "roxmltree",
  "serde",
@@ -1706,7 +1706,7 @@ dependencies = [
 
 [[package]]
 name = "kern-wasm"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "kern",
 ]
@@ -3549,7 +3549,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tornante"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "btleplug",
  "futures",
