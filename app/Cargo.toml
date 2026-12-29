@@ -4,7 +4,7 @@ members = ["kern", "wasm", "mac"]
 default-members = ["kern"]
 
 [workspace.package]
-version = "1.5.0"
+version = "1.6.0"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false
