@@ -8,6 +8,7 @@ export const variables = defineEnvVars({
   BREVO_VORLAGE: { schema: freiwillig, description: 'Nummer der Vorlage für die Bestätigungsmail' },
   IMPRESSUM_NAME: { schema: freiwillig, description: 'Name für Impressum und Datenschutz' },
   IMPRESSUM_ANSCHRIFT: { schema: freiwillig, description: 'Anschrift, Zeilen mit | getrennt' },
+  IMPRESSUM_TELEFON: { schema: freiwillig, description: 'Telefonnummer mit Ländervorwahl' },
   IMPRESSUM_EMAIL: { schema: freiwillig, description: 'E-Mail-Adresse für Impressum und Datenschutz' },
   VERCEL_PROJECT_PRODUCTION_URL: { schema: freiwillig, description: 'Setzt Vercel selbst: Adresse der Seite, für das Vorschaubild' },
   VERCEL_ENV: { schema: freiwillig, description: 'Setzt Vercel selbst: production, preview oder development' },

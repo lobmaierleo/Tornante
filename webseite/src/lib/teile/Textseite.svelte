@@ -1,11 +1,13 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { resolve } from '$app/paths';
+  import { page } from '$app/state';
+  import { pfad, type Sprache } from '../texte.ts';
   let { titel, children }: { titel: string; children: Snippet } = $props();
+  const s: Sprache = $derived(page.url.pathname.startsWith('/en') ? 'en' : 'de');
 </script>
 
 <svelte:head><title>{titel} – Tornante</title><meta name="robots" content="noindex" /></svelte:head>
-<main><a class="verweis" href={resolve('/')}>Tornante</a><h1>{titel}</h1>{@render children()}</main>
+<main><a class="verweis" href={pfad(s, '/')}>Tornante</a><h1>{titel}</h1>{@render children()}</main>
 
 <style>
   main { max-width: 44em; padding: 28px var(--rand) 96px; }

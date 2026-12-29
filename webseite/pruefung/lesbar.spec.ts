@@ -6,14 +6,14 @@ for (const farbe of ['light', 'dark'] as const) for (const [b, h] of [[390, 844]
   test('kleiner Text hebt sich überall vom Bild ab', async ({ page }) => {
     await page.goto('/'); await page.waitForLoadState('networkidle');
     const schlecht: string[] = [];
-    for (const id of ['tal', 'editor', 'click', 'musik', 'online']) for (const block of ['start', 'center'] as const) {
+    for (const id of ['tal', 'editor', 'click', 'musik', 'plan', 'online']) for (const block of ['start', 'center'] as const) {
       await page.locator(`#${id}`).evaluate((e, block) => e.scrollIntoView({ block }), block);
       await page.waitForTimeout(120);
-      const texte = await page.locator(`#${id}`).evaluate((s) => [...s.querySelectorAll('.text p, .kopf p, .danach a, .online p, .online label:not(.falle), footer p, footer a, .jetzt span, .fuss span, .fuss button')].flatMap((e) => {
+      const texte = await page.locator(`#${id}`).evaluate((s) => [...s.querySelectorAll('.text p, .kopf p, .danach a, .online p, .herkunft span, .schritte span, .plan li, form .klein, form label:not(.falle), .online label:not(.falle), footer p, footer a, .jetzt span, .fuss span, .fuss button')].flatMap((e) => {
         const w = document.createRange(); w.selectNodeContents(e);
         return [...w.getClientRects()].filter((r) => r.width > 4 && r.top >= 0 && r.bottom <= innerHeight).map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height, farbe: getComputedStyle(e).color, text: e.textContent!.trim().slice(0, 28) }));
       }));
-      const stil = await page.addStyleTag({ content: '.text *, .kopf *, .danach *, .online *, footer *, .jetzt *, .fuss * { color: transparent !important; text-decoration-color: transparent !important; }  .knopf { transition: none !important }' });
+      const stil = await page.addStyleTag({ content: '.text *, .herkunft, .schritte *, .plan li, .kopf *, .danach *, .online *, footer *, .jetzt *, .fuss * { color: transparent !important; text-decoration-color: transparent !important; }  .knopf { transition: none !important }' });
       await page.waitForTimeout(60);
       const bild = (await page.screenshot({ scale: 'css' })).toString('base64');
       await stil.evaluate((e) => (e as HTMLElement).remove());

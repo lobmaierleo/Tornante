@@ -1,6 +1,6 @@
 import { devices, expect, test, type Page } from '@playwright/test';
 
-const bereit = async (s: Page) => { await s.goto('/'); await s.waitForLoadState('networkidle'); };
+const bereit = async (s: Page, wo = '/') => { await s.goto(wo); await s.waitForLoadState('networkidle'); };
 const watt = (s: Page, n: number) => s.getByRole('slider', { name: `Leistung Block ${n}` });
 const dauer = (s: Page, n: number) => s.getByRole('slider', { name: `Dauer Block ${n}` });
 
@@ -51,14 +51,26 @@ test.describe('Click', () => {
     await k.getByRole('button', { name: 'Minus' }).click();
     await expect(k.getByText('Gang 11', { exact: true })).toBeVisible();
   });
-  test('Y hält die Musik an, Z holt den nächsten Titel, + schaltet weiter', async ({ page }) => {
+  test('jede Taste sagt, was sie macht', async ({ page }) => {
+    await bereit(page);
+    const k = page.locator('#click');
+    for (const [taste, tut] of [['Pfeil hoch', 'Betriebsart wechseln'], ['Pfeil runter', 'Mehr Werte zeigen'], ['Pfeil links', 'Doch nicht überspringen'], ['Pfeil rechts', 'Abschnitt überspringen'], ['Y', 'Musik an und aus'], ['Z', 'Nächster Titel'], ['A', 'Pause und weiter'], ['B', 'Fahrt beenden']]) {
+      await k.getByRole('button', { name: taste, exact: true }).click();
+      await expect(k.locator('.tut')).toContainText(tut);
+    }
+  });
+  test('Plus und Minus liegen unter den anderen Tasten', async ({ page }) => {
+    await bereit(page);
+    const y = async (n: string) => (await page.locator('#click').getByRole('button', { name: n, exact: true }).boundingBox())!.y;
+    expect(await y('Minus')).toBeGreaterThan(await y('Pfeil runter')); expect(await y('Plus')).toBeGreaterThan(await y('B'));
+  });
+  test('Y hält die Musik an, Z holt den nächsten Titel', async ({ page }) => {
     await bereit(page);
     const m = page.locator('#musik'), taste = (n: string) => m.getByRole('button', { name: n, exact: true });
     await taste('Y').focus(); await page.keyboard.press('Enter');
     await expect(m.getByRole('status')).toHaveText('Musik angehalten');
     await taste('Z').click(); await expect(m.getByText('Letzte Rampe')).toBeVisible();
     await expect(m.getByRole('status')).toHaveText('Wiedergabe läuft');
-    await taste('Plus').click(); await expect(m.getByText('Gang 12', { exact: true })).toBeVisible();
   });
 });
 
@@ -71,18 +83,28 @@ test('die Fahrt im Tal läuft und lässt sich anhalten', async ({ page }) => {
   expect(await zeit.textContent()).toBe(steht);
 });
 
-test('am Rechner steht der Mac vorn, am Handy die Demo', async ({ page }) => {
+test('Anmeldung, Download und GitHub stehen am ersten Bildschirm', async ({ page }) => {
   await bereit(page);
-  const mac = page.locator('#tal').getByRole('link', { name: 'Für den Mac laden' }), demo = page.locator('#tal').getByRole('link', { name: 'Demo ausprobieren' });
-  expect((await mac.boundingBox())!.x).toBeLessThan((await demo.boundingBox())!.x);
-  await page.setViewportSize({ width: 375, height: 812 });
-  expect((await demo.boundingBox())!.y).toBeLessThan((await mac.boundingBox())!.y);
+  const tal = page.locator('#tal'), da = [tal.getByRole('button', { name: 'Eintragen' }), tal.getByRole('link', { name: 'Quellcode auf GitHub' }), tal.getByText('Gemacht in Österreich')];
+  for (const e of [...da, tal.getByRole('link', { name: 'Für den Mac laden' })]) await expect(e).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const e of da.slice(0, 2)) await expect(e).toBeInViewport({ ratio: 1 });
+});
+
+test('zwischen Deutsch und Englisch lässt sich wechseln', async ({ page }) => {
+  await bereit(page);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await page.getByRole('link', { name: 'English' }).click();
+  await expect(page).toHaveURL(/\/en$/); await expect(page.getByRole('heading', { level: 1 })).toHaveText('Get on. Ride.');
+  await page.reload(); await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.getByRole('link', { name: 'Deutsch' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aufsteigen. Losfahren.');
 });
 
 test('Tasten und Griffe sind am Handy groß genug und liegen im Bild', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 }); await bereit(page);
   const alle = await page.locator('#click [role=button], #musik [role=button], [role=slider]').all();
-  expect(alle).toHaveLength(2 + 3 + 10);
+  expect(alle).toHaveLength(10 + 2 + 10);
   for (const e of alle) {
     const k = (await e.boundingBox())!;
     expect(Math.min(k.width, k.height)).toBeGreaterThanOrEqual(24);

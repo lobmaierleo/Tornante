@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import pass from '../src/lib/pass.json' with { type: 'json' };
 
-const TITEL = ['Zieh dir dein Workout.', 'Schalten, ohne Zwift.', 'Deine Musik, am Lenker.', 'Und wenn etwas schiefgeht?', 'Laden und losfahren.'];
+const TITEL = ['Bau dir dein Training.', 'Steuern mit dem Zwift Click.', 'Blöder Song? Drück Z.', 'Das ist erst der Anfang.', 'Laden und losfahren.'];
 const bereit = async (s: Page) => { await s.goto('/'); await s.waitForLoadState('networkidle'); };
 
 test.describe('ohne JavaScript', () => {
@@ -49,7 +49,7 @@ test('bei weniger Bewegung ist die Linie ganz gezeichnet', async ({ page }) => {
 
 test('am Handy steht keine Tafel hinter dem Text', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await bereit(page);
-  for (const id of ['editor', 'click', 'musik', 'absicherung']) for (const block of ['start', 'center'] as const) {
+  for (const id of ['editor', 'click', 'musik', 'plan']) for (const block of ['start', 'center'] as const) {
     await page.locator(`#${id}`).evaluate((e, block) => e.scrollIntoView({ block }), block); await page.waitForTimeout(150);
     const hinter = await page.evaluate((id) => {
       const t = [...document.querySelectorAll('.tafel rect')].map((e) => e.getBoundingClientRect());
@@ -61,6 +61,8 @@ test('am Handy steht keine Tafel hinter dem Text', async ({ page }) => {
 
 for (const breite of [320, 375, 768, 1440]) test(`nichts ragt bei ${breite} px über den Rand`, async ({ page }) => {
   await page.setViewportSize({ width: breite, height: 812 });
-  await bereit(page);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  for (const wo of ['/', '/en']) {
+    await page.goto(wo); await page.waitForLoadState('networkidle');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), wo).toBeLessThanOrEqual(0);
+  }
 });

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { page } from '$app/state';
   import Textseite from '#lib/teile/Textseite.svelte';
+  import { TEXTE } from '#lib/texte.ts';
+  const t = $derived(TEXTE[page.url.pathname.startsWith('/en') ? 'en' : 'de'].verirrt), weg = $derived(page.status === 404);
 </script>
 
-<Textseite titel={page.status === 404 ? 'Falsch abgebogen.' : 'Da ging etwas schief.'}><p>{page.status === 404 ? 'Diese Seite gibt es nicht.' : 'Versuch es bitte noch einmal.'}</p></Textseite>
+<Textseite titel={weg ? t.titel : t.kaputt}><p>{weg ? t.text : t.nochmal}</p></Textseite>

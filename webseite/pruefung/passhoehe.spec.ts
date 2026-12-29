@@ -1,5 +1,6 @@
 // Verlangt einen Bau mit PUBLIC_ANMELDUNG=an, siehe `npm run pruefung`.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+const form = (s: Page) => s.locator('#tal form'), feld = (s: Page) => form(s).getByRole('textbox');
 
 for (const breite of [375, 1440, 2560]) test(`das Gipfelbild füllt die ganze Breite bei ${breite} px`, async ({ page }) => {
   await page.setViewportSize({ width: breite, height: 900 }); await page.goto('/');
@@ -24,39 +25,44 @@ test.describe('Anmeldung', () => {
     let gesendet = 0;
     await page.route('**/anmelden', async (r) => { gesendet++; await new Promise((f) => setTimeout(f, 300)); await r.fulfill({ json: { text: 'Schau in dein Postfach und bestätige deine Adresse.' } }); });
     await page.goto('/'); await page.waitForLoadState('networkidle');
-    await page.getByLabel('E-Mail-Adresse').fill('rad@tornante.test');
-    await page.getByRole('button', { name: 'Eintragen' }).dblclick();
+    await feld(page).fill('rad@tornante.test');
+    await form(page).getByRole('button').dblclick();
     await expect(page.getByText('Schau in dein Postfach')).toBeVisible();
     expect(gesendet).toBe(1);
   });
   test('ohne eingerichteten Dienst kommt eine klare Meldung und die Eingabe bleibt', async ({ page }) => {
     await page.goto('/'); await page.waitForLoadState('networkidle');
-    await page.getByLabel('E-Mail-Adresse').fill('rad@tornante.test');
-    await page.getByRole('button', { name: 'Eintragen' }).click();
+    await feld(page).fill('rad@tornante.test');
+    await form(page).getByRole('button').click();
     await expect(page.getByText('Die Anmeldung ist noch nicht eingerichtet.')).toBeVisible();
-    await expect(page.getByLabel('E-Mail-Adresse')).toHaveValue('rad@tornante.test');
+    await expect(feld(page)).toHaveValue('rad@tornante.test');
   });
   test('nach einem Fehler bleibt der Tastaturfokus am Knopf', async ({ page }) => {
     await page.route('**/anmelden', async (r) => { await new Promise((f) => setTimeout(f, 200)); await r.fulfill({ status: 502, json: { text: 'Das hat gerade nicht geklappt.' } }); });
     await page.goto('/'); await page.waitForLoadState('networkidle');
-    await page.getByLabel('E-Mail-Adresse').fill('rad@tornante.test');
-    await page.locator('form button').focus(); await page.keyboard.press('Enter');
+    await feld(page).fill('rad@tornante.test');
+    await form(page).getByRole('button').focus(); await page.keyboard.press('Enter');
     await expect(page.getByText('Das hat gerade nicht geklappt.')).toBeVisible();
-    await expect(page.locator('form button')).toBeFocused();
+    await expect(form(page).getByRole('button')).toBeFocused();
   });
   test('eine Fehlerseite vom Server heißt nicht „Keine Verbindung“', async ({ page }) => {
     await page.route('**/anmelden', (r) => r.fulfill({ status: 504, contentType: 'text/html', body: '<h1>504</h1>' }));
     await page.goto('/'); await page.waitForLoadState('networkidle');
-    await page.getByLabel('E-Mail-Adresse').fill('rad@tornante.test');
-    await page.locator('form button').click();
-    await expect(page.locator('#antwort')).toHaveText('Das hat gerade nicht geklappt. Versuch es bitte in ein paar Minuten noch einmal.');
+    await feld(page).fill('rad@tornante.test');
+    await form(page).getByRole('button').click();
+    await expect(form(page).getByRole('status')).toHaveText('Das hat gerade nicht geklappt. Versuch es bitte in ein paar Minuten noch einmal.');
+  });
+  test('auf der englischen Seite kommt die Antwort auf Englisch', async ({ page }) => {
+    await page.goto('/en'); await page.waitForLoadState('networkidle');
+    await feld(page).fill('bike@tornante.test'); await form(page).getByRole('button').click();
+    await expect(form(page).getByRole('status')).toHaveText('Sign-up is not set up yet.');
   });
   test.describe('ohne JavaScript', () => {
     test.use({ javaScriptEnabled: false });
     test('führt das Formular auf eine Antwortseite', async ({ page }) => {
       await page.goto('/');
-      await page.getByLabel('E-Mail-Adresse').fill('rad@tornante.test');
-      await page.getByRole('button', { name: 'Eintragen' }).click();
+      await feld(page).fill('rad@tornante.test');
+      await form(page).getByRole('button').click();
       await expect(page).toHaveURL(/\/anmelden\/fehler$/);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Das hat nicht geklappt.');
       await expect(page.getByText('Geh zurück')).toBeVisible();
@@ -64,7 +70,7 @@ test.describe('Anmeldung', () => {
   });
 });
 
-for (const [pfad, titel] of [['impressum', 'Impressum'], ['datenschutz', 'Datenschutz']]) test(`${titel} ist erreichbar`, async ({ page }) => {
-  await page.goto('/'); await page.locator('footer').getByRole('link', { name: titel }).click();
+for (const [pfad, titel] of [['impressum', 'Impressum'], ['datenschutz', 'Datenschutz'], ['en/impressum', 'Legal notice'], ['en/datenschutz', 'Privacy']]) test(`${titel} ist erreichbar`, async ({ page }) => {
+  await page.goto(pfad.startsWith('en') ? '/en' : '/'); await page.locator('footer').getByRole('link', { name: titel }).click();
   await expect(page).toHaveURL(new RegExp(`/${pfad}$`)); await expect(page.getByRole('heading', { level: 1 })).toHaveText(titel);
 });

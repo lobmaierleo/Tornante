@@ -6,7 +6,7 @@ const antwort = (status: number, koerper: unknown = {}) => vi.fn<typeof fetch>(a
 
 test('schickt genau die Adresse an die doppelte Bestätigung', async () => {
   const hole = antwort(201);
-  expect(await melde({ email: ' rad@tornante.test ', falle: '' }, UMGEBUNG, hole)).toEqual({ status: 200, text: 'Schau in dein Postfach und bestätige deine Adresse.' });
+  expect(await melde({ email: ' rad@tornante.test ', falle: '' }, UMGEBUNG, hole)).toEqual({ status: 200, antwort: 'fertig' });
   const [url, was] = hole.mock.calls[0];
   expect(url).toBe('https://api.brevo.com/v3/contacts/doubleOptinConfirmation');
   expect(new Headers(was!.headers).get('api-key')).toBe('pruef');

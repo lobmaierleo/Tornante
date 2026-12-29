@@ -1,16 +1,17 @@
 // Gibt eine Adresse an Brevo weiter, das die Bestätigungsmail schickt. Adressen werden hier weder gespeichert noch protokolliert.
+import type { Antwort } from './texte.ts';
 export type Umgebung = { schluessel?: string; liste?: string; vorlage?: string; ziel: string };
-export type Ergebnis = { status: 200 | 400 | 502 | 503; text: string };
+export type Ergebnis = { status: 200 | 400 | 502 | 503; antwort: Antwort };
 export const FRIST = 8000;
-const FERTIG: Ergebnis = { status: 200, text: 'Schau in dein Postfach und bestätige deine Adresse.' };
-const AUSFALL: Ergebnis = { status: 502, text: 'Das hat gerade nicht geklappt. Versuch es bitte in ein paar Minuten noch einmal.' };
+const FERTIG: Ergebnis = { status: 200, antwort: 'fertig' };
+const AUSFALL: Ergebnis = { status: 502, antwort: 'ausfall' };
 const ADRESSE = /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/;
 
 export async function melde({ email, falle }: { email: string; falle: string }, u: Umgebung, hole: typeof fetch): Promise<Ergebnis> {
   email = email.trim();
   if (falle) return FERTIG;
-  if (email.length > 254 || !ADRESSE.test(email)) return { status: 400, text: 'Diese E-Mail-Adresse sieht nicht richtig aus.' };
-  if (!u.schluessel || !u.liste || !u.vorlage) return { status: 503, text: 'Die Anmeldung ist noch nicht eingerichtet.' };
+  if (email.length > 254 || !ADRESSE.test(email)) return { status: 400, antwort: 'ungueltig' };
+  if (!u.schluessel || !u.liste || !u.vorlage) return { status: 503, antwort: 'fehlt' };
   try {
     const r = await hole('https://api.brevo.com/v3/contacts/doubleOptinConfirmation', {
       method: 'POST', signal: AbortSignal.timeout(FRIST),

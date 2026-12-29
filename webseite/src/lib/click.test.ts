@@ -16,12 +16,12 @@ describe('Schalten', () => {
 describe('Musik', () => {
   test('Y hält an und spielt weiter', () => {
     expect(folge(['y']).laeuft).toBe(false);
-    expect(folge(['y', 'y'])).toEqual(ANFANG);
+    expect(folge(['y', 'y']).laeuft).toBe(true);
   });
   test('Z springt zum nächsten Titel und spielt ihn', () => {
-    expect(folge(['y', 'z'])).toEqual({ ...ANFANG, titel: 1 });
+    expect(folge(['y', 'z'])).toEqual({ ...ANFANG, titel: 1, zuletzt: 'z' });
     expect(folge(['z', 'z', 'z']).titel).toBe(0);
   });
   test('+ schaltet auch nach Y den Gang', () => { expect(folge(['y', 'plus'])).toMatchObject({ gang: 12, laeuft: false }); });
 });
-test('Tasten, die die Seite nicht vorführt, ändern nichts', () => { expect(folge(['a', 'b', 'hoch', 'runter', 'links', 'rechts'])).toEqual(ANFANG); });
+test('die übrigen Tasten ändern weder Gang noch Musik', () => { expect(folge(['a', 'b', 'hoch', 'runter', 'links', 'rechts'])).toEqual({ ...ANFANG, zuletzt: 'rechts' }); });

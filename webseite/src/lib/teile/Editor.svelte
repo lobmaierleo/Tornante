@@ -1,8 +1,11 @@
 <script lang="ts">
   // Kleiner Editor zum Ausprobieren: oben am Block ziehen ändert die Watt, rechts die Dauer. Mit der Maus darf man den ganzen Block greifen;
   // mit dem Finger nur die Griffe, damit die Seite sonst weiter scrollt.
+  import { page } from '$app/state';
+  import { TEXTE } from '../texte.ts';
   import { DAUER, FTP, WATT, hoehe, spanne, wattBei, zieheDauer, zieheWatt, zone, type Block } from '../editor.ts';
 
+  const t = $derived(TEXTE[page.data.s as 'de'].editor);
   let bloecke = $state<Block[]>([{ watt: 120, dauer: 300 }, { watt: 230, dauer: 360 }, { watt: 120, dauer: 180 }, { watt: 230, dauer: 360 }, { watt: 100, dauer: 300 }]);
   let flaeche: HTMLElement, wahl = $state(1), zug = $state<{ art: 'watt' | 'dauer'; versatz: number; ab: number; achse: number } | null>(null);
   const gesamt = $derived(bloecke.reduce((s, b) => s + b.dauer, 0));
@@ -43,14 +46,14 @@
       <div class={['block', { wahl: i === wahl, zieht: zug && i === wahl }]} style:width="{(b.dauer / achse) * 100}%" style:height="{hoehe(b.watt) * 100}%" style:--farbe="var(--z{zone(b.watt)})"
         onpointerdown={(e) => { if (e.pointerType === 'mouse') greif(e, i, 'watt'); else wahl = i; }} onpointermove={(e) => ziehe(e, i)} onpointerup={lass} onpointercancel={lass}>
         <span class="wert" aria-hidden="true"><b>{b.watt} W</b>{spanne(b.dauer)}</span>
-        <div class="griff oben" role="slider" tabindex="0" aria-label="Leistung Block {i + 1}" aria-orientation="vertical" aria-valuemin={WATT.von} aria-valuemax={WATT.bis} aria-valuenow={b.watt} aria-valuetext="{b.watt} W"
+        <div class="griff oben" role="slider" tabindex="0" aria-label="{t.leistung} {i + 1}" aria-orientation="vertical" aria-valuemin={WATT.von} aria-valuemax={WATT.bis} aria-valuenow={b.watt} aria-valuetext="{b.watt} W"
           onpointerdown={(e) => greif(e, i, 'watt')} onpointermove={(e) => ziehe(e, i)} onpointerup={lass} onpointercancel={lass} onkeydown={(e) => taste(e, i, 'watt')}><i></i></div>
-        <div class="griff rechts" role="slider" tabindex="0" aria-label="Dauer Block {i + 1}" aria-orientation="horizontal" aria-valuemin={DAUER.von} aria-valuemax={DAUER.bis} aria-valuenow={b.dauer} aria-valuetext={spanne(b.dauer)}
+        <div class="griff rechts" role="slider" tabindex="0" aria-label="{t.dauer} {i + 1}" aria-orientation="horizontal" aria-valuemin={DAUER.von} aria-valuemax={DAUER.bis} aria-valuenow={b.dauer} aria-valuetext={spanne(b.dauer)}
           onpointerdown={(e) => greif(e, i, 'dauer')} onpointermove={(e) => ziehe(e, i)} onpointerup={lass} onpointercancel={lass} onkeydown={(e) => taste(e, i, 'dauer')}><i></i></div>
       </div>
     {/each}
   </div>
-  <p class="summe"><span class="leise">Zusammen</span> <b>{spanne(gesamt)}</b></p>
+  <p class="summe"><span class="leise">{t.zusammen}</span> <b>{spanne(gesamt)}</b></p>
 </div>
 
 <style>
