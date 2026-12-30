@@ -121,11 +121,15 @@ extension Kern {
         let d = b.floatChannelData![0]
         for i in 0..<Int(b.frameLength) {
             let s = Double(i) / 44_100
-            d[i] = Float(folge.reduce(0) { summe, x in
-                let r = s - x.1
-                guard r >= 0, r < x.2 else { return summe }
-                return summe + sin(2 * .pi * x.0 * r) * 0.35 * min(1, r / 0.01, (x.2 - r) / 0.04)
-            })
+            var summe = 0.0
+            for (hoehe, beginn, dauer) in folge {
+                let r = s - beginn
+                guard r >= 0, r < dauer else { continue }
+                let huelle: Double = min(1.0, r / 0.01, (dauer - r) / 0.04)
+                let welle: Double = sin(2.0 * Double.pi * hoehe * r)
+                summe += welle * 0.35 * huelle
+            }
+            d[i] = Float(summe)
         }
         spieler.scheduleBuffer(b)
         spieler.play()
