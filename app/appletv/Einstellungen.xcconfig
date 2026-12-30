@@ -1,5 +1,5 @@
 // Version zusammen mit app/Cargo.toml erhöhen
-MARKETING_VERSION = 1.6.0
+MARKETING_VERSION = 1.7.0
 CURRENT_PROJECT_VERSION = 1
 PRODUCT_NAME = Tornante
 PRODUCT_BUNDLE_IDENTIFIER = io.github.lobmaierleo.tornante.tv

@@ -37,7 +37,7 @@ Alles in `app/` ausführen. Fehlt `cargo` im PATH: `. ~/.cargo/env`.
 
 **Wirkungen führt die Plattform aus** (verbinden, schreiben, speichern, Ton, wach bleiben):
 - Browser: `wasm/` (drei Funktionen, kein wasm-bindgen), `ui/src/plattform/browser.ts`, Web Bluetooth und IndexedDB.
-- App für Mac und Windows, beide in `mac/`: `mac/src/main.rs` hält den Kern in einem eigenen Faden, unabhängig vom Fenster; `btleplug` und SQLite. `ui/src/plattform/desktop.ts` reicht nur durch. Windows überschreibt Teile der Konfiguration in `tauri.windows.conf.json`; Listen wie `windows` ersetzt es ganz, also beide pflegen.
+- App für Mac und Windows, beide in `mac/`: `mac/src/lib.rs` hält den Kern in einem eigenen Faden, unabhängig vom Fenster; `btleplug` und SQLite. `ui/src/plattform/desktop.ts` reicht nur durch. Windows überschreibt Teile der Konfiguration in `tauri.windows.conf.json`; Listen wie `windows` ersetzt es ganz, also beide pflegen.
 - Linux, Android und iOS bauen aus demselben `mac/`: `mac/src/lib.rs` mit `android.rs`, die Kotlin-Hülle in `mac/gen/android` ist eingecheckt und von Hand geändert, `mac/gen/apple` entsteht neu.
 - Fernseher von LG und Samsung: die Browser-Fassung als `file://` (`tv/`, `ui/vite.tv.ts`), Bluetooth der Hersteller in `ui/src/plattform/tv.ts` in der Form von Web Bluetooth.
 - Apple TV: `appletv/` in SwiftUI, weil tvOS keinen WebView hat. Spricht mit demselben Kern über `wasm/` als Bibliothek. Neue Eingaben, Wirkungen und Felder der Ansicht dort mitpflegen, eigene Texte in `appletv/texte.json`.
@@ -65,6 +65,6 @@ Gründe für das meiste davon stehen in `docs/entscheidungen.md`.
 
 ## Veröffentlichen
 
-`main` ist geschützt: Änderungen kommen nur über einen Pull Request mit grüner CI hinein, danach den Zweig löschen. Jede Übernahme ist öffentlich. Die Browser-Version wird nicht mehr gehostet, sie dient nur noch Entwicklung und Prüfungen. Für eine neue Version (Mac und Windows) die Nummer in `app/Cargo.toml`, `app/mac/tauri.conf.json`, `app/ui/package.json`, `app/tv/appinfo.json`, `app/tv/config.xml` und `app/appletv/Einstellungen.xcconfig` erhöhen, `.github/release.md` anpassen und die Marke `vX.Y.Z` pushen; sie muss zu `tauri.conf.json` passen.
+`main` ist geschützt: Änderungen kommen nur über einen Pull Request mit grüner CI hinein, danach den Zweig löschen. Jede Übernahme ist öffentlich. Die Browser-Version wird nicht mehr gehostet, sie dient nur noch Entwicklung und Prüfungen. Für eine neue Version die Nummer in `app/Cargo.toml`, `app/mac/tauri.conf.json`, `app/ui/package.json`, `app/tv/appinfo.json`, `app/tv/config.xml` und `app/appletv/Einstellungen.xcconfig` erhöhen, `.github/release.md` anpassen und die Marke `vX.Y.Z` pushen; sie muss zu `tauri.conf.json` passen. Android kommt nur mit, wenn die Geheimnisse `ANDROID_SCHLUESSEL` und `ANDROID_KENNWORT` im Repo hinterlegt sind (siehe CONTRIBUTING.md). iPhone, iPad, Apple TV und Samsung lassen sich ohne Konto beim Hersteller nicht veröffentlichen.
 
 `app/neue-version.sh` legt den Bau aus `app/target/neu` (mit `CARGO_TARGET_DIR` dorthin bauen) als `/Applications/Tornante.app` ab, die alte App kommt in den Papierkorb und `target/neu` wird gelöscht. Dort liegt die einzige lokal benutzte App; keine alten Bauten herumliegen lassen. Eine laufende App nie beenden.

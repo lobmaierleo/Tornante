@@ -50,6 +50,35 @@ jobs:
           cp app/target/tv/*.ipk "$name-lg.ipk"
           for d in "$name"-*; do sha256sum "$d" | tee "$d.sha256"; done
           gh release upload "$GITHUB_REF_NAME" "$name"-*
+  android:
+    needs: mac
+    runs-on: ubuntu-latest
+    env: { SCHLUESSEL: "${{ secrets.ANDROID_SCHLUESSEL }}" }
+    steps:
+      # Mit einem Prüfschlüssel ließe sich die App später nie aktualisieren, dann lieber keine.
+      - if: env.SCHLUESSEL == ''
+        run: echo "::warning::Ohne ANDROID_SCHLUESSEL keine Android-App"
+      - if: env.SCHLUESSEL != ''
+        uses: actions/checkout@v7
+      - if: env.SCHLUESSEL != ''
+        uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - if: env.SCHLUESSEL != ''
+        uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - if: env.SCHLUESSEL != ''
+        name: Build, sign and publish
+        env: { GH_TOKEN: "${{ github.token }}", TORNANTE_KENNWORT: "${{ secrets.ANDROID_KENNWORT }}" }
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown,aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android && rustup default stable
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME" TORNANTE_SCHLUESSEL="$RUNNER_TEMP/tornante.jks"
+          printf '%s' "$SCHLUESSEL" | base64 -d > "$TORNANTE_SCHLUESSEL"
+          (cd app/ui && npm ci && npm run build)
+          (cd app/mac && ../ui/node_modules/.bin/tauri android build --apk --ci --target aarch64 armv7 x86_64)
+          apk="Tornante-${GITHUB_REF_NAME#v}-android.apk"
+          cp $(find app/mac/gen/android/app/build/outputs/apk -name '*release*.apk') "$apk"
+          sha256sum "$apk" | tee "$apk.sha256"
+          gh release upload "$GITHUB_REF_NAME" "$apk" "$apk.sha256"
   windows:
     needs: mac
     runs-on: windows-latest
