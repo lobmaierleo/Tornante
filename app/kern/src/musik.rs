@@ -6,6 +6,9 @@ use serde_json::{json, Value};
 
 /// Nach einem Befehl braucht der Spieler einen Moment, bis der neue Titel dasteht.
 const NACHFRAGE_MS: f64 = 400.0;
+/// So lange gilt nach dem Umschalten, was gewünscht war. Manche Spieler melden noch kurz den alten Stand,
+/// und der Knopf spränge sonst auf die zwei Striche zurück.
+const UMSCHALTEN_MS: f64 = 3000.0;
 /// So lange bleibt der Player nach dem Anhalten stehen, damit man gleich wieder fortsetzen kann.
 const NACHLAUF_MS: f64 = 30_000.0;
 /// Bilder nur aus der App selbst oder von Spotifys eigenen Servern.
@@ -80,6 +83,8 @@ pub struct Musik {
     naechste_frage: f64,
     /// Zuletzt ging ein Befehl hinaus, dessen Folge sich erst gleich zeigt.
     befohlen: bool,
+    /// Lage nach dem Umschalten und bis wann auf ihre Bestätigung gewartet wird.
+    erwartet: Option<(Lage, f64)>,
     /// Bis dahin bleibt der Player auch bei angehaltener Musik zu sehen.
     sichtbar_bis: f64,
 }
@@ -109,6 +114,7 @@ impl Musik {
                     Lage::Pause => Lage::Laeuft,
                     _ => l,
                 };
+                self.erwartet = Some((s.lage, jetzt + UMSCHALTEN_MS));
                 Befehl::Umschalten
             }
             (_, Wunsch::Naechster) => s.vor.then_some(Befehl::Naechster)?,
@@ -132,6 +138,13 @@ impl Musik {
         // Dahinter steht noch ein Befehl an: Diese Antwort ist schon überholt.
         if self.unterwegs > 0 {
             return false;
+        }
+        match self.erwartet {
+            Some((lage, bis)) if jetzt < bis && neu.lage != lage && matches!(neu.lage, Lage::Laeuft | Lage::Pause) => {
+                neu.lage = lage;
+                self.befohlen = true;
+            }
+            _ => self.erwartet = None,
         }
         if let Some(t) = &mut neu.titel {
             t.bild = t.bild.take().filter(|b| erlaubt(b));
@@ -261,6 +274,35 @@ mod tests {
         assert_eq!(m.ansicht(1e9)["position_s"], 100.0);
         m.wuensche(Wunsch::Umschalten, 2000.0);
         assert_eq!((&m.ansicht(9000.0)["position_s"], &m.ansicht(0.0)["lage"]), (&json!(12.0), &json!("pause")));
+    }
+    #[test]
+    fn umschalten_springt_nicht_zurueck() {
+        let lage = |m: &Musik, t: f64| m.ansicht(t)["lage"].clone();
+        for (vorher, nachher, wort, altes) in [(Lage::Laeuft, Lage::Pause, "pause", "laeuft"), (Lage::Pause, Lage::Laeuft, "laeuft", "pause")] {
+            let mut m = Musik::default();
+            m.antwort(stand(vorher, 50), 0.0);
+            m.wuensche(Wunsch::Umschalten, 1000.0);
+            // Der Spieler meldet erst noch den alten Stand; es wird bald wieder gefragt.
+            m.antwort(stand(vorher, 50), 1050.0);
+            assert_eq!(lage(&m, 1050.0), wort);
+            assert_eq!(m.takt(1450.0), Some(Befehl::Stand));
+            m.antwort(stand(nachher, 50), 1450.0);
+            // Bestätigt: Ab jetzt zählt wieder jede Meldung, auch wenn jemand im Spieler selbst umschaltet.
+            m.antwort(stand(vorher, 50), 2000.0);
+            assert_eq!(lage(&m, 2000.0), altes);
+            // Führt der Spieler den Befehl nicht aus, zeigt der Knopf nach der Frist die Wahrheit.
+            m.wuensche(Wunsch::Umschalten, 5000.0);
+            m.antwort(stand(vorher, 50), 7999.0);
+            assert_eq!(lage(&m, 7999.0), wort);
+            m.antwort(stand(vorher, 50), 8000.0);
+            assert_eq!(lage(&m, 8000.0), altes);
+        }
+        // Spieler geschlossen: sofort zeigen.
+        let mut m = Musik::default();
+        m.antwort(stand(Lage::Laeuft, 50), 0.0);
+        m.wuensche(Wunsch::Umschalten, 0.0);
+        m.antwort(Stand { titel: None, ..stand(Lage::Leer, 50) }, 10.0);
+        assert_eq!(lage(&m, 10.0), "leer");
     }
     #[test]
     fn nur_zu_sehen_wenn_etwas_laeuft() {
