@@ -1131,3 +1131,16 @@ fn sprache_folgt_dem_system_und_der_wahl() {
     s.starte();
     assert_eq!(s.tu("takt")["ansicht"]["sprache"], "fr");
 }
+
+/// Am Fernseher meldet sich Bluetooth erst nach dem Start; bekannte Geräte dürfen dann nicht in einer Frist hängen.
+#[test]
+fn bekannte_geraete_verbinden_sobald_bluetooth_angeht() {
+    let mut s = Stand::default();
+    let geraet = json!({ "id": "t1", "name": "Trainer", "dienste": [0x1826] }).to_string();
+    s.ok(json!({ "art": "start", "bluetooth": false, "zone_min": 60, "eintraege": [["geraete", "t1", geraet]] }));
+    s.warte(1.0);
+    assert!(s.wirkungen.iter().all(|w| w["art"] != "verbinde"));
+    s.ok(json!({ "art": "bluetooth", "an": true }));
+    s.warte(1.0);
+    assert!(s.wirkungen.contains(&json!({ "art": "verbinde", "id": "t1" })));
+}

@@ -976,6 +976,10 @@ impl App {
     }
     fn verbinde_faellige(&mut self) {
         let (jetzt, demo, faehrt) = (self.jetzt, self.demo.is_some(), self.fahrt.is_some());
+        // Sonst hinge ein Gerät im Zustand „verbindet“, bis die Frist abläuft, auch wenn Bluetooth gleich angeht.
+        if !demo && !self.bluetooth {
+            return;
+        }
         let mut faellig = vec![];
         for g in &mut self.geraete {
             if g.zustand == Zustand::Verbindet && jetzt - g.seit > VERBINDUNGSFRIST_MS {
@@ -998,8 +1002,7 @@ impl App {
                         g.plane(jetzt);
                     }
                 }
-                None if self.bluetooth => self.wirkungen.push(Wirkung::Verbinde { id: b.id }),
-                None => {}
+                None => self.wirkungen.push(Wirkung::Verbinde { id: b.id }),
             }
         }
     }

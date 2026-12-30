@@ -26,6 +26,30 @@ jobs:
           ditto -c -k --keepParent "$app" "$zip"
           shasum -a 256 "$zip" | tee "$zip.sha256"
           gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --title "Tornante ${GITHUB_REF_NAME#v}" --notes-file .github/release.md
+  linux:
+    needs: mac
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libdbus-1-dev librsvg2-dev rpm
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - run: npm ci && npm run build
+        working-directory: app/ui
+      - run: ../ui/node_modules/.bin/tauri build
+        working-directory: app/mac
+      - run: node tv/baue.mjs && npx -y -p @webos-tools/cli@3.2.6 ares-package --no-minify -o target/tv target/tv/lg
+        working-directory: app
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          name="Tornante-${GITHUB_REF_NAME#v}"
+          cp app/target/release/bundle/deb/*.deb "$name-linux.deb"
+          cp app/target/release/bundle/rpm/*.rpm "$name-linux.rpm"
+          cp app/target/tv/*.ipk "$name-lg.ipk"
+          for d in "$name"-*; do sha256sum "$d" | tee "$d.sha256"; done
+          gh release upload "$GITHUB_REF_NAME" "$name"-*
   windows:
     needs: mac
     runs-on: windows-latest

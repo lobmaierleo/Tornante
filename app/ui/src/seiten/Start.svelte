@@ -20,7 +20,7 @@
     <p class="unter">{minuten(w.dauer_s)} min, {w.steigung && !w.intervall_w ? t('Steigung {wert}', { wert: spanne(w.steigung) }) : w.intervall_w ? t('{watt} W in den Intervallen', { watt: w.intervall_w }) : t('Ø {watt} W', { watt: w.mittel_w })}</p>
   {:else}
     <h1>{t('Noch kein Workout')}</h1>
-    <p class="unter">{t('Bau dir dein erstes oder importiere eine ZWO-Datei. Frei fahren geht immer.')}</p>
+    <p class="unter">{plattform.dateien ? t('Bau dir dein erstes oder importiere eine ZWO-Datei. Frei fahren geht immer.') : t('Bau dir hier dein erstes. Frei fahren geht immer.')}</p>
   {/if}
   <div class="zeile">
     {#if w}<button class="haupt" aria-keyshortcuts="Enter" onclick={() => los('losfahren', { workout: w.id })}><Symbol name="start" voll />{t('Losfahren')}</button>

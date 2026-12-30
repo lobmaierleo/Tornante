@@ -8,6 +8,12 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - **Speicher:** dieselben Schlüssel-Wert-Tabellen in IndexedDB und SQLite. Messwerte werden in Stücken zu 60 Punkten gesichert.
 - **Mac:** Der Kern läuft in einem eigenen Faden und braucht das Fenster nicht. Während der Fahrt bleibt der Bildschirm an. Beim Beenden nimmt die App erst den Widerstand zurück (höchstens 4 Sekunden).
 - **Windows:** dieselbe App aus demselben Code, `app/mac` enthält beide. Eigen sind nur das Wachhalten, Spotify, der Installer und die Sperre gegen einen zweiten Start: Zwei Apps würden um Trainer und Speicher streiten. Der Installer braucht keine Adminrechte. Er ist nicht signiert, deshalb warnt Windows beim ersten Start.
+- **Linux, Android, iOS:** dieselbe Hülle wie Mac und Windows. Ein AppImage gibt es nicht, weil es fremde Bibliotheken unter LGPL mitliefern würde.
+- **Android** hält die Fahrt mit einem Vordergrunddienst am Leben, wenn der Bildschirm ausgeht oder eine andere App vorn ist. Am Fernseher wandert das Steuerkreuz zwischen den Knöpfen.
+- **Apple TV:** tvOS kennt keinen WebView, deshalb eine eigene Oberfläche in SwiftUI auf demselben Kern. Ohne Dateien und fast ohne Tippen: Workouts und Fahrten gehen über eine Seite im Heimnetz, deren zufällige Adresse nur der Bildschirm zeigt. tvOS darf Daten bei Platzmangel löschen; die App sagt das.
+- **LG und Samsung:** Beide haben kein Web Bluetooth, aber eigene Schnittstellen, LG ab webOS 24, Samsung nicht auf jedem Modell. Sie bekommen dieselbe Form wie Web Bluetooth, damit Verbinden und Schreiben nur einmal existieren. Module lädt Chromium nicht über `file://`, darum ein einziges Skript.
+- **Verlassen am Fernseher hält an und löst die Last**, auch auf dem Apple TV: Im Hintergrund kappen die Systeme die Verbindung.
+- **LG dunkelt nach 30 Minuten ohne Tastendruck die Oberfläche ab.** Länger erlaubt LG es Apps ohne Video nicht. Was die Fahrt dann macht, ist an keinem Gerät geprüft.
 - **Name:** „Tornante“, italienisch für Kehre. Bis Version 1.1 hieß die App „Indoor Cycling“; Kennung `local.indoor-cycling`, SQLite-Datei und IndexedDB heißen weiter so. Wer die Kennung ändert, bekommt einen leeren Datenordner.
 
 ## Trainer und Sicherheit

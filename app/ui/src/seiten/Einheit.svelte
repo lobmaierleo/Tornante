@@ -54,7 +54,7 @@
     </div>
     <p class="leise klein">{t('FTP bei dieser Fahrt: {ftp} W', { ftp: komma(d.einheit.ftp, 0) })}</p>
   </details>
-  <div class="zeile fuss"><button class="haupt" onclick={zurueck}>{frisch ? t('Fertig') : t('Zurück')}</button><button class="platte" disabled={arbeitet} onclick={fit}><Symbol name="export" />{t('FIT exportieren')}</button><button class="leise weg" onclick={() => (fragt = true)}>{t('Verwerfen')}</button></div>
+  <div class="zeile fuss"><button class="haupt" onclick={zurueck}>{frisch ? t('Fertig') : t('Zurück')}</button>{#if plattform.dateien}<button class="platte" disabled={arbeitet} onclick={fit}><Symbol name="export" />{t('FIT exportieren')}</button>{/if}<button class="leise weg" onclick={() => (fragt = true)}>{t('Verwerfen')}</button></div>
 {/if}
 {#if fragt}
   <Dialog titel={t('Einheit verwerfen?')} zu={() => (fragt = false)}>

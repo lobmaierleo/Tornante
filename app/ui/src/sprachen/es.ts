@@ -338,6 +338,8 @@ export const es: Record<Text, string> = {
   'So bedienst du den Zwift Click': 'Cómo usar el Zwift Click',
   'Dieser Trainer spricht kein FTMS und meldet keine Grenzen. Die App stellt deshalb höchstens 400 W und den halben Widerstand ein.': 'Este rodillo no usa FTMS y no indica límites. Por eso la app ajusta como máximo 400 W y la mitad de la resistencia.',
   'Bluetooth ist ausgeschaltet oder für diese App nicht erlaubt. Prüfe die Systemeinstellungen unter „Datenschutz & Sicherheit“, „Bluetooth“.': 'El Bluetooth está apagado o no permitido para esta app. Revisa Ajustes del Sistema en «Privacidad y seguridad», «Bluetooth».',
+  'Dieser Fernseher gibt sein Bluetooth nicht für Apps frei, oder es ist nicht erlaubt. LG kann es ab webOS 24, Samsung nicht auf jedem Modell.': 'Este televisor no abre su Bluetooth a las apps, o no está permitido. LG lo permite desde webOS 24, Samsung no en todos los modelos.',
+  'Bau dir hier dein erstes. Frei fahren geht immer.': 'Crea aquí el primero. Rodar libre siempre es posible.',
   'Bluetooth ist ausgeschaltet oder fehlt. Prüfe die Windows-Einstellungen unter „Bluetooth und Geräte“.': 'El Bluetooth está apagado o no existe. Revisa la configuración de Windows en «Bluetooth y dispositivos».',
   'Bluetooth ist ausgeschaltet oder nicht erlaubt. Schalte es ein und erlaube Tornante in den App-Einstellungen „Geräte in der Nähe“.': 'El Bluetooth está apagado o no permitido. Actívalo y permite a Tornante «Dispositivos cercanos» en los ajustes de la app.',
   'Bluetooth ist ausgeschaltet oder für Tornante nicht erlaubt. Prüfe die Einstellungen unter „Datenschutz & Sicherheit“, „Bluetooth“.': 'El Bluetooth está apagado o no permitido para Tornante. Revisa los ajustes en «Privacidad y seguridad», «Bluetooth».',

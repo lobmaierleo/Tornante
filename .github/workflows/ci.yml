@@ -51,6 +51,11 @@ jobs:
       - run: npm ci && npm run build
         working-directory: app/ui
       - run: node pruefung/formate.mjs "$RUNNER_TEMP/bilder"
+      - name: LG and Samsung TV apps, with simulated TVs
+        run: node tv/baue.mjs && node pruefung/tv.mjs "$RUNNER_TEMP/bilder"
+      - run: npx -y -p @webos-tools/cli@3.2.6 ares-package --no-minify -o target/tv target/tv/lg && (cd target/tv && zip -qr Tornante-samsung.zip samsung)
+      - uses: actions/upload-artifact@v7
+        with: { name: tornante-tv, path: "app/target/tv/*.[iz]*[kp]" }
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: bilder-formate, path: "${{ runner.temp }}/bilder/*.png" }

@@ -1,4 +1,5 @@
 // Web Bluetooth: verbindet, abonniert und reicht Bytes durch. Was sie bedeuten, weiß nur der Kern.
+import type { Fernseher } from './tv';
 const FRIST_MS = 20_000;
 
 type Melde = (eingabe: object) => void;
@@ -17,6 +18,8 @@ interface Verbindung { geraet: BluetoothDevice; schreibt: Map<number, BluetoothR
 export class Bluetooth {
   private geraete = new Map<string, Verbindung>();
   private lang: Map<number, string>;
+  /** Fernseher holen Geräte über ihre Kennung statt über eine Auswahl. */
+  fern: Fernseher | null = null;
   constructor(private arten: Geraetearten, private melde: Melde) { this.lang = new Map(arten.lang); }
   private uuid = (n: number) => this.lang.get(n) ?? n;
 
@@ -54,7 +57,7 @@ export class Bluetooth {
     return v;
   }
   async verbinde(id: string): Promise<void> {
-    const v = this.geraete.get(id);
+    const v = this.geraete.get(id) ?? (this.fern && this.merke(this.fern.geraet(id)));
     if (!v) return this.melde({ art: 'fehlgeschlagen', id, auswahl_noetig: true });
     const lauf = ++v.lauf;
     const frist = setTimeout(() => v.lauf === lauf && v.geraet.gatt!.disconnect(), FRIST_MS);

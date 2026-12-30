@@ -3,7 +3,7 @@
   import { entsperre } from '../toene';
   import type { Sammlung, Workout } from '../typen';
   import { t } from '../sprache.svelte';
-  import { exportiereZwo, melde, tu, z } from '../zustand.svelte';
+  import { exportiereZwo, melde, plattform, tu, z } from '../zustand.svelte';
   import Dialog from '../teile/Dialog.svelte';
   import Gruppendialog from '../teile/Gruppendialog.svelte';
   import Profil from '../teile/Profil.svelte';
@@ -70,12 +70,12 @@
 
 <svelte:window ondrop={(e) => { e.preventDefault(); void importiere(e.dataTransfer?.files ?? null); }} />
 
-<div class="zeile zwischen fest"><h1>{t('Workouts')}</h1><div class="zeile">{#if !leer}<button class="platte" onclick={() => bearbeite(null)}><Symbol name="plus" />{t('Neues Workout')}</button>{/if}<button class="platte" data-maus onclick={() => datei.click()}><Symbol name="import" />{t('ZWO importieren')}</button></div>
+<div class="zeile zwischen fest"><h1>{t('Workouts')}</h1><div class="zeile">{#if !leer}<button class="platte" onclick={() => bearbeite(null)}><Symbol name="plus" />{t('Neues Workout')}</button>{/if}{#if plattform.dateien}<button class="platte" data-maus onclick={() => datei.click()}><Symbol name="import" />{t('ZWO importieren')}</button>{/if}</div>
   <input bind:this={datei} type="file" accept=".zwo,.xml" multiple hidden onchange={() => importiere(datei.files)} /></div>
 {#if leer}
   <main class="karte leer">
     <h2>{t('Noch keine Workouts')}</h2>
-    <p class="unter">{t('Bau dir dein erstes selbst oder zieh eine ZWO-Datei in dieses Fenster.')}</p>
+    <p class="unter">{plattform.dateien ? t('Bau dir dein erstes selbst oder zieh eine ZWO-Datei in dieses Fenster.') : t('Bau dir hier dein erstes. Frei fahren geht immer.')}</p>
     <button class="haupt" onclick={() => bearbeite(null)}><Symbol name="plus" />{t('Workout bauen')}</button>
   </main>
 {:else}
@@ -112,7 +112,7 @@
       <div class="zeile"><button class="haupt" onclick={() => { entsperre(); void tu('losfahren', { workout: w.id }); }}><Symbol name="start" voll />{t('Losfahren')}</button>
         <button class="platte" onclick={() => bearbeite(w.id)}>{t('Ändern')}</button>
         <button class="platte" onclick={() => bearbeite(w.id, true)}>{t('Kopieren')}</button></div>
-      <div class="zeile klein"><button class="leise" onclick={() => exportiereZwo(w.id)}><Symbol name="export" />{t('Als ZWO exportieren')}</button>
+      <div class="zeile klein">{#if plattform.dateien}<button class="leise" onclick={() => exportiereZwo(w.id)}><Symbol name="export" />{t('Als ZWO exportieren')}</button>{/if}
         <button class="leise" onclick={() => (loeschen = w)}><Symbol name="muell" />{t('Löschen')}</button></div>
     {:else if liste && gruppe !== null && !suche && !dauer}
       <h2>{t('Hier ist noch nichts')}</h2>

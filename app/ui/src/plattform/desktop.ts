@@ -16,6 +16,7 @@ export function desktop(t: Tauri): Plattform {
   };
   return {
     art: 'app',
+    dateien: true,
     async starte(e) {
       zeige = e.ansicht;
       await t.event.listen<string>('ansicht', (x) => e.ansicht(JSON.parse(x.payload)));

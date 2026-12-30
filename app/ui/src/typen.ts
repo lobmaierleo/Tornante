@@ -82,6 +82,8 @@ export interface Ergebnis { ansicht: Ansicht | null; antwort: any; fehler: strin
 /** Was sich zwischen Browser und App unterscheidet. */
 export interface Plattform {
   art: 'browser' | 'app';
+  /** Am Fernseher von LG und Samsung gibt es keine Dateien zum Öffnen und Speichern. */
+  dateien: boolean;
   /** Lädt den Speicher und startet den Kern. */
   starte(empfang: { ansicht(a: Ansicht): void; ton(t: Ton): void; fehler(t: string): void }): Promise<void>;
   rufe(eingabe: object): Promise<Ergebnis>;

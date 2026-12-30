@@ -25,6 +25,7 @@
     windows: t('Bluetooth ist ausgeschaltet oder fehlt. Prüfe die Windows-Einstellungen unter „Bluetooth und Geräte“.'),
     linux: t('Bluetooth ist ausgeschaltet oder fehlt. Prüfe die Bluetooth-Einstellungen und ob der Dienst „bluetooth“ läuft.'),
     android: t('Bluetooth ist ausgeschaltet oder nicht erlaubt. Schalte es ein und erlaube Tornante in den App-Einstellungen „Geräte in der Nähe“.'),
+    fernseher: t('Dieser Fernseher gibt sein Bluetooth nicht für Apps frei, oder es ist nicht erlaubt. LG kann es ab webOS 24, Samsung nicht auf jedem Modell.'),
     ios: t('Bluetooth ist ausgeschaltet oder für Tornante nicht erlaubt. Prüfe die Einstellungen unter „Datenschutz & Sicherheit“, „Bluetooth“.'),
   };
   const musiklage = (m: Musik) =>

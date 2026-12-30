@@ -337,6 +337,8 @@ export const en = {
   'So bedienst du den Zwift Click': 'How to use the Zwift Click',
   'Dieser Trainer spricht kein FTMS und meldet keine Grenzen. Die App stellt deshalb höchstens 400 W und den halben Widerstand ein.': 'This trainer doesn’t speak FTMS and reports no limits. The app therefore sets at most 400 W and half the resistance.',
   'Bluetooth ist ausgeschaltet oder für diese App nicht erlaubt. Prüfe die Systemeinstellungen unter „Datenschutz & Sicherheit“, „Bluetooth“.': 'Bluetooth is off or not allowed for this app. Check System Settings under “Privacy & Security”, “Bluetooth”.',
+  'Dieser Fernseher gibt sein Bluetooth nicht für Apps frei, oder es ist nicht erlaubt. LG kann es ab webOS 24, Samsung nicht auf jedem Modell.': 'This TV does not open its Bluetooth to apps, or it is not allowed. LG supports it from webOS 24, Samsung not on every model.',
+  'Bau dir hier dein erstes. Frei fahren geht immer.': 'Build your first one here. Free rides always work.',
   'Bluetooth ist ausgeschaltet oder fehlt. Prüfe die Windows-Einstellungen unter „Bluetooth und Geräte“.': 'Bluetooth is off or missing. Check Windows Settings under “Bluetooth & devices”.',
   'Bluetooth ist ausgeschaltet oder nicht erlaubt. Schalte es ein und erlaube Tornante in den App-Einstellungen „Geräte in der Nähe“.': 'Bluetooth is off or not allowed. Turn it on and allow Tornante “Nearby devices” in the app settings.',
   'Bluetooth ist ausgeschaltet oder für Tornante nicht erlaubt. Prüfe die Einstellungen unter „Datenschutz & Sicherheit“, „Bluetooth“.': 'Bluetooth is off or not allowed for Tornante. Check Settings under “Privacy & Security”, “Bluetooth”.',
