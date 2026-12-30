@@ -291,7 +291,7 @@ impl Laeufer {
                     if let Some((f, bis)) = &ende {
                         if r["ansicht"]["steuerung_offen"] != true || Instant::now() > *bis {
                             #[cfg(feature = "selbsttest")]
-                            println!("BEENDET Steuerung offen: {}", r["ansicht"]["steuerung_offen"]);
+                            selbsttest_zeile(&format!("BEENDET Steuerung offen: {}", r["ansicht"]["steuerung_offen"]));
                             let _ = f.send(());
                             return;
                         }
@@ -305,10 +305,20 @@ impl Laeufer {
     }
 }
 
+/// Auf iOS leitet Tauri die Ausgabe ins Systemprotokoll um, dort liest die Prüfung aus der Datei INDOOR_PROTOKOLL.
+#[cfg(feature = "selbsttest")]
+fn selbsttest_zeile(text: &str) {
+    use std::io::Write;
+    println!("{text}");
+    if let Some(mut d) = std::env::var_os("INDOOR_PROTOKOLL").and_then(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).ok()) {
+        let _ = writeln!(d, "{text}");
+    }
+}
+
 #[cfg(feature = "selbsttest")]
 #[tauri::command]
 fn selbsttest_melde(app: AppHandle, text: String) {
-    println!("{text}");
+    selbsttest_zeile(&text);
     if text == "ENDE" {
         app.exit(0);
     }

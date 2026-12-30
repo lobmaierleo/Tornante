@@ -17,7 +17,8 @@ xcrun simctl install "$geraet" "$app"
 # Der Simulator sieht die Dateien des Rechners.
 export SIMCTL_CHILD_INDOOR_DATEN="$aus/daten" SIMCTL_CHILD_INDOOR_FIT="$aus/fit" SIMCTL_CHILD_INDOOR_TEMPO=20 SIMCTL_CHILD_INDOOR_SPRACHE=de SIMCTL_CHILD_INDOOR_SELBSTTEST="$hier/pruefung/mac.js"
 laufe() { # <Protokoll> <Muster, das das Ende zeigt> <Sekunden>
-  xcrun simctl launch --console-pty --terminate-running-process "$geraet" $kennung >"$1" 2>&1 & local pid=$!
+  : >"$1"
+  SIMCTL_CHILD_INDOOR_PROTOKOLL="$1" xcrun simctl launch --console-pty --terminate-running-process "$geraet" $kennung >"$1.log" 2>&1 & local pid=$!
   for i in $(seq "$3"); do
     grep -qE "$2" "$1" && break
     if [ $((i % 6)) = 0 ]; then xcrun simctl io "$geraet" screenshot "$1-$i.png" >/dev/null 2>&1 || true; fi
@@ -25,7 +26,7 @@ laufe() { # <Protokoll> <Muster, das das Ende zeigt> <Sekunden>
   done
   xcrun simctl terminate "$geraet" $kennung 2>/dev/null || true
   wait $pid 2>/dev/null || true
-  tr -d '\r' <"$1" | grep -E '^(✓|✗|TEIL1|BESTANDEN|offen|BEENDET)' || tail -40 "$1"
+  tr -d '\r' <"$1" | grep -E '^(✓|✗|TEIL1|BESTANDEN|offen|BEENDET)' || { echo "Kein Ergebnis:"; tail -40 "$1" "$1.log"; xcrun simctl spawn "$geraet" log show --last 3m --style compact --predicate 'process == "Tornante"' 2>/dev/null | grep -iE "tornante|panick|error" | tail -40; }
 }
 laufe "$aus/teil1.log" '^(TEIL1|ENDE)' 90; grep -q '^TEIL1' "$aus/teil1.log"
 laufe "$aus/teil2.log" '^ENDE' 150; grep -q '^BESTANDEN' "$aus/teil2.log"
