@@ -2,7 +2,7 @@
 // Vorher in ui/: npm run build. Jede Sprache läuft in einem eigenen Tab mit eigenem Speicher und passender Systemsprache.
 // Gesucht werden deutsche Reste und Texte, die in einer Sprache nicht in ihren Platz passen, auf Deutsch aber schon.
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { en } from '../ui/src/sprachen/en.ts';
 const aus = process.argv[2] ?? 'ausgabe', nur = process.argv.slice(3), PORT = 9335, WEB = 5195;
@@ -16,7 +16,8 @@ const server = createServer((q, a) => {
   try { a.writeHead(200, { 'content-type': TYP[datei.split('.').pop()] ?? 'text/plain' }).end(readFileSync(wurzel + datei)); } catch { a.writeHead(404).end(); }
 });
 await new Promise((r) => server.listen(WEB, r));
-const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${aus}/sprachen-profil`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+const CHROME = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/opt/pw-browsers/chromium'].find((p) => p && existsSync(p));
+const chrome = spawn(CHROME, ['--headless=new', '--no-sandbox', `--remote-debugging-port=${PORT}`, `--user-data-dir=${aus}/sprachen-profil`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const offen = new Map(), fehler = [];
 let ws, nr = 0;
 const cdp = (method, params = {}, sessionId) => new Promise((ok, f) => {

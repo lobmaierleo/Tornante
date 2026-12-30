@@ -303,7 +303,10 @@
     .menue small { white-space: normal; }
   }
   @media (max-width: 380px) {
-    .kopf { font-size: 21px; flex-wrap: nowrap; }
+    .kopf { font-size: clamp(18px, 5.6vw, 21px); flex-wrap: nowrap; gap: 10px; }
+    .danach small:first-child { display: block; }
+    .haupt-wert b { font-size: 50px; }
+    .wert span { font-size: 15px; white-space: normal; }
     .steuer button { padding: 0 10px; font-size: 16px; min-height: 52px; }
     .steuer .stufe { width: 48px; }
     .steuer .stand { min-width: 64px; }
