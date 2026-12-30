@@ -167,6 +167,24 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: bilder-ios, path: "${{ runner.temp }}/ip*/*.log*" }
+  appletv:
+    name: Ride on Apple TV
+    runs-on: macos-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: rustup toolchain install stable --profile minimal --target aarch64-apple-tvos,aarch64-apple-tvos-sim && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: app }
+      - run: pruefung/appletv.sh "$RUNNER_TEMP/tv"
+        timeout-minutes: 20
+      - name: Build for a real Apple TV, unsigned
+        run: xcodebuild -project appletv/Tornante.xcodeproj -target Tornante -configuration Release -sdk appletvos SYMROOT="$RUNNER_TEMP/echt" CODE_SIGNING_ALLOWED=NO | tail -5
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: bilder-appletv, path: "${{ runner.temp }}/tv/*.*" }
   windows:
     name: Complete ride in the Windows app
     runs-on: windows-latest

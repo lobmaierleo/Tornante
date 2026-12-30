@@ -1,0 +1,18 @@
+{
+  "images": [
+    {
+      "idiom": "tv",
+      "scale": "1x",
+      "filename": "1x.jpg"
+    },
+    {
+      "idiom": "tv",
+      "scale": "2x",
+      "filename": "2x.jpg"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}
