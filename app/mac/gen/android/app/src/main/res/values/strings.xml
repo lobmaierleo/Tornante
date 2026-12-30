@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name" translatable="false">Tornante</string>
+    <string name="main_activity_title" translatable="false">Tornante</string>
+    <string name="fahrt">Ride in progress</string>
+</resources>

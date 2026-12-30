@@ -37,6 +37,136 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v7
         with: { name: bilder, path: "${{ runner.temp }}/bilder/*.png" }
+  formate:
+    name: Phone, tablet and TV layouts
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/ui/package-lock.json }
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: app }
+      - run: npm ci && npm run build
+        working-directory: app/ui
+      - run: node pruefung/formate.mjs "$RUNNER_TEMP/bilder"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: bilder-formate, path: "${{ runner.temp }}/bilder/*.png" }
+  linux:
+    name: Complete ride in the Linux app
+    runs-on: ubuntu-22.04 # älteste glibc, die Tauri unterstützt; damit laufen die Pakete auch auf älteren Systemen
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/ui/package-lock.json }
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libdbus-1-dev librsvg2-dev xvfb rpm
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: app }
+      - run: npm ci && npm run build
+        working-directory: app/ui
+      - run: cargo test --locked -p tornante
+      - run: pruefung/mac.sh "$RUNNER_TEMP/app"
+      - run: ../ui/node_modules/.bin/tauri build
+        working-directory: app/mac
+      - name: Install the package
+        run: sudo apt-get install -y ./target/release/bundle/deb/*.deb && test -x /usr/bin/tornante
+      - uses: actions/upload-artifact@v7
+        with: { name: tornante-linux, path: "app/target/release/bundle/*/*.[dr][ep][bm]" }
+  android:
+    name: Android app
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/ui/package-lock.json }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown,aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: app }
+      - run: npm ci && npm run build
+        working-directory: app/ui
+      - run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - name: Test build for the emulators
+        run: ../ui/node_modules/.bin/tauri android build --debug --apk --ci --target x86_64 i686
+        working-directory: app/mac
+      - run: mkdir ../aus && cp $(find mac/gen/android/app/build/outputs/apk -name '*debug*.apk') ../aus/pruefung.apk
+      - uses: actions/upload-artifact@v7
+        with: { name: android-pruefung, path: aus/pruefung.apk }
+      - name: App for phones, tablets and TVs
+        run: ../ui/node_modules/.bin/tauri android build --apk --ci --target aarch64 armv7 x86_64
+        working-directory: app/mac
+      - run: cp $(find mac/gen/android/app/build/outputs/apk -name '*release*.apk') ../aus/Tornante-android.apk && ls -l ../aus
+      - uses: actions/upload-artifact@v7
+        with: { name: tornante-android, path: aus/Tornante-android.apk }
+  android-fahrt:
+    name: "Ride on Android (${{ matrix.art }})"
+    needs: android
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { art: handy, bild: "system-images;android-36;google_apis;x86_64", geraet: pixel_7 }
+          - { art: handy-alt, bild: "system-images;android-30;google_apis;x86_64", geraet: pixel_4 }
+          - { art: tv, bild: "system-images;android-34;android-tv;x86", geraet: tv_1080p }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v7
+        with: { name: android-pruefung }
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          (yes || true) | sdkmanager --licenses >/dev/null
+          sdkmanager emulator platform-tools "${{ matrix.bild }}" >/dev/null
+          echo no | avdmanager create avd -n pruefung -k "${{ matrix.bild }}" -d "${{ matrix.geraet }}"
+          nohup emulator -avd pruefung -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb shell settings put global window_animation_scale 0
+      - run: node app/pruefung/android.mjs "$RUNNER_TEMP/bilder" pruefung.apk ${{ matrix.art }}
+        timeout-minutes: 10
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: "bilder-android-${{ matrix.art }}", path: "${{ runner.temp }}/bilder/*" }
+  ios:
+    name: Complete ride on iPhone and iPad
+    runs-on: macos-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/ui/package-lock.json }
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown,aarch64-apple-ios,aarch64-apple-ios-sim && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: app }
+      - run: npm ci && npm run build
+        working-directory: app/ui
+      - run: ../ui/node_modules/.bin/tauri ios init --ci
+        working-directory: app/mac
+      - name: Test build for the simulator
+        run: ../ui/node_modules/.bin/tauri ios build --debug --ci --target aarch64-sim --features selbsttest
+        working-directory: app/mac
+      - name: Ride on iPhone and iPad
+        run: |
+          app=$(find mac/gen/apple/build -maxdepth 4 -name '*.app' -type d | head -1); test -n "$app"
+          xcrun simctl list devices available
+          geraet() { xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for l in json.load(sys.stdin)['devices'].values() for d in l if d['name'].startswith('$1')][-1])"; }
+          pruefung/ios.sh "$RUNNER_TEMP/iphone" "$PWD/$app" "$(geraet 'iPhone')"
+          pruefung/ios.sh "$RUNNER_TEMP/ipad" "$PWD/$app" "$(geraet 'iPad')"
+        timeout-minutes: 15
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: bilder-ios, path: "${{ runner.temp }}/ip*/*.log*" }
   windows:
     name: Complete ride in the Windows app
     runs-on: windows-latest

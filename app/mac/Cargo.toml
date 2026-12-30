@@ -1,10 +1,15 @@
 [package]
 name = "tornante"
-description = "App für Mac und Windows: Fenster, Bluetooth, Uhr und Speicher für den Kern"
+description = "App für Mac, Windows, Linux, Android und iOS: Fenster, Bluetooth, Uhr und Speicher für den Kern"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+
+[lib]
+# Android und iOS laden die App als Bibliothek.
+name = "tornante_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -15,6 +20,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
 tokio = { version = "1", features = ["sync", "time", "macros", "rt"] }
 futures = "0.3"
 btleplug = "0.13"
@@ -25,6 +31,17 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "objc2-core-graphics", "NSBitmapImageRep", "NSGraphicsContext", "NSImage", "NSImageRep", "NSRunningApplication", "NSWorkspace"] }
 objc2-foundation = { version = "0.3", features = ["NSAppleEventDescriptor", "NSArray", "NSData", "NSDate", "NSDictionary", "NSError", "NSGeometry", "NSProcessInfo", "NSString", "NSURL", "libc", "objc2-core-services"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6"
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIApplication", "UIResponder"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+dbus = "0.9"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# Dieselbe Version wie in btleplug
+jni = "0.22"
 
 [target.'cfg(windows)'.dependencies]
 # Dieselbe Version wie in btleplug

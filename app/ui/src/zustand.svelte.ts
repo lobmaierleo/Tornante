@@ -24,8 +24,11 @@ class Zustand {
 }
 export const z = new Zustand();
 export const plattform = window.__TAURI__ ? desktop(window.__TAURI__) : browser();
-/** Nur für Texte, die Tasten oder Einstellungen des Systems nennen. */
-export const MAC = /Mac/.test(navigator.userAgent);
+/** Nur für Texte, die Tasten oder Einstellungen des Systems nennen. Das iPad gibt sich als Mac aus, hat aber einen Berührungsbildschirm. */
+export const SYSTEM = ((u) => /Android/.test(u) ? 'android' : /iPhone|iPad/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1) ? 'ios' : /Mac/.test(u) ? 'mac' : /Linux/.test(u) ? 'linux' : 'windows')(navigator.userAgent);
+export const MAC = SYSTEM === 'mac';
+/** Android am Fernseher: bedient wird mit der Fernbedienung. Die Kennung setzt `MainActivity.kt`; `?tv` ist für die Prüfung. */
+export const TV = /TornanteTV/.test(navigator.userAgent) || new URLSearchParams(location.search).has('tv');
 
 let ausblenden: ReturnType<typeof setTimeout>;
 export function melde(text: string, fehler = false) {

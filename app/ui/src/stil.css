@@ -2,13 +2,15 @@
    Flächen, Knöpfe und Schrift bleiben neutral, der Pass im Hintergrund (teile/Pass.svelte) gedämpft. */
 :root{color-scheme:light;--himmel:#F3F7F7;--schleier:#F3F7F7;--tinte:#1A1C1E;--tinte2:#34433F;--gegen:#F3F7F7;--linie:#1a1c1e24;--platte:#FBFBFB;--druck:#E4EBE6;--karte:#e6eee9e6;--voll:#EDF3EF;--blass:#DCE6DF;--rot:#A81C28;
 --z1:#8D99A5;--z2:#3F8CF0;--z3:#26B27F;--z4:#F0B71F;--z5:#F28030;--z6:#E23F4E;--z7:#A566E6;--berg:#B79F78;--auf:#101314;
+/* Platz für Kamera, Uhrzeit und Gestenbalken, auf dem Rechner 0 */
+--r-oben:env(safe-area-inset-top,0px);--r-unten:env(safe-area-inset-bottom,0px);--r-links:env(safe-area-inset-left,0px);--r-rechts:env(safe-area-inset-right,0px);--rand:48px;--rand-oben:30px;--rand-unten:30px;
 --schrift:'Archivo Variable',system-ui,sans-serif}
 :root[data-thema=dunkel]{color-scheme:dark;--himmel:#0F171B;--schleier:#0F171B;--tinte:#F2F2F0;--tinte2:#C6D0CD;--gegen:#18191B;--linie:#ffffff24;--platte:#33413F;--druck:#42524F;--karte:#182220e0;--voll:#1B2624;--blass:#182220;--rot:#FF9C9F}
 *{box-sizing:border-box;margin:0}
 html{background:var(--himmel)}
 body{font-family:var(--schrift);font-weight:500;color:var(--tinte);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 #app{display:contents}
-.seite{position:relative;height:100vh;min-height:680px;padding:30px 48px;display:flex;flex-direction:column;justify-content:space-between}
+.seite{position:relative;height:100dvh;min-height:680px;padding:calc(var(--rand-oben) + var(--r-oben)) calc(var(--rand) + var(--r-rechts)) calc(var(--rand-unten) + var(--r-unten)) calc(var(--rand) + var(--r-links));display:flex;flex-direction:column;justify-content:space-between}
 button,.btn{font:600 18px var(--schrift);color:var(--tinte);border:0;background:none;border-radius:10px;min-height:56px;padding:0 24px;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer}
 button,.btn,.zeile>span,.wert b{white-space:nowrap}
 :is(button,a,input,select,summary):focus-visible{outline:3px solid var(--tinte);outline-offset:3px}
@@ -38,14 +40,15 @@ button:disabled{opacity:.45;cursor:default}
 select,select.feld{appearance:none;-webkit-appearance:none;padding-right:44px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-size:7px 7px;background-position:right 25px center,right 18px center;background-repeat:no-repeat}
 option{color:#1A1C1E;background:#fff}
 input[type=checkbox]{accent-color:var(--tinte)}
-dialog{color:var(--tinte);background:var(--voll);border:1px solid var(--linie);border-radius:14px;padding:32px;margin:auto;width:min(680px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto}
+dialog{color:var(--tinte);background:var(--voll);border:1px solid var(--linie);border-radius:14px;padding:32px;margin:auto;width:min(680px,calc(100vw - 32px));max-height:calc(100dvh - 48px - var(--r-oben) - var(--r-unten));overflow:auto}
 @media(max-width:560px){dialog{padding:24px 20px}}
 dialog::backdrop{background:#0a1210a6}
 dialog h2{font-size:32px;font-weight:650;font-stretch:108%;letter-spacing:-.025em;margin-bottom:10px}
 dialog p{font-size:18px;line-height:1.5}
 .warnung{color:var(--rot)}
 @media(max-width:1080px){
-.seite{padding:24px;height:auto;min-height:100vh;gap:28px}
+:root{--rand:24px;--rand-oben:24px;--rand-unten:24px}
+.seite{height:auto;min-height:100dvh;gap:28px}
 h1{font-size:clamp(38px,8vw,62px)}
 button,.btn{padding:0 18px}
 .zeile{flex-wrap:wrap}
@@ -54,6 +57,6 @@ button,.btn{padding:0 18px}
 @media(prefers-reduced-motion:no-preference){.platte,.reihe,button{transition:background-color .15s}dialog[open]{animation:auf .18s ease-out}@keyframes auf{from{opacity:0;transform:translateY(12px)}}}
 @media(prefers-contrast:more){:root,:root[data-thema]{--linie:currentColor;--tinte2:var(--tinte);--karte:var(--voll)}}
 /* Bedienung mit dem Zwift Click (teile/Clickwahl.svelte): unten Platz für die Tastenhilfe; die Marke ersetzt den Fokusrahmen. */
-:root[data-clickwahl] .seite{padding-bottom:84px}
-:root[data-clickwahl] dialog{max-height:calc(100vh - 150px)}
+:root[data-clickwahl] .seite{--rand-unten:84px}
+:root[data-clickwahl] dialog{max-height:calc(100dvh - 150px)}
 :root[data-clickwahl] :is(button,select,summary,input[type=checkbox]):focus-visible{outline-color:transparent}

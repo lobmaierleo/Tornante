@@ -2,4 +2,5 @@ target/
 node_modules/
 dist/
 *.wasm
-gen/
+mac/gen/schemas/
+mac/gen/apple/

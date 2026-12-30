@@ -78,7 +78,11 @@ pub async fn laufe(mut auftraege: UnboundedReceiver<Auftrag>, melde: Melde) {
     let (fertig, mut fertige) = unbounded_channel();
     let mut bt = Bt { adapter, melde, suche: false, warten: HashMap::new(), scannt: false, funkt: true, verbunden: HashMap::new(), fertig };
     // Direkt nach dem Start ist der Zustand oft noch unbekannt; ein Ereignis folgt.
+    #[cfg(not(target_os = "android"))]
     let zustand = bt.adapter.adapter_state().await;
+    // btleplug kennt den Zustand auf Android nicht.
+    #[cfg(target_os = "android")]
+    let zustand = Ok::<_, btleplug::Error>(crate::android::funk());
     bt.funkt = !matches!(zustand, Ok(CentralState::PoweredOff));
     if !bt.funkt || matches!(zustand, Ok(CentralState::PoweredOn)) {
         (bt.melde)(json!({ "art": "bluetooth", "an": bt.funkt }));
@@ -112,9 +116,13 @@ async fn naechster_echter(auftraege: &mut UnboundedReceiver<Auftrag>) -> Option<
 }
 type Ereignisse = std::pin::Pin<Box<dyn futures::Stream<Item = CentralEvent> + Send>>;
 async fn oeffne() -> Result<(Adapter, Ereignisse), String> {
+    #[cfg(target_os = "android")]
+    crate::android::erlaubnis().await?;
     let m = Manager::new().await.map_err(|e| e.to_string())?;
     let a = m.adapters().await.map_err(|e| e.to_string())?.into_iter().next().ok_or("kein Adapter")?;
     let e = a.events().await.map_err(|e| e.to_string())?;
+    #[cfg(target_os = "android")]
+    let e = Box::pin(futures::stream::select(e, crate::android::funkwechsel()));
     Ok((a, e))
 }
 

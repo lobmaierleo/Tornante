@@ -95,7 +95,7 @@
   }
 </script>
 
-<svelte:window onkeydown={taste} onpointermove={bewegt} onpointerdown={wecke} onclick={(e) => menue && !(e.target as HTMLElement).closest('.wahl') && (menue = false)} />
+<svelte:window onkeydown={taste} onpointermove={bewegt} onpointerdown={wecke} onfocusin={wecke} onclick={(e) => menue && !(e.target as HTMLElement).closest('.wahl') && (menue = false)} />
 
 <div class="zeile zwischen kopf">
   <span aria-live="polite">{f.pausiert ? GRUND[f.pausiert] : f.titel}</span>
@@ -161,11 +161,11 @@
   </div>
 </div>
 
-{#if f.workout}
+<div class="plan">{#if f.workout}
   <Profil bloecke={f.workout.bloecke} hoehe={HOEHE} position={f.position_s} spur={f.spur} ftp={f.ftp} label={t('Workout-Profil, {jetzt} von {ganz} Minuten', { jetzt: minuten(f.position_s ?? 0), ganz: minuten(f.workout.dauer_s) })} />
 {:else if f.verlauf}
   <Leistungsverlauf {...f.verlauf} ftp={f.ftp} hoehe={HOEHE} label={t('Leistung bisher')} />
-{/if}
+{/if}</div>
 
 <div class={['steuer', { ruhig }]} bind:this={wurzel}>
   <div class="zeile weicht">
@@ -208,10 +208,11 @@
   .danach small { font-size: .62em; font-weight: 600; letter-spacing: 0; color: var(--tinte2); }
   .danach .vorgabe { margin-left: .5em; }
   .kopf { align-items: baseline; font-size: 40px; font-weight: 600; font-stretch: 106%; letter-spacing: -0.02em; line-height: 1.1; }
+  .plan { display: contents; }
   .mitte { text-align: center; position: relative; }
   .gang { position: absolute; top: clamp(20px, 6vh, 60px); width: 120px; height: 120px; padding: 0; font-size: 52px; border-radius: 14px; flex-direction: column; gap: 6px; line-height: 1; }
   .gang small { font-size: 17px; font-weight: 600; }
-  .ecke { position: absolute; top: 88px; right: 48px; z-index: 1; }
+  .ecke { position: absolute; top: calc(88px + var(--r-oben)); right: calc(var(--rand) + var(--r-rechts)); z-index: 1; }
   .mitmusik .gang { top: 172px; }
   .leichter { left: 0; }
   .schwerer { right: 0; }
@@ -239,7 +240,7 @@
   dt { color: var(--tinte2); font-size: 16px; }
   dd { font-weight: 600; }
   /* Bleibt am unteren Rand, auch wenn der Rest nicht ins Fenster passt: Pause muss immer erreichbar sein. */
-  .steuer { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; width: 100%; position: sticky; bottom: 12px; z-index: 1; }
+  .steuer { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; width: 100%; position: sticky; bottom: calc(12px + var(--r-unten)); z-index: 1; }
   .steuer > .zeile { gap: 10px; }
   .rechts > :last-child { margin-left: auto; }
   /* Unsichtbar, aber für Tastatur und Vorleser noch da. */
@@ -259,7 +260,7 @@
   /* Die Fahrt füllt immer genau das Fenster. In kleinen schrumpfen Zahl und Plan, nicht die Bedienung. */
   :global(.seite:has(> .steuer)) { height: 100dvh; min-height: 0; gap: 0; }
   @media (max-width: 1080px), (max-height: 680px) {
-    :global(.seite:has(> .steuer)) { padding-block: 16px; }
+    :global(.seite:has(> .steuer)) { --rand-oben: 16px; --rand-unten: 16px; }
     .gross { font-size: clamp(84px, 24dvh, 300px); }
     .zielzeile { margin-top: clamp(12px, 3dvh, 30px); }
     .hinweise { margin-top: 0; }
@@ -300,5 +301,26 @@
     .haupt-wert { grid-column: span 3; order: -2; }
     .menue { min-width: 0; width: min(300px, calc(100vw - 90px)); }
     .menue small { white-space: normal; }
+  }
+  @media (max-width: 380px) {
+    .kopf { font-size: 21px; flex-wrap: nowrap; }
+    .steuer button { padding: 0 10px; font-size: 16px; min-height: 52px; }
+    .steuer .stufe { width: 48px; }
+    .steuer .stand { min-width: 64px; }
+    .steuer .pause { padding: 0 18px; }
+  }
+  /* Handy quer: Zahlen und Bedienung zuerst, für den Plan ist kein Platz. */
+  @media (max-height: 460px) {
+    .plan, .mehrzeile, .hinweise:empty { display: none; }
+    .kopf { font-size: 24px; }
+    .gross, .mitmusik .gross { font-size: 25dvh; }
+    .zielzeile { font-size: 20px; margin-top: 8px; }
+    .hinweise { min-height: 0; font-size: 17px; }
+    .haupt-wert b { font-size: 56px; }
+    .wert b { font-size: 32px; }
+    .wert.haupt-wert b { font-size: 56px; }
+    .wert span { font-size: 15px; margin-top: 4px; }
+    .steuer button { min-height: 50px; }
+    .gang { width: 96px; height: 84px; top: 0; font-size: 36px; }
   }
 </style>

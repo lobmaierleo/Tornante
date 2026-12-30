@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import type { Geraet, Groesse, Musik } from '../typen';
   import { pz, t } from '../sprache.svelte';
-  import { MAC, melde, plattform, tu, z } from '../zustand.svelte';
+  import { melde, plattform, SYSTEM, tu, z } from '../zustand.svelte';
   import { LINKS, RECHTS, ZEICHEN } from './click';
   import Dialog from './Dialog.svelte';
   import Symbol from './Symbol.svelte';
@@ -20,6 +20,13 @@
   const clicks = $derived(a.geraete.filter((g) => g.click));
   const batterie = (g: Geraet) => { const p = a.click?.teile.find((t) => t.id === g.id)?.batterie; return p == null ? '' : `, ${t('Batterie {wert}', { wert: pz(p) })}${p <= 20 ? `, ${t('bald wechseln')}` : ''}`; };
   const app = plattform.art === 'app';
+  const BLUETOOTH_AUS = {
+    mac: t('Bluetooth ist ausgeschaltet oder für diese App nicht erlaubt. Prüfe die Systemeinstellungen unter „Datenschutz & Sicherheit“, „Bluetooth“.'),
+    windows: t('Bluetooth ist ausgeschaltet oder fehlt. Prüfe die Windows-Einstellungen unter „Bluetooth und Geräte“.'),
+    linux: t('Bluetooth ist ausgeschaltet oder fehlt. Prüfe die Bluetooth-Einstellungen und ob der Dienst „bluetooth“ läuft.'),
+    android: t('Bluetooth ist ausgeschaltet oder nicht erlaubt. Schalte es ein und erlaube Tornante in den App-Einstellungen „Geräte in der Nähe“.'),
+    ios: t('Bluetooth ist ausgeschaltet oder für Tornante nicht erlaubt. Prüfe die Einstellungen unter „Datenschutz & Sicherheit“, „Bluetooth“.'),
+  };
   const musiklage = (m: Musik) =>
     !m.verbunden ? t('nicht verbunden') : a.demo ? t('verbunden, in der Demo nur nachgebaut') : m.lage === 'fehlt' ? t('gerade nicht verfügbar') : t('verbunden');
 
@@ -73,7 +80,7 @@
   {#if ohneFtms}<p class="hinweis">{t('Dieser Trainer spricht kein FTMS und meldet keine Grenzen. Die App stellt deshalb höchstens 400 W und den halben Widerstand ein.')}</p>{/if}
   {#if !a.demo}
     {#if !a.bluetooth}
-      <p class="hinweis">{app ? (MAC ? t('Bluetooth ist ausgeschaltet oder für diese App nicht erlaubt. Prüfe die Systemeinstellungen unter „Datenschutz & Sicherheit“, „Bluetooth“.') : t('Bluetooth ist ausgeschaltet oder fehlt. Prüfe die Windows-Einstellungen unter „Bluetooth und Geräte“.')) : t('Dieser Browser kann kein Bluetooth. Öffne die App in Chrome oder Edge oder nutze die App für den Rechner.')}</p>
+      <p class="hinweis">{app ? BLUETOOTH_AUS[SYSTEM] : t('Dieser Browser kann kein Bluetooth. Öffne die App in Chrome oder Edge oder nutze die App für den Rechner.')}</p>
     {:else if app}
       <h3>{t('In der Nähe')}</h3>
       <ul class="liste" aria-live="polite">

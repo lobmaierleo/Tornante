@@ -4,6 +4,7 @@
   import { t } from '../sprache.svelte';
   import { tu, z, type Seite } from '../zustand.svelte';
   import { tasten, ZEICHEN } from './click';
+  import { oberste, zurueck as geheZurueck } from './zurueck';
   /** Bedient Seiten und Dialoge mit dem Zwift Click: Eine Marke wandert von Knopf zu Knopf, A drückt ihn.
       Beim Fahren gehören die Tasten dem Rad, dort gilt das nur in Menüs und Rückfragen (`click.auswahl`). Im Workout-Editor ist es aus, dort arbeitet man mit Maus und Tastatur. */
   const a = $derived(z.a!), da = $derived(tasten(a.click));
@@ -19,7 +20,6 @@
   let el: HTMLElement | null = null, wurzel: Element | null = null, ort = '', offenBis = 0;
   const gemerkt = new WeakMap<Element, HTMLElement>();
 
-  const oberste = () => [...document.querySelectorAll('dialog[open]')].pop() ?? document.querySelector('[role=menu]') ?? document.getElementById('app')!;
   const sichtbar = (e: HTMLElement) => e.isConnected && e.getClientRects().length > 0 && !flaeche?.contains(e);
   const ziele = () => [...oberste().querySelectorAll<HTMLElement>(ZIELE)].filter(sichtbar);
   function erstes(alle: HTMLElement[]) {
@@ -93,14 +93,8 @@
     }
   }
   function zurueck() {
-    const w = oberste();
-    if (w instanceof HTMLDialogElement) w.dispatchEvent(new Event('cancel', { cancelable: true }));
-    else if (w.matches('[role=menu]')) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    else if (z.seite === 'einheit') document.querySelector<HTMLElement>('.fuss .haupt')?.click();
-    else {
-      const liste = z.seite === 'workouts' && !el?.matches('.reihe') ? ziele().find((e) => e.matches(LISTE)) : null;
-      if (liste) setze(liste); else z.seite = 'start';
-    }
+    const liste = oberste() === document.getElementById('app') && z.seite === 'workouts' && !el?.matches('.reihe') ? ziele().find((e) => e.matches(LISTE)) : null;
+    if (liste) setze(liste); else geheZurueck();
   }
   const wirke: Partial<Record<Knopf, () => void>> = {
     plus: () => weiter(1), runter: () => weiter(1), rechts: () => blaettere(1), minus: () => weiter(-1), hoch: () => weiter(-1), links: () => blaettere(-1), a: druecke, b: zurueck,
