@@ -74,7 +74,7 @@ struct VerlaufSeite: View {
                 ForEach(alle) { e in
                     Button { Zustand.eins.einheit = e.id } label: {
                         HStack(spacing: 40) {
-                            VStack(alignment: .leading) { Text(e.name).lineLimit(1); Text(tag(e) + (e.demo ? ", Demo" : "")).font(.system(size: 24)).foregroundStyle(.secondary) }
+                            VStack(alignment: .leading) { Text(e.name).lineLimit(1); Text(datum(e) + (e.demo ? ", Demo" : "")).font(.system(size: 24)).foregroundStyle(.secondary) }
                             Spacer()
                             Text(uhr(e.werte.dauer_s)); Text("\(ganz(e.werte.leistung)) W").frame(width: 160, alignment: .trailing); Text("\(ganz(e.werte.puls)) bpm").frame(width: 200, alignment: .trailing)
                         }.monospacedDigit().frame(maxWidth: .infinity)
@@ -165,7 +165,7 @@ struct Zusammenfassung: View {
         VStack(alignment: .leading, spacing: 50) {
             if let e {
                 Text(e.name).font(.breit(84, .bold)).lineLimit(2).minimumScaleFactor(0.5)
-                Text(tag(e) + (e.demo ? ", Demo" : "")).font(.system(size: 34)).foregroundStyle(Farbe.tinte2)
+                Text(datum(e) + (e.demo ? ", Demo" : "")).font(.system(size: 34)).foregroundStyle(Farbe.tinte2)
                 HStack(spacing: 80) {
                     wert(uhr(e.werte.dauer_s), t("Dauer")); wert("\(ganz(e.werte.leistung)) W", t("Ø Leistung")); wert("\(ganz(e.werte.puls)) bpm", t("Ø Puls"))
                     wert("\(ganz(e.werte.trittfrequenz)) rpm", t("Ø Trittfrequenz")); wert("\(ganz(e.werte.arbeit_kj)) kJ", t("Arbeit"))

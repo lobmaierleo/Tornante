@@ -35,7 +35,7 @@ func stellwert(_ s: Stellwert) -> String {
     default: prozent(s.wert)
     }
 }
-func tag(_ e: Einheit) -> String {
+func datum(_ e: Einheit) -> String {
     var f = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Locale(identifier: Texte.sprache))
     f.timeZone = TimeZone(secondsFromGMT: Int(e.zone_min) * 60) ?? .current
     return Date(timeIntervalSince1970: e.start).formatted(f)

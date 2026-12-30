@@ -75,7 +75,7 @@ import UIKit
     private func einheiten() -> [Einheit] { lies([Einheit].self, Zustand.eins.rufe(["art": "verlauf"])["antwort"]) ?? [] }
     private func seite() -> String {
         func html(_ s: String) -> String { s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: "\"", with: "&quot;") }
-        let fahrten = einheiten().map { "<li><a href=\"/\(schluessel)/fit/\(html($0.id))\">\(html($0.name))<small>\(html(tag($0))), \(uhr($0.werte.dauer_s))</small></a>" }.joined()
+        let fahrten = einheiten().map { "<li><a href=\"/\(schluessel)/fit/\(html($0.id))\">\(html($0.name))<small>\(html(datum($0))), \(uhr($0.werte.dauer_s))</small></a>" }.joined()
         return """
         <!doctype html><html lang="\(Texte.sprache)"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tornante</title>
         <style>:root{color-scheme:light dark}body{font:18px system-ui;max-width:560px;margin:0 auto;padding:24px;background:Canvas;color:CanvasText}h2{margin-top:36px;font-size:22px}label{display:block;padding:20px;border:2px dashed;border-radius:12px;text-align:center;font-weight:600}input{display:none}ul{padding:0;list-style:none}li a{display:block;padding:14px 0;color:inherit;text-decoration:none;border-bottom:1px solid #8886}small{display:block;opacity:.7}p{white-space:pre-line}</style>
