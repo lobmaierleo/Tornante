@@ -1,7 +1,7 @@
 #!/bin/bash
 # Baut die unsignierten Apps für echte Apple-Geräte: ./apple.sh <ios|appletv> <Ordner für die .ipa>
 # Ohne bezahltes Konto bei Apple gibt es keine fertig signierte App. Wer sie installiert, signiert sie mit dem eigenen Apple-Account,
-# etwa mit Sideloadly oder atvloadly, siehe docs/testversion.md. Für „ios“ vorher in mac/: tauri ios init
+# etwa mit Sideloadly oder atvloadly, siehe docs/testversion.md. Für „ios“ vorher ./ios.sh
 set -euo pipefail
 art="$1"; mkdir -p "$2"; ziel="$(cd "$2" && pwd)"; cd "$(dirname "$0")"; paket="$(mktemp -d)"; mkdir "$paket/Payload"
 case "$art" in

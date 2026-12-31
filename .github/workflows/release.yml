@@ -76,8 +76,7 @@ jobs:
       - run: npm ci && npm run build
         working-directory: app/ui
       - if: matrix.art == 'ios'
-        run: ../ui/node_modules/.bin/tauri ios init --ci
-        working-directory: app/mac
+        run: app/ios.sh
       - run: app/apple.sh ${{ matrix.art }} aus
       - name: Publish
         env: { GH_TOKEN: "${{ github.token }}" }

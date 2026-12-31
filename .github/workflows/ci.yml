@@ -166,8 +166,7 @@ jobs:
         with: { workspaces: app }
       - run: npm ci && npm run build
         working-directory: app/ui
-      - run: ../ui/node_modules/.bin/tauri ios init --ci
-        working-directory: app/mac
+      - run: ./ios.sh
       - name: Test build for the simulator
         run: ../ui/node_modules/.bin/tauri ios build --debug --ci --target aarch64-sim --features selbsttest
         working-directory: app/mac
