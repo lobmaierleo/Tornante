@@ -1,1 +1,1 @@
-Querformat korrigiert: Die Kamera verdeckt nichts mehr, der leere Streifen oben und die Uhrzeit sind weg. Bitte alle Seiten auf iPhone und iPad ansehen.
+iPad: Der leere Streifen unten ist weg, die Seite füllt den ganzen Bildschirm. iPhone wie in der Fassung davor.
