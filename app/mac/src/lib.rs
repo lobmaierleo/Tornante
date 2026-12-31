@@ -61,13 +61,27 @@ async fn raender(app: AppHandle) -> Option<[f64; 4]> {
         let (s, r) = oneshot::channel();
         app.get_webview_window("main")?
             .with_webview(move |w| {
-                use objc2::{msg_send, runtime::AnyObject};
+                use objc2::{
+                    msg_send,
+                    runtime::{AnyClass, AnyObject},
+                    sel,
+                };
                 // SAFETY: läuft im Hauptfaden, `inner` ist das lebende WKWebView. Selektoren und Typen wie in UIKit.
                 let raender = unsafe {
                     let web = w.inner() as *mut AnyObject;
                     let rolle: *mut AnyObject = msg_send![web, scrollView];
                     // 2 = never: Das WebView zieht die Ränder sonst zeitweise von der Höhe der Seite ab, die Seite hält sie aber selbst frei.
                     let _: () = msg_send![rolle, setContentInsetAdjustmentBehavior: 2isize];
+                    // Auf dem iPad ließ es unten trotzdem einen Streifen frei. Darum meldet das WebView gar keine Ränder mehr, und die Seite füllt alles.
+                    unsafe extern "C-unwind" fn keine(_: *mut AnyObject, _: objc2::runtime::Sel) -> objc2_ui_kit::UIEdgeInsets {
+                        objc2_ui_kit::UIEdgeInsets { top: 0.0, left: 0.0, bottom: 0.0, right: 0.0 }
+                    }
+                    let klasse: *mut AnyClass = msg_send![web, class];
+                    let f: unsafe extern "C-unwind" fn(*mut AnyObject, objc2::runtime::Sel) -> objc2_ui_kit::UIEdgeInsets = keine;
+                    if objc2::ffi::class_addMethod(klasse, sel!(safeAreaInsets), std::mem::transmute::<_, objc2::runtime::Imp>(f), c"{UIEdgeInsets=dddd}@:".as_ptr()).as_bool() {
+                        let _: () = msg_send![web, safeAreaInsetsDidChange];
+                        let _: () = msg_send![web, setNeedsLayout];
+                    }
                     let fenster: *mut AnyObject = msg_send![web, window];
                     if fenster.is_null() {
                         Some([0.0; 4]) // noch nicht angezeigt, die Seite fragt wieder
