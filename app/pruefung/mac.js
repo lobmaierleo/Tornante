@@ -27,7 +27,12 @@
     if (/iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) {
       for (let i = 0; i < 50 && innerWidth <= innerHeight; i++) await schlafe(200);
       if (innerWidth <= innerHeight) throw new Error(`Hochformat: ${innerWidth} × ${innerHeight}`);
-      await melde(`✓ Querformat ${innerWidth} × ${innerHeight}`);
+      await schlafe(3000);
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.cssText = 'position:fixed;visibility:hidden;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+      const c = getComputedStyle(probe), r = probe.getBoundingClientRect();
+      await melde(`✓ Querformat ${innerWidth} × ${innerHeight}, Bildschirm ${screen.width} × ${screen.height}, 100dvh ${r.height}, Ränder ${c.padding}, sichtbar ${visualViewport.height} ab ${visualViewport.offsetTop}`);
+      probe.remove();
     }
     if (/„.*“ wurde nach 1:\d\d unterbrochen/.test(text()) && (await ruf('aufruf', { eingabe: '{"art":"bibliothek","suche":"alt importiert"}' }).then((r) => JSON.parse(r).antwort.length))) {
       // Speicher aus Version 1 (mac.sh legt ihn an). Suche und Verbindung zu echten Geräten bleiben aus.
