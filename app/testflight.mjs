@@ -1,4 +1,5 @@
 // Fragt App Store Connect nach dem Team zur App und prüft, ob dort alles angelegt ist: node testflight.mjs
+// Mit „stand“ zeigt es, ob Apple den neuesten Bau verarbeitet hat und ob eine Testgruppe ihn bekommt. Die Protokolle sind öffentlich, darum keine Namen.
 // Braucht APPLE_API_ISSUER, APPLE_API_KEY (Kennung) und APPLE_API_KEY_PATH (Datei .p8). Schreibt nur die Kennung des Teams auf die Ausgabe.
 import { createPrivateKey, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -16,5 +17,17 @@ async function frage(was) {
 }
 const kennung = (await frage(`bundleIds?filter[identifier]=${APP}&limit=200`)).find((x) => x.attributes.identifier === APP);
 if (!kennung) ende(`Die Kennung ${APP} fehlt unter developer.apple.com → Identifiers.`);
-if (!(await frage(`apps?filter[bundleId]=${APP}`)).some((x) => x.attributes.bundleId === APP)) ende('Die App ist in App Store Connect noch nicht angelegt.');
-console.log(kennung.attributes.seedId);
+const app = (await frage(`apps?filter[bundleId]=${APP}`)).find((x) => x.attributes.bundleId === APP);
+if (!app) ende('Die App ist in App Store Connect noch nicht angelegt.');
+if (process.argv[2] === 'stand') {
+  const bau = (await frage(`builds?filter[app]=${app.id}&sort=-uploadedDate&limit=1`))[0];
+  if (!bau) console.log('Bau: noch keiner sichtbar');
+  else {
+    const { version, processingState, uploadedDate } = bau.attributes, beta = await frage(`builds/${bau.id}/buildBetaDetail`);
+    console.log(`Bau ${version} vom ${uploadedDate}: ${processingState}, intern ${beta?.attributes.internalBuildState}`);
+  }
+  for (const g of await frage(`betaGroups?filter[app]=${app.id}`)) {
+    const tester = await frage(`betaGroups/${g.id}/relationships/betaTesters`), bauten = await frage(`betaGroups/${g.id}/relationships/builds`);
+    console.log(`Gruppe: intern ${g.attributes.isInternalGroup}, alle Bauten ${g.attributes.hasAccessToAllBuilds}, Tester ${tester.length}, hat den Bau ${bauten.some((x) => x.id === bau?.id)}`);
+  }
+} else console.log(kennung.attributes.seedId);

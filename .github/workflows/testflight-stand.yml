@@ -1,0 +1,20 @@
+name: TestFlight status
+# Zeigt, ob Apple den neuesten Bau verarbeitet hat und ob eine Testgruppe ihn bekommt. Liest nur.
+on:
+  workflow_dispatch:
+  push: { paths: [.github/workflows/testflight-stand.yml] }
+permissions: { contents: read }
+jobs:
+  stand:
+    name: TestFlight status
+    runs-on: ubuntu-latest
+    env: { APPLE_API_ISSUER: "${{ secrets.APPLE_API_ISSUER }}", APPLE_API_KEY: "${{ secrets.APPLE_API_KEY }}" }
+    steps:
+      - if: env.APPLE_API_KEY != ''
+        uses: actions/checkout@v7
+      - if: env.APPLE_API_KEY != ''
+        env: { APPLE_API_P8: "${{ secrets.APPLE_API_P8 }}" }
+        run: |
+          export APPLE_API_KEY_PATH="$RUNNER_TEMP/schluessel.p8"
+          printf '%s\n' "$APPLE_API_P8" > "$APPLE_API_KEY_PATH"
+          node app/testflight.mjs stand
