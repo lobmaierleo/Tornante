@@ -132,6 +132,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME" # sonst sucht der Emulator woanders, als avdmanager anlegt
           (yes || true) | sdkmanager --licenses >/dev/null
           sdkmanager emulator platform-tools "${{ matrix.bild }}" >/dev/null
           echo no | avdmanager create avd -n pruefung -k "${{ matrix.bild }}" -d "${{ matrix.geraet }}"
