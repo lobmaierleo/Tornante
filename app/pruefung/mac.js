@@ -132,6 +132,7 @@
       if (plan().split(',')[0] === d0) throw new Error(`Dauer ziehen: ${plan()}`);
       await klick('Speichern');
       await bis(/„Neues Workout“ gespeichert/, 'Eigenes Workout');
+      await bis(/Als ZWO exportieren/, 'Bibliothek nach dem Speichern'); // die Liste lädt erst nach der Meldung
       await klick('Als ZWO exportieren');
       await bis(/ZWO-Datei gespeichert/, 'ZWO-Export');
       await melde('✓ Workout-Editor und ZWO-Export');
