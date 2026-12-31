@@ -140,6 +140,8 @@ jobs:
           nohup emulator -avd pruefung -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 >"$RUNNER_TEMP/emulator.log" 2>&1 &
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
           adb shell settings put global window_animation_scale 0
+          # Die Play-Dienste aktualisieren sich kurz nach dem Start, und Android beendet dabei jede App mit WebView. Tornante braucht sie nicht.
+          for p in com.android.vending com.google.android.gms; do adb shell pm disable-user --user 0 $p; done
       - run: node app/pruefung/android.mjs "$RUNNER_TEMP/bilder" pruefung.apk ${{ matrix.art }}
         timeout-minutes: 10
       - if: always()
