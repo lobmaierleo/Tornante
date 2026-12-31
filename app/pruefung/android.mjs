@@ -128,7 +128,7 @@ try {
   console.error(`✗ ${e.message}`);
   try { bild('fehler'); } catch { /* dann ohne */ }
   writeFileSync(`${aus}/protokoll.txt`, adb('logcat', '-d'));
-  const zeilen = adb('logcat', '-d').split('\n').filter((z) => !/s_glBind|PackageCache/.test(z));
+  const zeilen = adb('logcat', '-d').split('\n').filter((z) => !/s_glBind|PackageCache|AppsFilter|Access denied finding/.test(z));
   // Abstürze im Rust-Teil meldet Android unter „libc“ und „DEBUG“, ein Ende durch das System der ActivityManager.
   console.error(zeilen.filter((z) => /FATAL|Fatal signal|panicked|AndroidRuntime|JNI|Tornante|RustStd| DEBUG | libc |lmkd|crash_dump|(ActivityManager|ActivityTaskManager|Zygote).*(tornante|exited|Killing|died)/i.test(z)).slice(-150).join('\n'));
   process.exit(1);

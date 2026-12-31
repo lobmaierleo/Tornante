@@ -38,7 +38,7 @@ Diese Fassungen werden automatisch gebaut und mit simulierten Trainern geprüft.
 | Gerät | Was du wissen musst |
 |---|---|
 | Linux | Pakete für Debian, Ubuntu und Fedora |
-| Android-Handys und -Tablets | ab Android 7; nicht im Play Store |
+| Android-Handys und -Tablets | ab Android 7 mit aktueller „Android System WebView“; nicht im Play Store |
 | Android TV, Google TV | Bedienung mit der Fernbedienung |
 | iPhone, iPad | braucht Xcode und einen Apple-Account; nicht im App Store |
 | Apple TV | eigene Oberfläche; Workouts und Fahrten gehen über das Handy; braucht Xcode und einen Apple-Account |

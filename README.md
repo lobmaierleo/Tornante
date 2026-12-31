@@ -38,7 +38,7 @@ These versions are built and tested automatically with simulated trainers. **Non
 | Device | What to know |
 |---|---|
 | Linux | packages for Debian, Ubuntu and Fedora |
-| Android phones and tablets | Android 7 or later; not in the Play Store |
+| Android phones and tablets | Android 7 or later with an up-to-date “Android System WebView”; not in the Play Store |
 | Android TV, Google TV | works with the remote |
 | iPhone, iPad | needs Xcode and an Apple account; not in the App Store |
 | Apple TV | own interface; workouts and rides move through your phone; needs Xcode and an Apple account |
