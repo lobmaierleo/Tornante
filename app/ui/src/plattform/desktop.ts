@@ -17,6 +17,8 @@ export function desktop(t: Tauri): Plattform {
   // Auf iPhone und iPad stimmen die Ränder aus dem CSS nach dem Drehen oft nicht, darum kommen sie von der App.
   const raender = async () => {
     const r = await t.core.invoke<number[] | null>('raender');
+    // Kennt auch das Fenster noch die Ränder vom Hochformat, gehört der Platz für die Kamera nach links und rechts.
+    if (r && innerWidth > innerHeight && r[0] >= 40 && !r[1] && !r[3]) [r[0], r[1], r[2], r[3]] = [0, r[0], 21, r[0]];
     if (r) ['oben', 'rechts', 'unten', 'links'].forEach((s, i) => document.documentElement.style.setProperty(`--r-${s}`, `${r[i]}px`));
     return !!r;
   };

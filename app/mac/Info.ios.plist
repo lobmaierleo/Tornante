@@ -15,6 +15,11 @@
   <array><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
   <key>UIRequiresFullScreen</key>
   <true/>
+  <!-- Uhrzeit und „Zurück zu …“ lägen quer mitten auf der Anzeige. -->
+  <key>UIStatusBarHidden</key>
+  <true/>
+  <key>UIViewControllerBasedStatusBarAppearance</key>
+  <false/>
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
 </dict>
