@@ -45,8 +45,8 @@ async function oeffne() {
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: `${aus}/fit` });
 }
-const cdp = (method, params = {}) => new Promise((r, f) => {
-  const frist = setTimeout(() => f(new Error(`${method} antwortet nicht: ${JSON.stringify(params).slice(0, 200)}`)), 20_000);
+const cdp = (method, params = {}, ms = 20_000) => new Promise((r, f) => {
+  const frist = setTimeout(() => f(new Error(`${method} antwortet nicht: ${JSON.stringify(params).slice(0, 200)}`)), ms);
   offen.set(++nr, (m) => { clearTimeout(frist); r(m); });
   ws.send(JSON.stringify({ id: nr, method, params }));
 });
@@ -76,7 +76,7 @@ async function taste(key, modifiers = 0) {
   await schlafe(80);
 }
 async function bild(name) {
-  const r = await cdp('Page.captureScreenshot', { format: 'png' });
+  const r = await cdp('Page.captureScreenshot', { format: 'png' }, 60_000); // das erste Bild dauert auf frisch gestarteten Rechnern lange
   writeFileSync(`${aus}/${name}.png`, Buffer.from(r.result.data, 'base64'));
 }
 async function hellUndDunkel(name) {

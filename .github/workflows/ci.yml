@@ -118,7 +118,7 @@ jobs:
       matrix:
         include:
           - { art: handy, bild: "system-images;android-36;google_apis;x86_64", geraet: pixel_7 }
-          - { art: handy-alt, bild: "system-images;android-30;google_apis;x86_64", geraet: pixel_4 }
+          - { art: alt, bild: "system-images;android-30;google_apis;x86_64", geraet: pixel_4 }
           - { art: tv, bild: "system-images;android-34;android-tv;x86", geraet: tv_1080p }
     steps:
       - uses: actions/checkout@v7
@@ -169,7 +169,7 @@ jobs:
           geraet() { xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for l in json.load(sys.stdin)['devices'].values() for d in l if d['name'].startswith('$1')][-1])"; }
           pruefung/ios.sh "$RUNNER_TEMP/iphone" "$PWD/$app" "$(geraet 'iPhone')"
           pruefung/ios.sh "$RUNNER_TEMP/ipad" "$PWD/$app" "$(geraet 'iPad')"
-        timeout-minutes: 15
+        timeout-minutes: 25
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: bilder-ios, path: "${{ runner.temp }}/ip*/*.log*" }

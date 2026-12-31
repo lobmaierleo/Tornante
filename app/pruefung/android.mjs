@@ -1,13 +1,14 @@
-// Fährt in der App auf einem Android-Gerät oder -Emulator eine kurze Demo-Fahrt: node pruefung/android.mjs <Ausgabeordner> <APK> [tv]
+// Fährt in der App auf einem Android-Gerät oder -Emulator eine kurze Demo-Fahrt: node pruefung/android.mjs <Ausgabeordner> <APK> [tv | alt]
+// „alt“ ist ein Android mit zu alter WebView: Dort kommt nur der Hinweis, geprüft werden er und die Bluetooth-Brücke.
 // Braucht eine Prüffassung (`tauri android build --debug`), nur dort lässt sich die Oberfläche von außen ansehen.
 // Löscht vorher die Daten der App auf dem Gerät!
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
-const [aus = 'ausgabe', apk, art] = process.argv.slice(2), tv = art === 'tv', APP = 'io.github.lobmaierleo.tornante';
+const [aus = 'ausgabe', apk, art] = process.argv.slice(2), tv = art === 'tv', alt = art === 'alt', APP = 'io.github.lobmaierleo.tornante';
 mkdirSync(aus, { recursive: true });
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 120_000 });
 const schlafe = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (t) => console.log(`✓ ${t}`);
-const bild = (n) => writeFileSync(`${aus}/${tv ? 'tv' : 'handy'}-${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
+const bild = (n) => writeFileSync(`${aus}/${art ?? 'handy'}-${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
 const taste = async (nr) => { adb('shell', 'input', 'keyevent', String(nr)); await schlafe(500); };
 const [HOCH, RUNTER, LINKS, RECHTS, OK, ZURUECK] = [19, 20, 21, 22, 23, 4];
 let ws, nr = 0, offen = new Map();
@@ -42,6 +43,19 @@ const ruf = (e) => js(`__TAURI__.core.invoke('aufruf',{eingabe:${JSON.stringify(
 const klick = async (n) => { await js(`(()=>{const w=[...document.querySelectorAll('dialog[open]')].pop()??document,b=[...w.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')??b.innerText).trim().startsWith(${JSON.stringify(n)}));if(!b)throw new Error('Knopf fehlt: '+${JSON.stringify(n)});b.click()})()`); await schlafe(300); };
 const angewaehlt = () => js('document.activeElement.innerText??""');
 const dienst = () => adb('shell', 'dumpsys', 'activity', 'services', APP).includes('FahrtDienst');
+// Echte Suche: Hier zeigt sich, ob btleplug und seine Java-Klassen zusammenpassen.
+async function suche() {
+  const pid = adb('shell', 'pidof', APP).trim();
+  await ruf({ art: 'suche', an: true });
+  await schlafe(4000);
+  let jetzt = '';
+  try { jetzt = adb('shell', 'pidof', APP).trim(); } catch { /* läuft nicht mehr */ }
+  if (jetzt !== pid) throw new Error('Die App ist bei der Bluetooth-Suche abgestürzt');
+  await text();
+  await ruf({ art: 'suche', an: false });
+  if (/JNI DETECTED ERROR|NoClassDefFound|ClassNotFoundException: com\.nonpoly|FATAL EXCEPTION|Fatal signal/.test(adb('logcat', '-d'))) throw new Error('Bluetooth-Brücke ist kaputt');
+  ok('Bluetooth-Suche läuft durch die Brücke zu Android');
+}
 
 try {
   if (apk) adb('install', '-r', '-g', apk); // -g erlaubt auch Bluetooth, sonst wartet ein Fenster des Systems
@@ -49,6 +63,15 @@ try {
   for (const e of adb('shell', 'getprop', 'ro.build.version.sdk').trim() >= '31' ? ['BLUETOOTH_SCAN', 'BLUETOOTH_CONNECT'] : ['ACCESS_FINE_LOCATION']) adb('shell', 'pm', 'grant', APP, `android.permission.${e}`);
   adb('logcat', '-c');
   await oeffne();
+  if (alt) {
+    await bis(/Android System WebView/, 'Hinweis zur alten WebView');
+    bild('hinweis');
+    ok(`Hinweis statt leerer Seite, ${await js('navigator.userAgent')}`);
+    await js(`__TAURI__.core.invoke('starte',{zoneMin:0,sprache:'de'})`);
+    await suche();
+    console.log('BESTANDEN');
+    process.exit(0);
+  }
   await bis(/Noch kein Workout|No workout yet/, 'Start');
   const profil = JSON.parse(await js(`__TAURI__.core.invoke('aufruf',{eingabe:'{"art":"takt"}'})`)).ansicht.profil;
   await ruf({ art: 'profil', profil: { ...profil, sprache: 'de' } });
@@ -56,14 +79,7 @@ try {
   await schlafe(1500); bild('start');
   ok(`App startet, Fenster ${await js('`${innerWidth} × ${innerHeight}`')}, ${await js('navigator.userAgent')}`);
 
-  // Echte Suche: Hier zeigt sich, ob btleplug und seine Java-Klassen zusammenpassen.
-  await ruf({ art: 'suche', an: true });
-  await schlafe(4000);
-  await text();
-  await ruf({ art: 'suche', an: false });
-  const log = adb('logcat', '-d');
-  if (/JNI DETECTED ERROR|NoClassDefFound|ClassNotFoundException: com\.nonpoly|FATAL EXCEPTION/.test(log)) throw new Error('Bluetooth-Brücke ist kaputt');
-  ok('Bluetooth-Suche läuft durch die Brücke zu Android');
+  await suche();
 
   await ruf({ art: 'demo', an: true });
   await bis(/Trainer verbunden/, 'Demo-Geräte');
@@ -105,14 +121,16 @@ try {
   await bis(/gespeichert.*Ø Leistung/, 'Zusammenfassung');
   await schlafe(500); bild('einheit');
   ok('Nach dem Absturz ist die Fahrt noch da');
-  if (/FATAL EXCEPTION|panicked at/.test(adb('logcat', '-d'))) throw new Error('Absturz im Protokoll');
+  if (/FATAL EXCEPTION|Fatal signal|panicked at/.test(adb('logcat', '-d'))) throw new Error('Absturz im Protokoll');
   console.log('BESTANDEN');
   ws.close();
 } catch (e) {
   console.error(`✗ ${e.message}`);
   try { bild('fehler'); } catch { /* dann ohne */ }
   writeFileSync(`${aus}/protokoll.txt`, adb('logcat', '-d'));
-  console.error(adb('logcat', '-d').split('\n').filter((z) => /FATAL|panicked|AndroidRuntime|JNI|Tornante|RustStd/.test(z)).slice(-60).join('\n'));
+  const zeilen = adb('logcat', '-d').split('\n').filter((z) => !/s_glBind|PackageCache/.test(z));
+  // Abstürze im Rust-Teil meldet Android unter „libc“ und „DEBUG“, ein Ende durch das System der ActivityManager.
+  console.error(zeilen.filter((z) => /FATAL|Fatal signal|panicked|AndroidRuntime|JNI|Tornante|RustStd| DEBUG | libc |lmkd|crash_dump|(ActivityManager|ActivityTaskManager|Zygote).*(tornante|exited|Killing|died)/i.test(z)).slice(-150).join('\n'));
   process.exit(1);
 }
 process.exit(0);
