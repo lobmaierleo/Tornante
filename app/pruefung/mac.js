@@ -3,7 +3,7 @@
 (async () => {
   const ruf = window.__TAURI__.core.invoke, melde = (text) => ruf('selbsttest_melde', { text });
   const schlafe = (ms) => new Promise((r) => setTimeout(r, ms));
-  const text = () => document.body.innerText.replace(/\s+/g, ' ');
+  const text = () => (document.body?.innerText ?? '').replace(/\s+/g, ' ');
   const bis = async (muster, was, ms = 30000) => {
     const ende = Date.now() + ms;
     while (Date.now() < ende) { if (muster.test(text())) return text(); await schlafe(50); }
@@ -27,12 +27,13 @@
     if (/iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) {
       for (let i = 0; i < 50 && innerWidth <= innerHeight; i++) await schlafe(200);
       if (innerWidth <= innerHeight) throw new Error(`Hochformat: ${innerWidth} × ${innerHeight}`);
-      await schlafe(3000);
-      const probe = document.body.appendChild(document.createElement('i'));
-      probe.style.cssText = 'position:fixed;visibility:hidden;height:100dvh;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
-      const c = getComputedStyle(probe), r = probe.getBoundingClientRect();
-      await melde(`✓ Querformat ${innerWidth} × ${innerHeight}, Bildschirm ${screen.width} × ${screen.height}, 100dvh ${r.height}, Ränder ${c.padding}, sichtbar ${visualViewport.height} ab ${visualViewport.offsetTop}`);
-      probe.remove();
+      // Volle Höhe, und auf dem iPhone mit Kamera im Bild bleibt links und rechts Platz statt oben.
+      const rand = () => ['oben', 'rechts', 'unten', 'links'].map((r) => parseFloat(document.documentElement.style.getPropertyValue(`--r-${r}`)));
+      const passt = () => innerHeight === Math.min(screen.width, screen.height) && (!/iPhone/.test(navigator.userAgent) || (rand()[0] < 30 && rand()[1] >= 40 && rand()[3] >= 40));
+      for (let i = 0; i < 50 && !passt(); i++) await schlafe(200);
+      const masse = `${innerWidth} × ${innerHeight}, Bildschirm ${screen.width} × ${screen.height}, Ränder ${rand().join(' ')}`;
+      if (!passt()) throw new Error(`Bild füllt den Bildschirm nicht: ${masse}`);
+      await melde(`✓ Querformat ${masse}`);
     }
     if (/„.*“ wurde nach 1:\d\d unterbrochen/.test(text()) && (await ruf('aufruf', { eingabe: '{"art":"bibliothek","suche":"alt importiert"}' }).then((r) => JSON.parse(r).antwort.length))) {
       // Speicher aus Version 1 (mac.sh legt ihn an). Suche und Verbindung zu echten Geräten bleiben aus.

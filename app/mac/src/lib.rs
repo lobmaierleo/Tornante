@@ -52,6 +52,41 @@ async fn stuecke(kern: State<'_, Kern>, id: String) -> Result<Vec<String>, Strin
     kern.0.send(Nachricht::Stuecke(id, s)).map_err(|e| e.to_string())?;
     r.await.map_err(|e| e.to_string())?
 }
+/// Platz für Kamera und Gestenbalken: oben, rechts, unten, links. Nur auf iPhone und iPad, sonst `None`.
+/// Das WebView meldet der Seite nach dem Drehen ins Querformat oft weiter die Ränder vom Hochformat, das Fenster kennt die richtigen.
+#[tauri::command]
+async fn raender(app: AppHandle) -> Option<[f64; 4]> {
+    #[cfg(target_os = "ios")]
+    {
+        let (s, r) = oneshot::channel();
+        app.get_webview_window("main")?
+            .with_webview(move |w| {
+                use objc2::{msg_send, runtime::AnyObject};
+                // SAFETY: läuft im Hauptfaden, `inner` ist das lebende WKWebView. Selektoren und Typen wie in UIKit.
+                let raender = unsafe {
+                    let web = w.inner() as *mut AnyObject;
+                    let rolle: *mut AnyObject = msg_send![web, scrollView];
+                    // 2 = never: Das WebView zieht die Ränder sonst zeitweise von der Höhe der Seite ab, die Seite hält sie aber selbst frei.
+                    let _: () = msg_send![rolle, setContentInsetAdjustmentBehavior: 2isize];
+                    let fenster: *mut AnyObject = msg_send![web, window];
+                    if fenster.is_null() {
+                        Some([0.0; 4]) // noch nicht angezeigt, die Seite fragt wieder
+                    } else {
+                        let e: objc2_ui_kit::UIEdgeInsets = msg_send![fenster, safeAreaInsets];
+                        Some([e.top, e.right, e.bottom, e.left])
+                    }
+                };
+                let _ = s.send(raender);
+            })
+            .ok()?;
+        r.await.ok()?
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = app;
+        None
+    }
+}
 #[tauri::command]
 async fn speichere_datei(app: AppHandle, name: String, daten: Vec<u8>) -> Result<bool, String> {
     #[cfg(feature = "selbsttest")]
@@ -401,9 +436,9 @@ pub fn starte_app() {
             Ok(())
         });
     #[cfg(feature = "selbsttest")]
-    let app = app.invoke_handler(tauri::generate_handler![aufruf, starte, stuecke, speichere_datei, selbsttest_melde]);
+    let app = app.invoke_handler(tauri::generate_handler![aufruf, starte, stuecke, raender, speichere_datei, selbsttest_melde]);
     #[cfg(not(feature = "selbsttest"))]
-    let app = app.invoke_handler(tauri::generate_handler![aufruf, starte, stuecke, speichere_datei]);
+    let app = app.invoke_handler(tauri::generate_handler![aufruf, starte, stuecke, raender, speichere_datei]);
     app.build(tauri::generate_context!()).expect("Start der App fehlgeschlagen").run(|griff, e| {
         if let RunEvent::Exit = e {
             beende(&griff.state::<Kern>().0);

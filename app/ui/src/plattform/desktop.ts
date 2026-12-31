@@ -14,6 +14,19 @@ export function desktop(t: Tauri): Plattform {
     if (r.ansicht) zeige(r.ansicht);
     return r;
   };
+  // Auf iPhone und iPad stimmen die Ränder aus dem CSS nach dem Drehen oft nicht, darum kommen sie von der App.
+  const raender = async () => {
+    const r = await t.core.invoke<number[] | null>('raender');
+    if (r) ['oben', 'rechts', 'unten', 'links'].forEach((s, i) => document.documentElement.style.setProperty(`--r-${s}`, `${r[i]}px`));
+    return !!r;
+  };
+  void raender().then((noetig) => {
+    if (!noetig) return;
+    // Das Fenster dreht sich erst nach dem Start fertig.
+    for (const ms of [300, 1000, 3000]) setTimeout(raender, ms);
+    for (const was of ['resize', 'focus']) addEventListener(was, raender);
+    document.addEventListener('visibilitychange', raender);
+  });
   return {
     art: 'app',
     dateien: true,
