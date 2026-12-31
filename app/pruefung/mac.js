@@ -78,6 +78,8 @@
       await melde('✓ Pause hält die Zeit an');
       const ausfall = async (n) => { await taste('g'); await klick(n); await klick('Schließen'); };
       await ausfall('Pulsgurt ausfallen');
+      // Der Knopf gibt 15 s vor, bei Tempo 5 also 3 s. So lange stockt ein Simulator auf GitHub auch mal, darum hier länger.
+      await ruf('aufruf', { eingabe: '{"art":"demo_ausfall","geraet":"demo:puls","sekunden":60}' });
       await bis(/Demo-Pulsgurt getrennt, wird neu verbunden.*–\s*bpm/, 'Pulsausfall');
       await bis(/\d\s*bpm/, 'Puls wieder da');
       await melde('✓ Pulsgurt fällt aus, Fahrt läuft weiter, Wert kommt zurück');
