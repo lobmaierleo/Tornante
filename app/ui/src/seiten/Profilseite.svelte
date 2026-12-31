@@ -99,4 +99,14 @@
   .ueber a { color: inherit; }
   @media (max-width: 900px) { .spalten { grid-template-columns: 1fr; } }
   @media (max-width: 560px) { section { padding-inline: 16px; } td { font-size: 16px; } td i { margin-right: 8px; } td .feld { width: 76px; } }
+  @media (max-height: 500px) and (min-width: 640px) {
+    .spalten { grid-template-columns: 1fr 1.15fr; gap: 12px; margin-top: 12px; }
+    section { padding: 16px 16px 8px; }
+    h2 { font-size: 20px; margin: 20px 0 10px; }
+    label, fieldset { margin-bottom: 12px; }
+    td { font-size: 16px; height: 50px; padding: 3px 0; }
+    td i { height: 28px; margin-right: 8px; }
+    td .feld { width: 64px; min-height: 44px; padding: 0 10px; }
+    td:last-child { white-space: nowrap; }
+  }
 </style>

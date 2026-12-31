@@ -7,6 +7,14 @@
   <!-- Ohne das friert iOS die App hinter anderen ein, und der Trainer bliebe auf seiner Last stehen. -->
   <key>UIBackgroundModes</key>
   <array><string>bluetooth-central</string></array>
+  <!-- Nur quer, wie auf dem Rechner. Auf dem iPad nimmt Apple das nur zusammen mit UIRequiresFullScreen an. Mit Xcode 27 wirkt
+       der Schlüssel nicht mehr so (TN3192), dann kann ein Fenster auf dem iPad auch schmal werden. Die Oberfläche kann das. -->
+  <key>UISupportedInterfaceOrientations</key>
+  <array><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+  <key>UISupportedInterfaceOrientations~ipad</key>
+  <array><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+  <key>UIRequiresFullScreen</key>
+  <true/>
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
 </dict>

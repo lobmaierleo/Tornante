@@ -50,7 +50,7 @@ If the page stays empty or Tornante reports an outdated browser component, updat
 The TV or stick needs Bluetooth. Move the `.apk` to the TV with a file transfer app such as “Send files to TV” and open it there with a file manager. Allow the installation of unknown apps. You control Tornante with the remote.
 
 ## iPhone and iPad
-You need iOS 16 or later, a Mac or Windows PC and an Apple account. A free one is enough. Tornante is not in the App Store.
+On iPhone and iPad, Tornante only runs in landscape. You need iOS 16 or later, a Mac or Windows PC and an Apple account. A free one is enough. Tornante is not in the App Store.
 
 1. Install [Sideloadly](https://sideloadly.io) on the computer and connect the iPhone by cable.
 2. Drag the `.ipa` into Sideloadly, sign in with your Apple account and start the installation.

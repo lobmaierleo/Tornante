@@ -46,13 +46,28 @@ dialog::backdrop{background:#0a1210a6}
 dialog h2{font-size:32px;font-weight:650;font-stretch:108%;letter-spacing:-.025em;margin-bottom:10px}
 dialog p{font-size:18px;line-height:1.5}
 .warnung{color:var(--rot)}
-@media(max-width:1080px){
+@media(max-width:999px){
 :root{--rand:24px;--rand-oben:24px;--rand-unten:24px}
 .seite{height:auto;min-height:100dvh;gap:28px}
 h1{font-size:clamp(38px,8vw,62px)}
 button,.btn{padding:0 18px}
 .zeile{flex-wrap:wrap}
 .rund{padding:0}
+}
+/* Handy quer: wenig Höhe, darum alles flacher. Dieselbe Grenze steht in den Seiten. */
+@media(max-height:500px) and (min-width:640px){
+:root{--rand:20px;--rand-oben:12px;--rand-unten:12px}
+.seite{height:auto;min-height:100dvh;gap:12px}
+h1{font-size:34px}
+button,.btn{min-height:48px;padding:0 16px;font-size:17px}
+.rund{padding:0}
+.haupt{min-height:54px;padding:0 28px;font-size:19px}
+.unter{font-size:18px;margin-top:4px}
+.reihe{min-height:60px;padding-block:6px}
+.feld{min-height:48px}
+dialog{padding:18px 24px;width:min(680px,calc(100vw - 32px - var(--r-links) - var(--r-rechts)));max-height:calc(100dvh - 20px - var(--r-unten))}
+dialog h2{font-size:26px;margin-bottom:6px}
+dialog p{font-size:17px}
 }
 @media(prefers-reduced-motion:no-preference){.platte,.reihe,button{transition:background-color .15s}dialog[open]{animation:auf .18s ease-out}@keyframes auf{from{opacity:0;transform:translateY(12px)}}}
 @media(prefers-contrast:more){:root,:root[data-thema]{--linie:currentColor;--tinte2:var(--tinte);--karte:var(--voll)}}

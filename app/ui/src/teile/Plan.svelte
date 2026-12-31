@@ -233,5 +233,5 @@
   .zeit { position: absolute; top: 34px; transform: translateX(-100%); padding-right: 6px; border-right: 1px solid var(--linie); font-size: 14px; color: var(--tinte2); white-space: nowrap; }
   .zieht, .zieht .block { cursor: grabbing; }
   .geist { position: fixed; z-index: 10; transform: translate(-50%, -130%); padding: 10px 18px; font-weight: 500; pointer-events: none; }
-  @media (max-width: 620px) { .palette { flex-wrap: nowrap; overflow-x: auto; margin-inline: -24px; padding: 4px 24px 14px; } .palette button { flex: none; } }
+  @media (max-width: 620px), (max-height: 500px) and (min-width: 640px) { .palette { flex-wrap: nowrap; overflow-x: auto; margin-inline: -24px; padding: 4px 24px 14px; } .palette button { flex: none; } }
 </style>

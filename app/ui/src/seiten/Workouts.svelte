@@ -176,7 +176,8 @@
   section .platte { min-height: 68px; }
   .klein { margin: 6px 0 0 -24px; }
   .weg { margin-top: 28px; align-self: flex-start; }
-  @media (max-width: 1080px) {
+  @media (max-width: 1180px) { .reihe { grid-template-columns: 1fr 90px 64px; gap: 14px; padding-inline: 18px; } }
+  @media (max-width: 999px) {
     .teil { grid-template-columns: 1fr; }
     section { order: -1; }
     section .bild { flex: none; height: 180px; }
@@ -184,4 +185,29 @@
     .klein { margin-left: -18px; }
   }
   @media (max-width: 560px) { section { padding: 22px 18px; } .reihe { grid-template-columns: 1fr 70px; padding-inline: 18px; } .reihe :global(.profil) { display: none; } }
+  /* Auf dem iPad wie auf dem Handy: „Losfahren“ gleich unter dem Namen, sonst läge es unter dem Rand der Karte. */
+  @media (hover: none) and (min-width: 1000px) and (max-height: 1100px) { section > :is(h2, .unter) { order: -2; } section > .zeile:not(.klein) { order: -1; margin-top: 18px; } }
+  /* Handy quer: Liste und Workout nebeneinander. Die Liste scrollt mit der Seite, das Workout bleibt stehen. */
+  @media (max-height: 500px) and (min-width: 640px) {
+    .suche { flex: 1; flex-basis: 0; }
+    .filter { flex-wrap: nowrap; }
+    .filter .gruppen { flex-wrap: nowrap; overflow-x: auto; }
+    .gruppen button, .gruppen span { flex: none; }
+    input[type='search'], select { min-height: 48px; font-size: 17px; }
+    .teil { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px; align-items: start; }
+    .liste { overflow: hidden; }
+    .reihe { grid-template-columns: 1fr 64px; padding: 6px 14px; gap: 10px; }
+    .reihe :global(.profil) { display: none; }
+    .reihe .name { font-size: 17px; }
+    section { order: 0; position: sticky; top: 12px; max-height: calc(100dvh - 24px - var(--r-unten)); padding: 14px 18px; }
+    section .bild { height: 90px; margin: 12px 0 10px; }
+    section .platte { min-height: 54px; }
+    /* „Losfahren“ steht gleich unter dem Namen, sonst läge es unter dem Bildrand. */
+    section > :is(h2, .unter) { order: -2; }
+    section > .zeile:not(.klein) { order: -1; margin-top: 10px; gap: 6px; }
+    section .zeile button { padding: 0 11px; }
+    .schritte { font-size: 16px; margin-top: 8px; }
+    .marken { margin: 8px 0 10px; }
+    .leer { padding: 24px; }
+  }
 </style>

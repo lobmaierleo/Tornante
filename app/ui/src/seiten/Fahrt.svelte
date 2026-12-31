@@ -312,18 +312,29 @@
     .steuer .stand { min-width: 64px; }
     .steuer .pause { padding: 0 18px; }
   }
-  /* Handy quer: Zahlen und Bedienung zuerst, für den Plan ist kein Platz. */
-  @media (max-height: 460px) {
-    .plan, .mehrzeile, .hinweise:empty { display: none; }
+  /* Handy quer: Zahlen und Bedienung zuerst, der Plan nur als schmales Band. */
+  @media (max-height: 500px) and (min-width: 640px) {
+    :global(.seite:has(> .steuer)) { --rand-oben: 12px; --rand-unten: 12px; }
+    .plan :global(:is(.profil, .verlauf)) { height: clamp(28px, 11dvh, 48px) !important; }
+    /* Braucht ein Hinweis oder der Player Platz, weicht das Band. */
+    :global(.seite:has(> .steuer):is(:has(.hinweise > *), :has(> .ecke)) .plan), .mehrzeile, .hinweise:not(:has(> *)) { display: none; }
     .kopf { font-size: 24px; }
-    .gross, .mitmusik .gross { font-size: 25dvh; }
+    .gross, .mitmusik .gross { font-size: 29dvh; }
+    .mitmusik .gross { font-size: 23dvh; }
+    .gross span { font-size: 32px; margin-left: 8px; }
     .zielzeile { font-size: 20px; margin-top: 8px; }
     .hinweise { min-height: 0; font-size: 17px; }
-    .haupt-wert b { font-size: 56px; }
-    .wert b { font-size: 32px; }
-    .wert.haupt-wert b { font-size: 56px; }
-    .wert span { font-size: 15px; margin-top: 4px; }
-    .steuer button { min-height: 50px; }
-    .gang { width: 96px; height: 84px; top: 0; font-size: 36px; }
+    .hinweise .text { font-size: 19px; }
+    .wert b { font-size: 34px; }
+    .wert.haupt-wert b { font-size: 58px; }
+    .wert span { font-size: 16px; margin-top: 3px; }
+    .steuer button { min-height: 50px; font-size: 17px; }
+    .steuer .stufe { width: 48px; padding: 0; font-size: 26px; }
+    .steuer .stand { min-width: 60px; font-size: 18px; }
+    .steuer .pause { padding: 0 24px; font-size: 19px; }
+    .gang { width: 104px; height: 88px; top: 0; font-size: 38px; }
+    .menue { max-height: calc(100dvh - 100px); overflow: auto; }
+    .menue button { min-height: 48px; }
   }
+  @media (max-height: 500px) and (min-width: 640px) and (max-width: 720px) { .steuer .stufe { width: 44px; } .steuer .stand { min-width: 54px; } .steuer button { padding: 0 10px; } .steuer .pause { padding: 0 16px; } }
 </style>

@@ -7,7 +7,9 @@ import { tmpdir } from 'node:os';
 const aus = process.argv[2] ?? 'ausgabe', wurzel = new URL('../ui/dist', import.meta.url).pathname.replaceAll('%20', ' ');
 mkdirSync(aus, { recursive: true });
 const CHROME = [process.env.CHROME, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/opt/pw-browsers/chromium'].find((p) => p && existsSync(p));
-const FORMATE = { 'handy-hoch': [390, 844], 'handy-klein': [360, 640], 'handy-quer': [844, 390], 'tablet-hoch': [768, 1024], 'tablet-quer': [1024, 768], fernseher: [1280, 720] };
+const FORMATE = { 'handy-hoch': [390, 844], 'handy-klein': [360, 640], 'handy-quer': [844, 390], 'tablet-hoch': [768, 1024], 'tablet-quer': [1024, 768], fernseher: [1280, 720],
+  // iPhone und iPad gibt es nur quer. Die dritte Zahl ist der Platz für die Kamera links und rechts, die vierte der für den Balken unten.
+  'iphone-se': [667, 375, 0, 0], 'iphone': [844, 390, 47, 21], 'iphone-max': [956, 440, 62, 21], 'ipad-klein': [1080, 810, 0, 0], 'ipad-mini': [1133, 744, 0, 20], 'ipad': [1210, 834, 0, 20], 'ipad-gross': [1376, 1032, 0, 20] };
 const TYP = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', wasm: 'application/wasm', woff2: 'font/woff2' };
 const server = createServer((q, a) => {
   const pfad = new URL(q.url, 'http://x').pathname, datei = pfad === '/' ? '/index.html' : pfad;
@@ -24,7 +26,7 @@ await new Promise((r) => (zentrale.onopen = r));
 zentrale.onmessage = ({ data }) => { const m = JSON.parse(data); antworten.get(m.id)?.(m.result); };
 const frage = (method, params = {}) => new Promise((ok) => { const id = antworten.size + 1; antworten.set(id, ok); zentrale.send(JSON.stringify({ id, method, params })); });
 
-async function seite(name, breite, hoehe) {
+async function seite(name, breite, hoehe, seitlich = 0, unten = 0) {
   const tv = name === 'fernseher';
   const { browserContextId } = await frage('Target.createBrowserContext');
   const { targetId } = await frage('Target.createTarget', { url: 'about:blank', browserContextId, width: breite, height: hoehe });
@@ -46,6 +48,7 @@ async function seite(name, breite, hoehe) {
   };
   await cdp('Page.enable'); await cdp('Runtime.enable');
   await cdp('Emulation.setDeviceMetricsOverride', { width: breite, height: hoehe, deviceScaleFactor: 1, mobile: !tv });
+  if (seitlich || unten) await cdp('Emulation.setSafeAreaInsetsOverride', { insets: { left: seitlich, right: seitlich, bottom: unten } });
   if (!tv) await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
   await cdp('Page.navigate', { url: `http://localhost:${server.address().port}/?demo&tempo=10${tv ? '&tv' : ''}` });
   await bis(text(/Losfahren/), 'Start');

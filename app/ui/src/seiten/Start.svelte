@@ -16,7 +16,7 @@
 
 <main class={{ leer: !w }}>
   {#if w}
-    <h1 style:font-size={titelgroesse(w.name, '100vw - 96px', 40, 104)}>{fest(w.name)}</h1>
+    <h1 style:--gross={titelgroesse(w.name, '100vw - 96px', 40, 104)}>{fest(w.name)}</h1>
     <p class="unter">{minuten(w.dauer_s)} min, {w.steigung && !w.intervall_w ? t('Steigung {wert}', { wert: spanne(w.steigung) }) : w.intervall_w ? t('{watt} W in den Intervallen', { watt: w.intervall_w }) : t('Ø {watt} W', { watt: w.mittel_w })}</p>
   {:else}
     <h1>{t('Noch kein Workout')}</h1>
@@ -61,15 +61,27 @@
   main { width: 100%; padding-top: 20px; }
   /* Ohne Balkenbild bleibt der Text oben im Himmel statt im Wald. */
   .leer { margin-bottom: auto; padding-top: 48px; }
-  h1 { overflow-wrap: anywhere; text-wrap: balance; }
+  h1 { font-size: var(--gross, 62px); overflow-wrap: anywhere; text-wrap: balance; }
   .unter { font-size: 25px; margin: 18px 0 32px; }
   main .platte, main .leise { min-height: 68px; font-size: 21px; }
   main .leise { color: var(--tinte); }
   .bild { flex: 0 1 240px; min-height: 130px; }
   .tipp { margin-top: 18px; font-size: 18px; color: var(--tinte2); }
   .link { min-height: 44px; padding: 0 8px; font-size: 18px; text-decoration: underline; text-underline-offset: 5px; }
-  .leiste { gap: 4px 30px; font-size: 18px; }
+  .leiste { flex-wrap: wrap; gap: 4px 30px; font-size: 18px; }
   .leiste .zeile { gap: 8px; }
   .leiste button { min-height: 44px; padding: 0; margin-left: auto; }
-  @media (max-width: 1080px) { .bild { flex: none; height: 200px; } }
+  @media (max-width: 999px) { .bild { flex: none; height: 200px; } }
+  /* Handy quer: Alles steht ohne Scrollen da, das Balkenbild nimmt den Rest. */
+  @media (max-height: 500px) and (min-width: 640px) {
+    main { padding-top: 0; }
+    h1 { font-size: min(var(--gross), 48px); }
+    .unter { font-size: 19px; margin: 6px 0 12px; }
+    main .platte, main .leise { min-height: 54px; font-size: 18px; }
+    .bild { flex: 1 1 48px; min-height: 48px; height: auto; max-height: 130px; }
+    .tipp { margin-top: 2px; font-size: 16px; }
+    .tipp .link { font-size: 16px; }
+    .leiste { gap: 2px 18px; font-size: 16px; }
+    .leiste button { font-size: 17px; }
+  }
 </style>

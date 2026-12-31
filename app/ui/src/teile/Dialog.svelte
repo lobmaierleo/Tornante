@@ -14,5 +14,5 @@
 </dialog>
 <style>
   .kopf { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
-  .kopf button { margin: -8px -12px 0 0; }
+  .kopf button { flex: none; margin: -8px -12px 0 0; }
 </style>

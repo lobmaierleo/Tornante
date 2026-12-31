@@ -26,7 +26,7 @@
 
 {#if d}
   {const w = $derived(d.werte)}
-  <header><h1 style:font-size={titelgroesse(d.einheit.name, '100vw - 96px', 34, 76)}>{fest(d.einheit.name)}</h1><p class="unter"><Symbol name="haken" class="haken" /> {tag(d.einheit)}, {minuten(w.dauer_s)} min, {t('gespeichert')}{d.einheit.demo ? `, ${t('Demo')}` : ''}</p></header>
+  <header><h1 style:--gross={titelgroesse(d.einheit.name, '100vw - 96px', 34, 76)}>{fest(d.einheit.name)}</h1><p class="unter"><Symbol name="haken" class="haken" /> {tag(d.einheit)}, {minuten(w.dauer_s)} min, {t('gespeichert')}{d.einheit.demo ? `, ${t('Demo')}` : ''}</p></header>
   <div class="zeile werte">
     <div class="wert"><b>{uhr(w.dauer_s)}</b><span>{t('Dauer')}</span></div>
     <div class="wert"><b>{ganz(w.leistung)} W</b><span>{t('Ø Leistung')}</span></div>
@@ -64,7 +64,7 @@
 {/if}
 
 <style>
-  h1 { overflow-wrap: anywhere; text-wrap: balance; }
+  h1 { font-size: var(--gross); overflow-wrap: anywhere; text-wrap: balance; }
   .werte { gap: 20px clamp(28px, 5.5vw, 80px); }
   .wert b { font-size: 50px; margin-bottom: 8px; }
   .wert span { font-size: 18px; }
@@ -82,5 +82,16 @@
   th:first-child, td:first-child { text-align: left; }
   td { padding: 6px 0; border-top: 1px solid var(--linie); }
   .klein { font-size: 16px; padding-bottom: 14px; }
-  @media (max-width: 1080px) { .mehr { grid-template-columns: 1fr; } .wert b { font-size: 38px; } .bild, details { padding-inline: 16px; } }
+  @media (max-width: 999px) { .mehr { grid-template-columns: 1fr; } .wert b { font-size: 38px; } .bild, details { padding-inline: 16px; } }
+  /* Handy quer: „Fertig“ bleibt erreichbar, ohne an der Kurve vorbeizuscrollen. */
+  @media (max-height: 500px) and (min-width: 640px) {
+    h1 { font-size: min(var(--gross), 38px); }
+    .werte { gap: 10px 36px; }
+    .wert b { font-size: 32px; margin-bottom: 2px; }
+    .wert span { font-size: 16px; }
+    .bild { padding-block: 8px 12px; }
+    .bild :global(svg[role=img]) { max-height: calc(100dvh - 240px); }
+    .fuss { position: sticky; bottom: calc(8px + var(--r-unten)); z-index: 1; padding: 6px; border-radius: 14px; background: var(--voll); }
+    .fuss .platte { min-height: 54px; }
+  }
 </style>

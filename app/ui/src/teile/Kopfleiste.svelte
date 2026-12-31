@@ -25,4 +25,5 @@
   .rechts { display: flex; gap: 14px; }
   .rund { width: 48px; }
   @media (max-width: 560px) { nav { gap: clamp(8px, 3vw, 16px); } button { font-size: clamp(13px, 3.9vw, 17px); } .rechts { gap: 4px; } .rund { width: 44px; } }
+  @media (max-height: 500px) and (min-width: 640px) { .kopfleiste { margin: -4px 0; } button { min-height: 44px; font-size: 18px; } }
 </style>

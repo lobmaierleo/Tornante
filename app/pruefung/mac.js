@@ -23,6 +23,12 @@
   addEventListener('unhandledrejection', (e) => fehler.push(String(e.reason)));
   try {
     await bis(/Losfahren/, 'Start');
+    // iPhone und iPad gibt es nur quer. Der Simulator dreht beim Start erst, darum bis zu 10 s.
+    if (/iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) {
+      for (let i = 0; i < 50 && innerWidth <= innerHeight; i++) await schlafe(200);
+      if (innerWidth <= innerHeight) throw new Error(`Hochformat: ${innerWidth} × ${innerHeight}`);
+      await melde(`✓ Querformat ${innerWidth} × ${innerHeight}`);
+    }
     if (/„.*“ wurde nach 1:\d\d unterbrochen/.test(text()) && (await ruf('aufruf', { eingabe: '{"art":"bibliothek","suche":"alt importiert"}' }).then((r) => JSON.parse(r).antwort.length))) {
       // Speicher aus Version 1 (mac.sh legt ihn an). Suche und Verbindung zu echten Geräten bleiben aus.
       await klick('Speichern');
