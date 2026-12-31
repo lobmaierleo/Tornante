@@ -25,10 +25,18 @@ jobs:
           zip="Tornante-${GITHUB_REF_NAME#v}-mac.zip"
           ditto -c -k --keepParent "$app" "$zip"
           shasum -a 256 "$zip" | tee "$zip.sha256"
-          gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --title "Tornante ${GITHUB_REF_NAME#v}" --notes-file .github/release.md
+          # Beginnt der Text mit „**Test version“, bleibt die vorige Version auf GitHub „Latest“. Zum Freigeben dort „Set as latest release“ wählen.
+          if head -1 .github/release.md | grep -q '^\*\*Test version'; then art=(--prerelease --title "Tornante ${GITHUB_REF_NAME#v} (test version)"); else art=(--title "Tornante ${GITHUB_REF_NAME#v}"); fi
+          gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" "${art[@]}" --notes-file .github/release.md
   linux:
     needs: mac
-    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rechner: ubuntu-22.04, art: linux }
+          - { rechner: ubuntu-22.04-arm, art: linux-arm64 }
+    runs-on: ${{ matrix.rechner }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -39,17 +47,45 @@ jobs:
         working-directory: app/ui
       - run: ../ui/node_modules/.bin/tauri build
         working-directory: app/mac
-      - run: node tv/baue.mjs && npx -y -p @webos-tools/cli@3.2.6 ares-package --no-minify -o target/tv target/tv/lg
+      - if: matrix.art == 'linux'
+        name: LG and Samsung
+        run: |
+          node tv/baue.mjs && npx -y -p @webos-tools/cli@3.2.6 ares-package --no-minify -o target/tv target/tv/lg
+          cp target/tv/*.ipk "../Tornante-${GITHUB_REF_NAME#v}-lg.ipk"
+          (cd target/tv/samsung && zip -qr "../../../../Tornante-${GITHUB_REF_NAME#v}-samsung.wgt" .)
         working-directory: app
       - name: Publish
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           name="Tornante-${GITHUB_REF_NAME#v}"
-          cp app/target/release/bundle/deb/*.deb "$name-linux.deb"
-          cp app/target/release/bundle/rpm/*.rpm "$name-linux.rpm"
-          cp app/target/tv/*.ipk "$name-lg.ipk"
+          cp app/target/release/bundle/deb/*.deb "$name-${{ matrix.art }}.deb"
+          cp app/target/release/bundle/rpm/*.rpm "$name-${{ matrix.art }}.rpm"
           for d in "$name"-*; do sha256sum "$d" | tee "$d.sha256"; done
           gh release upload "$GITHUB_REF_NAME" "$name"-*
+  apple:
+    needs: mac
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix: { art: [ios, appletv] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown,aarch64-apple-ios,aarch64-apple-tvos && rustup default stable
+      - run: npm ci && npm run build
+        working-directory: app/ui
+      - if: matrix.art == 'ios'
+        run: ../ui/node_modules/.bin/tauri ios init --ci
+        working-directory: app/mac
+      - run: app/apple.sh ${{ matrix.art }} aus
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          ipa="Tornante-${GITHUB_REF_NAME#v}-${{ matrix.art }}.ipa"
+          cp aus/*.ipa "$ipa"
+          shasum -a 256 "$ipa" | tee "$ipa.sha256"
+          gh release upload "$GITHUB_REF_NAME" "$ipa" "$ipa.sha256"
   android:
     needs: mac
     runs-on: ubuntu-latest

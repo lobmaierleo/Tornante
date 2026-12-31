@@ -5,7 +5,7 @@
 # Tornante
 
 A free, open source indoor cycling app for smart trainers.<br>
-Runs on macOS and Windows. Linux, phones, tablets and TVs are in preparation. No account needed.
+Runs on macOS and Windows. A test version runs on Linux, phones, tablets and TVs. No account needed.
 
 [Download](https://github.com/lobmaierleo/Tornante/releases/latest) · [Deutsch](README.de.md)
 
@@ -31,21 +31,11 @@ The interface is available in English, German, French, Italian and Spanish. It f
 - **Mac (macOS 13 or later):** unzip the [download](https://github.com/lobmaierleo/Tornante/releases/latest) and move Tornante to Applications. It is not notarized by Apple; allow the first start under System Settings → Privacy & Security → "Open Anyway".
 - **Windows:** run the [installer](https://github.com/lobmaierleo/Tornante/releases/latest). It is not signed, so Windows shows a warning first.
 
-### In preparation
+### Test version for more devices
 
-These versions are built and tested automatically with simulated trainers. **None of them has been tried with a real trainer yet.** [CONTRIBUTING.md](CONTRIBUTING.md#phones-tablets-and-tvs) explains how to build and install them.
+Linux, Raspberry Pi, Android, iPhone, iPad, Apple TV and TVs from LG and Samsung come as a test version. It is built and checked automatically with simulated trainers. **None of these has been tried with a real trainer yet.**
 
-| Device | What to know |
-|---|---|
-| Linux | packages for Debian, Ubuntu and Fedora |
-| Android phones and tablets | Android 7 or later with an up-to-date “Android System WebView”; not in the Play Store |
-| Android TV, Google TV | works with the remote |
-| iPhone, iPad | needs Xcode and an Apple account; not in the App Store |
-| Apple TV | own interface; workouts and rides move through your phone; needs Xcode and an Apple account |
-| LG TVs from webOS 24 (2024) | needs LG's developer mode; no file import or export |
-| Samsung TVs from Tizen 8 (2024) | only on models that open Bluetooth to apps; needs Samsung's developer tools; no file import or export |
-
-Other TVs: connect a computer by HDMI, or mirror your phone.
+**[How to get the test version on your device](docs/test-version.md)**
 
 Close other training apps before you connect; most trainers accept only one connection.
 
@@ -60,7 +50,7 @@ Close other training apps before you connect; most trainers accept only one conn
 | [OpenBikeControl](https://github.com/OpenBikeControl/openbikecontrol-protocol) buttons | shifting | not yet |
 | CORE | core and skin temperature | not yet |
 
-ANT+ is not supported. The real-hardware tests were done with the Mac app. The Windows app and all versions in preparation have only been tested with simulated devices.
+ANT+ is not supported. The real-hardware tests were done with the Mac app. The Windows app and the test versions have only been tested with simulated devices.
 
 The left half of the two-part Click locks itself unless Zwift unlocks it from time to time. Tornante does not bypass this; the right half then takes over the main functions.
 

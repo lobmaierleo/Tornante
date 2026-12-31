@@ -37,11 +37,13 @@ Add `?demo&tempo=20` to the address to ride with simulated devices at 20× speed
 
 ### Phones, tablets and TVs
 
+To install a finished test version, see [docs/test-version.md](docs/test-version.md). This section is about building it yourself.
+
 Everything below runs in `app/`, after `npm --prefix ui ci && npm --prefix ui run build`. None of it has been tried with a real trainer yet; reports are welcome.
 
 - **Linux:** the desktop build above needs `libwebkit2gtk-4.1-dev`, `libdbus-1-dev` and `librsvg2-dev`. It makes a `.deb` and an `.rpm`.
 - **Android and Android TV:** Android SDK, NDK and Java 21, then in `mac/`: `../ui/node_modules/.bin/tauri android build --apk`. Without `TORNANTE_SCHLUESSEL` (path to a keystore with the alias `tornante`) and `TORNANTE_KENNWORT` it is signed with a debug key. An update only installs over an app signed with the same key. Releases include Android only if the repository secrets `ANDROID_SCHLUESSEL` (that keystore, base64) and `ANDROID_KENNWORT` are set.
-- **iPhone and iPad:** a Mac with Xcode, then in `mac/`: `../ui/node_modules/.bin/tauri ios init` and `tauri ios dev --open`. Choose your team in Xcode and run it on your device. With a free Apple account the app stops working after 7 days and has to be installed again.
+- **iPhone and iPad:** a Mac with Xcode, then in `mac/`: `../ui/node_modules/.bin/tauri ios init` and `tauri ios dev --open`. Choose your team in Xcode and run it on your device. `./apple.sh ios <folder>` makes the unsigned `.ipa` from the releases, `./apple.sh appletv <folder>` the one for Apple TV. With a free Apple account the app stops working after 7 days and has to be installed again.
 - **Apple TV:** `rustup target add aarch64-apple-tvos aarch64-apple-tvos-sim`, open `appletv/Tornante.xcodeproj` in Xcode, choose your team and run it.
 - **LG, webOS 24 or later:** `node tv/baue.mjs`, then with LG's tools (`npm i -g @webos-tools/cli`) `ares-package --no-minify target/tv/lg` and `ares-install --device <tv> <file>.ipk`. The TV needs LG's Developer Mode app and a free LG developer account. When the developer session runs out, the TV removes the app, so extend it in time.
 - **Samsung, Tizen 8 or later:** `node tv/baue.mjs`, then package and sign `target/tv/samsung` with a Samsung certificate in Tizen Studio and install it from there. Samsung lists Bluetooth for apps as optional, so it depends on the model.
