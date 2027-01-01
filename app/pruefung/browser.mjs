@@ -45,8 +45,8 @@ async function oeffne() {
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: `${aus}/fit` });
 }
-const cdp = (method, params = {}) => new Promise((r, f) => {
-  const frist = setTimeout(() => f(new Error(`${method} antwortet nicht: ${JSON.stringify(params).slice(0, 200)}`)), 20_000);
+const cdp = (method, params = {}, ms = 20_000) => new Promise((r, f) => {
+  const frist = setTimeout(() => f(new Error(`${method} antwortet nicht: ${JSON.stringify(params).slice(0, 200)}`)), ms);
   offen.set(++nr, (m) => { clearTimeout(frist); r(m); });
   ws.send(JSON.stringify({ id: nr, method, params }));
 });
@@ -76,7 +76,7 @@ async function taste(key, modifiers = 0) {
   await schlafe(80);
 }
 async function bild(name) {
-  const r = await cdp('Page.captureScreenshot', { format: 'png' });
+  const r = await cdp('Page.captureScreenshot', { format: 'png' }, 60_000); // das erste Bild dauert auf frisch gestarteten Rechnern lange
   writeFileSync(`${aus}/${name}.png`, Buffer.from(r.result.data, 'base64'));
 }
 async function hellUndDunkel(name) {
@@ -92,7 +92,7 @@ const ok = (t) => console.log(`✓ ${t}`);
 try {
   await oeffne();
   // Erster Start: keine Workouts, keine Gruppen
-  await bis(/Noch kein Workout.*Workout bauen.*Frei fahren/, 'Leerer Start');
+  await bis(/Willkommen.*Trainer verbinden.*Workout bauen.*Frei fahren/, 'Leerer Start');
   await hellUndDunkel('start-leer');
   await taste('Enter');
   await taste('2');
@@ -257,20 +257,11 @@ try {
     if (unten > height || plan > oben) throw new Error(`Bedienung bei ${width} × ${height}: Leiste ab ${oben}, Pause bis ${unten}, Plan bis ${plan}`);
   }
   ok('Pause in jedem Fenster erreichbar');
-  // Ruhige Leiste: Nach 6 s bleibt nur Pause, eine Bewegung holt alles zurück, unter der Maus verschwindet nichts.
-  const maus = (x, y) => cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
-  const ruhig = () => js("!!document.querySelector('.ruhig')");
-  const deckt = () => js("[...document.querySelectorAll('.steuer .weicht')].map(e=>getComputedStyle(e).opacity).join()+' '+getComputedStyle(document.querySelector('.pause')).opacity");
-  await maus(700, 300); await schlafe(7600);
-  if (!await ruhig() || await deckt() !== '0,0 1') throw new Error(`Leiste wird nicht ruhig: ${await deckt()}`);
-  await bild('fahrt-ruhig');
-  await maus(720, 310); await schlafe(500);
-  if (await ruhig() || await deckt() !== '1,1 1') throw new Error(`Leiste kommt nicht zurück: ${await deckt()}`);
-  const [mx, my] = await js("(()=>{const r=document.querySelector('.rechts button').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
-  await maus(mx, my); await schlafe(6500);
-  if (await ruhig()) throw new Error('Knopf verschwindet unter der Maus');
-  await maus(700, 300);
-  ok('Ruhige Leiste: nur Pause bleibt, Bewegung holt alles zurück');
+  // Auch wenn lange nichts passiert, bleiben alle Knöpfe und der Mauszeiger sichtbar.
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 700, y: 300 }); await schlafe(7600);
+  const blass = await js("[...document.querySelectorAll('.steuer button, .mehrzeile button')].filter(e=>{for(let x=e;x;x=x.parentElement){const s=getComputedStyle(x);if(+s.opacity<1||s.visibility==='hidden'||s.cursor==='none')return true}}).map(e=>e.textContent.trim()).join()");
+  if (blass) throw new Error(`Knöpfe beim Fahren ausgeblendet: ${blass}`);
+  ok('Alle Knöpfe bleiben beim Fahren sichtbar');
   await taste(' ');
   await bis(/Pausiert/, 'Pause');
   const zeit = async () => (await text()).match(/([\d:]+) Fahrzeit/)[1];
@@ -401,6 +392,12 @@ try {
   for (let i = 0; i < 30 && !(await lage()).startsWith('true'); i++) await schlafe(100);
   if (!lageVorher.startsWith('false') || await lage() !== lageVorher.replace('false', 'true')) throw new Error(`Musiktasten: ${await lage()}, vorher ${lageVorher}`);
   await hellUndDunkel('musik-click');
+  const laut = () => js("document.querySelector('.musik .pegel i').style.height");
+  const lautVorher = parseInt(await laut());
+  await taste('g'); await klick('Click: ↑'); await klick('Schließen'); await schlafe(300);
+  if (parseInt(await laut()) !== lautVorher + 10) throw new Error(`↑ macht nicht lauter: ${await laut()} statt ${lautVorher + 10} %`);
+  await taste('g'); await klick('Click: ↓'); await klick('Schließen'); await schlafe(300);
+  if (parseInt(await laut()) !== lautVorher) throw new Error(`↓ macht nicht leiser: ${await laut()} statt ${lautVorher} %`);
   await taste('g'); await klick('Click: Z'); await klick('Click: Z'); await klick('Schließen');
   await bis(/Rückenwind/, 'Zweimal Z spielt den vorigen Titel');
   for (const [width, height] of [[1360, 612], [1024, 700], [720, 612], [375, 812], [1440, 900]]) {

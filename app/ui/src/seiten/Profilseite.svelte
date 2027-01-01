@@ -66,7 +66,7 @@
     </section>
   </div>
   <div class="zeile unten"><button class="platte" onclick={() => (z.geraeteOffen = true)}>{t('Geräte und Quellen')}</button>{#if z.a!.geraete.some((g) => g.click)}<button class="platte" onclick={() => (z.anleitung = true)}>{t('Anleitung zum Zwift Click')}</button>{/if}</div>
-  <p class="ueber">Tornante {__VERSION__}, {t('freie Software unter der AGPL-3.0')}.
+  <p class="ueber markierbar">Tornante {__VERSION__}{#if __TESTVERSION__}{' '}({t('Testversion')}){/if}, {t('freie Software unter der AGPL-3.0')}.
     {#if plattform.art === 'browser'}<a href="https://github.com/lobmaierleo/Tornante" target="_blank" rel="noreferrer">{t('Quellcode')}</a>, <a href="./lizenzen.txt" target="_blank">{t('Lizenzen')}</a>{:else}{t('Quellcode')}: github.com/lobmaierleo/Tornante{/if}</p>
 </main>
 
@@ -95,8 +95,18 @@
   kbd { font: 600 16px var(--schrift); background: var(--platte); border-radius: 7px; padding: 6px 11px; display: inline-block; line-height: 1.2; }
   dd { color: var(--tinte2); }
   .unten { margin: 20px 0; }
-  .ueber { font-size: 16px; color: var(--tinte2); user-select: text; }
-  .ueber a { color: inherit; }
+  .ueber { font-size: 16px; color: var(--tinte2); }
+  .ueber a { color: inherit; display: inline-block; padding: 12px 2px; }
   @media (max-width: 900px) { .spalten { grid-template-columns: 1fr; } }
   @media (max-width: 560px) { section { padding-inline: 16px; } td { font-size: 16px; } td i { margin-right: 8px; } td .feld { width: 76px; } }
+  @media (max-height: 500px) and (min-width: 540px) {
+    .spalten { grid-template-columns: 1fr 1.15fr; gap: 12px; margin-top: 12px; }
+    section { padding: 16px 16px 8px; }
+    h2 { font-size: 20px; margin: 20px 0 10px; }
+    label, fieldset { margin-bottom: 12px; }
+    td { font-size: 16px; height: 50px; padding: 3px 0; }
+    td i { height: 28px; margin-right: 8px; }
+    td .feld { width: 64px; min-height: 44px; padding: 0 10px; }
+    td:last-child { white-space: nowrap; }
+  }
 </style>

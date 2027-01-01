@@ -25,7 +25,95 @@ jobs:
           zip="Tornante-${GITHUB_REF_NAME#v}-mac.zip"
           ditto -c -k --keepParent "$app" "$zip"
           shasum -a 256 "$zip" | tee "$zip.sha256"
-          gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" --title "Tornante ${GITHUB_REF_NAME#v}" --notes-file .github/release.md
+          # Beginnt der Text mit „**Test version“, bleibt die vorige Version auf GitHub „Latest“. Zum Freigeben dort „Set as latest release“ wählen.
+          if head -1 .github/release.md | grep -q '^\*\*Test version'; then art=(--prerelease --title "Tornante ${GITHUB_REF_NAME#v} (test version)"); else art=(--title "Tornante ${GITHUB_REF_NAME#v}"); fi
+          gh release create "$GITHUB_REF_NAME" "$zip" "$zip.sha256" "${art[@]}" --notes-file .github/release.md
+  linux:
+    needs: mac
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rechner: ubuntu-22.04, art: linux }
+          - { rechner: ubuntu-22.04-arm, art: linux-arm64 }
+    runs-on: ${{ matrix.rechner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libdbus-1-dev librsvg2-dev rpm
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - run: npm ci && npm run build
+        working-directory: app/ui
+      - run: ../ui/node_modules/.bin/tauri build
+        working-directory: app/mac
+      - if: matrix.art == 'linux'
+        name: LG and Samsung
+        run: |
+          node tv/baue.mjs && npx -y -p @webos-tools/cli@3.2.6 ares-package --no-minify -o target/tv target/tv/lg
+          cp target/tv/*.ipk "../Tornante-${GITHUB_REF_NAME#v}-lg.ipk"
+          (cd target/tv/samsung && zip -qr "../../../../Tornante-${GITHUB_REF_NAME#v}-samsung.wgt" .)
+        working-directory: app
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          name="Tornante-${GITHUB_REF_NAME#v}"
+          cp app/target/release/bundle/deb/*.deb "$name-${{ matrix.art }}.deb"
+          cp app/target/release/bundle/rpm/*.rpm "$name-${{ matrix.art }}.rpm"
+          for d in "$name"-*; do sha256sum "$d" | tee "$d.sha256"; done
+          gh release upload "$GITHUB_REF_NAME" "$name"-*
+  apple:
+    needs: mac
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix: { art: [ios, appletv] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown,aarch64-apple-ios,aarch64-apple-tvos && rustup default stable
+      - run: npm ci && npm run build
+        working-directory: app/ui
+      - if: matrix.art == 'ios'
+        run: app/ios.sh
+      - run: app/apple.sh ${{ matrix.art }} aus
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          ipa="Tornante-${GITHUB_REF_NAME#v}-${{ matrix.art }}.ipa"
+          cp aus/*.ipa "$ipa"
+          shasum -a 256 "$ipa" | tee "$ipa.sha256"
+          gh release upload "$GITHUB_REF_NAME" "$ipa" "$ipa.sha256"
+  android:
+    needs: mac
+    runs-on: ubuntu-latest
+    env: { SCHLUESSEL: "${{ secrets.ANDROID_SCHLUESSEL }}" }
+    steps:
+      # Mit einem Prüfschlüssel ließe sich die App später nie aktualisieren, dann lieber keine.
+      - if: env.SCHLUESSEL == ''
+        run: echo "::warning::Ohne ANDROID_SCHLUESSEL keine Android-App"
+      - if: env.SCHLUESSEL != ''
+        uses: actions/checkout@v7
+      - if: env.SCHLUESSEL != ''
+        uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - if: env.SCHLUESSEL != ''
+        uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - if: env.SCHLUESSEL != ''
+        name: Build, sign and publish
+        env: { GH_TOKEN: "${{ github.token }}", TORNANTE_KENNWORT: "${{ secrets.ANDROID_KENNWORT }}" }
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown,aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android && rustup default stable
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME" TORNANTE_SCHLUESSEL="$RUNNER_TEMP/tornante.jks"
+          printf '%s' "$SCHLUESSEL" | base64 -d > "$TORNANTE_SCHLUESSEL"
+          (cd app/ui && npm ci && npm run build)
+          (cd app/mac && ../ui/node_modules/.bin/tauri android build --apk --ci --target aarch64 armv7 x86_64)
+          apk="Tornante-${GITHUB_REF_NAME#v}-android.apk"
+          cp $(find app/mac/gen/android/app/build/outputs/apk -name '*release*.apk') "$apk"
+          sha256sum "$apk" | tee "$apk.sha256"
+          gh release upload "$GITHUB_REF_NAME" "$apk" "$apk.sha256"
   windows:
     needs: mac
     runs-on: windows-latest

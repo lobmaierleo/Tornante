@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.tornante" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/himmel</item>
+    </style>
+</resources>

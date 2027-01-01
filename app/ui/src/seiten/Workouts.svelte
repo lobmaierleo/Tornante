@@ -3,7 +3,7 @@
   import { entsperre } from '../toene';
   import type { Sammlung, Workout } from '../typen';
   import { t } from '../sprache.svelte';
-  import { exportiereZwo, melde, tu, z } from '../zustand.svelte';
+  import { exportiereZwo, melde, plattform, tu, z } from '../zustand.svelte';
   import Dialog from '../teile/Dialog.svelte';
   import Gruppendialog from '../teile/Gruppendialog.svelte';
   import Profil from '../teile/Profil.svelte';
@@ -70,12 +70,12 @@
 
 <svelte:window ondrop={(e) => { e.preventDefault(); void importiere(e.dataTransfer?.files ?? null); }} />
 
-<div class="zeile zwischen fest"><h1>{t('Workouts')}</h1><div class="zeile">{#if !leer}<button class="platte" onclick={() => bearbeite(null)}><Symbol name="plus" />{t('Neues Workout')}</button>{/if}<button class="platte" data-maus onclick={() => datei.click()}><Symbol name="import" />{t('ZWO importieren')}</button></div>
+<div class="zeile zwischen fest"><h1>{t('Workouts')}</h1><div class="zeile">{#if !leer}<button class="platte" onclick={() => bearbeite(null)}><Symbol name="plus" />{t('Neues Workout')}</button>{/if}{#if plattform.dateien}<button class="platte" data-maus onclick={() => datei.click()}><Symbol name="import" />{t('ZWO importieren')}</button>{/if}</div>
   <input bind:this={datei} type="file" accept=".zwo,.xml" multiple hidden onchange={() => importiere(datei.files)} /></div>
 {#if leer}
   <main class="karte leer">
     <h2>{t('Noch keine Workouts')}</h2>
-    <p class="unter">{t('Bau dir dein erstes selbst oder zieh eine ZWO-Datei in dieses Fenster.')}</p>
+    <p class="unter">{plattform.dateien ? t('Bau dir dein erstes selbst oder zieh eine ZWO-Datei in dieses Fenster.') : t('Bau dir hier dein erstes. Frei fahren geht immer.')}</p>
     <button class="haupt" onclick={() => bearbeite(null)}><Symbol name="plus" />{t('Workout bauen')}</button>
   </main>
 {:else}
@@ -112,7 +112,7 @@
       <div class="zeile"><button class="haupt" onclick={() => { entsperre(); void tu('losfahren', { workout: w.id }); }}><Symbol name="start" voll />{t('Losfahren')}</button>
         <button class="platte" onclick={() => bearbeite(w.id)}>{t('Ändern')}</button>
         <button class="platte" onclick={() => bearbeite(w.id, true)}>{t('Kopieren')}</button></div>
-      <div class="zeile klein"><button class="leise" onclick={() => exportiereZwo(w.id)}><Symbol name="export" />{t('Als ZWO exportieren')}</button>
+      <div class="zeile klein">{#if plattform.dateien}<button class="leise" onclick={() => exportiereZwo(w.id)}><Symbol name="export" />{t('Als ZWO exportieren')}</button>{/if}
         <button class="leise" onclick={() => (loeschen = w)}><Symbol name="muell" />{t('Löschen')}</button></div>
     {:else if liste && gruppe !== null && !suche && !dauer}
       <h2>{t('Hier ist noch nichts')}</h2>
@@ -176,7 +176,8 @@
   section .platte { min-height: 68px; }
   .klein { margin: 6px 0 0 -24px; }
   .weg { margin-top: 28px; align-self: flex-start; }
-  @media (max-width: 1080px) {
+  @media (max-width: 1180px) { .reihe { grid-template-columns: 1fr 90px 64px; gap: 14px; padding-inline: 18px; } }
+  @media (max-width: 999px) {
     .teil { grid-template-columns: 1fr; }
     section { order: -1; }
     section .bild { flex: none; height: 180px; }
@@ -184,4 +185,32 @@
     .klein { margin-left: -18px; }
   }
   @media (max-width: 560px) { section { padding: 22px 18px; } .reihe { grid-template-columns: 1fr 70px; padding-inline: 18px; } .reihe :global(.profil) { display: none; } }
+  /* Auf dem iPad wie auf dem Handy: „Losfahren“ gleich unter dem Namen, sonst läge es unter dem Rand der Karte. */
+  @media (hover: none) and (min-width: 1000px) and (max-height: 1100px) { section > :is(h2, .unter) { order: -2; } section > .zeile:not(.klein) { order: -1; margin-top: 18px; } }
+  /* Handy quer: Liste und Workout nebeneinander. Die Liste scrollt mit der Seite, das Workout bleibt stehen. */
+  @media (max-height: 500px) and (min-width: 540px) {
+    .suche { flex: 1 0 190px; }
+    .filter { flex-wrap: nowrap; }
+    .zeit { flex: none; }
+    .gruppen span { max-width: 130px; }
+    .filter .gruppen { flex-wrap: nowrap; overflow-x: auto; }
+    .gruppen button, .gruppen span { flex: none; }
+    input[type='search'], select { min-height: 48px; font-size: 17px; }
+    .teil { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px; align-items: start; }
+    .liste { overflow: hidden; }
+    .reihe { grid-template-columns: 1fr 64px; padding: 6px 14px; gap: 10px; }
+    .reihe :global(.profil) { display: none; }
+    .reihe .name { font-size: 17px; }
+    section { order: 0; position: sticky; top: 12px; max-height: calc(100dvh - 24px - var(--r-unten)); padding: 14px 18px; }
+    section .bild { height: 90px; margin: 12px 0 10px; }
+    section .platte { min-height: 54px; }
+    /* „Losfahren“ steht gleich unter dem Namen, sonst läge es unter dem Bildrand. */
+    section > :is(h2, .unter) { order: -2; }
+    section > .zeile:not(.klein) { order: -1; margin-top: 10px; gap: 6px; }
+    section .zeile button { padding: 0 11px; }
+    .schritte { font-size: 16px; margin-top: 8px; }
+    .marken { margin: 8px 0 10px; }
+    .leer { padding: 24px; }
+  }
+  @media (max-height: 500px) and (min-width: 540px) and (max-width: 700px) { .filter { flex-wrap: wrap; } .filter .gruppen { max-width: 100%; } }
 </style>

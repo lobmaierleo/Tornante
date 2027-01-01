@@ -5,7 +5,7 @@
 # Tornante
 
 A free, open source indoor cycling app for smart trainers.<br>
-Runs on macOS and Windows. No account needed.
+Runs on macOS and Windows. A test version runs on Linux, phones, tablets and TVs. No account needed.
 
 [Download](https://github.com/lobmaierleo/Tornante/releases/latest) · [Deutsch](README.de.md)
 
@@ -31,6 +31,12 @@ The interface is available in English, German, French, Italian and Spanish. It f
 - **Mac (macOS 13 or later):** unzip the [download](https://github.com/lobmaierleo/Tornante/releases/latest) and move Tornante to Applications. It is not notarized by Apple; allow the first start under System Settings → Privacy & Security → "Open Anyway".
 - **Windows:** run the [installer](https://github.com/lobmaierleo/Tornante/releases/latest). It is not signed, so Windows shows a warning first.
 
+### Test version for more devices
+
+Linux, Raspberry Pi, Android, iPhone, iPad, Apple TV and TVs from LG and Samsung come as a test version. It is built and checked automatically with simulated trainers. **None of these has been tried with a real trainer yet.**
+
+**[How to get the test version on your device](docs/test-version.md)**
+
 Close other training apps before you connect; most trainers accept only one connection.
 
 ## Devices
@@ -44,7 +50,7 @@ Close other training apps before you connect; most trainers accept only one conn
 | [OpenBikeControl](https://github.com/OpenBikeControl/openbikecontrol-protocol) buttons | shifting | not yet |
 | CORE | core and skin temperature | not yet |
 
-ANT+ is not supported. The real-hardware tests were done with the Mac app. The Windows app has only been tested with simulated devices.
+ANT+ is not supported. The real-hardware tests were done with the Mac app. The Windows app and the test versions have only been tested with simulated devices.
 
 The left half of the two-part Click locks itself unless Zwift unlocks it from time to time. Tornante does not bypass this; the right half then takes over the main functions.
 
@@ -52,10 +58,10 @@ The left half of the two-part Click locks itself unless Zwift unlocks it from ti
 
 ## Development
 
-A Rust core holds all the logic, with a Svelte interface and Tauri for the desktop apps. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build it. Code and docs are in German: [design decisions](docs/entscheidungen.md), [protocol sources](docs/quellen.md).
+A Rust core holds all the logic, with a Svelte interface and Tauri for the desktop, Android and iOS apps. Apple TV has its own SwiftUI interface. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build it. Code and docs are in German: [design decisions](docs/entscheidungen.md), [protocol sources](docs/quellen.md).
 
 ## License
 
 [AGPL-3.0](LICENSE)
 
-Tornante is an independent project, not affiliated with or endorsed by Zwift, Spotify, Garmin, Decathlon, Tacx, Wahoo or CORE. Names belong to their owners and only describe compatibility.
+Tornante is an independent project, not affiliated with or endorsed by Zwift, Spotify, Garmin, Decathlon, Tacx, Wahoo or CORE, Apple, Google, LG or Samsung. Names belong to their owners and only describe compatibility.

@@ -1,0 +1,32 @@
+{
+  "assets": [
+    {
+      "size": "1280x768",
+      "idiom": "tv",
+      "filename": "Symbol gross.imagestack",
+      "role": "primary-app-icon"
+    },
+    {
+      "size": "400x240",
+      "idiom": "tv",
+      "filename": "Symbol.imagestack",
+      "role": "primary-app-icon"
+    },
+    {
+      "size": "2320x720",
+      "idiom": "tv",
+      "filename": "Regal breit.imageset",
+      "role": "top-shelf-image-wide"
+    },
+    {
+      "size": "1920x720",
+      "idiom": "tv",
+      "filename": "Regal.imageset",
+      "role": "top-shelf-image"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

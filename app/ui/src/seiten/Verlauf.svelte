@@ -49,10 +49,16 @@
   .z { text-align: right; }
   .t { color: var(--tinte2); font-weight: 500; font-size: 19px; }
   .name { white-space: normal; overflow-wrap: break-word; font-size: 21px; }
-  @media (max-width: 1080px) {
+  @media (max-width: 999px) {
     .reihe { grid-template-columns: 1fr 70px 70px 80px; gap: 12px; padding: 12px 18px; }
     .t { grid-column: 1/-1; margin-bottom: -10px; font-size: 16px; }
     .reihe :global(:is(.profil, .umriss)) { display: none; }
   }
   @media (max-width: 560px) { .reihe { grid-template-columns: 1fr 44px 52px 60px; gap: 8px; font-size: 18px; } .z small { white-space: normal; } .name { font-size: 18px; } .woche { flex-wrap: wrap; gap: 2px 20px; } }
+  @media (max-height: 500px) and (min-width: 540px) {
+    .erste, .woche { margin-top: 10px; }
+    .reihe { grid-template-columns: 104px 1fr 56px 56px 64px; min-height: 60px; padding-block: 6px; font-size: 18px; }
+    .t { grid-column: auto; margin: 0; }
+    .name { font-size: 18px; }
+  }
 </style>

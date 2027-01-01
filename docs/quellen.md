@@ -9,6 +9,13 @@ Aus diesen Unterlagen stammt das Protokollwissen im Kern. Code anderer Trainings
 
 Offene Stelle: Der Widerstand wird als ein Byte in Zehntelstufen geschickt, wie es die Spezifikation beschreibt. Manche Trainer weichen davon ab. Das zeigt erst der Test mit dem echten Gerät.
 
+## Fernseher
+- **LG:** [BLE GATT, Anleitung](https://webostv.developer.lge.com/develop/guides/ble-gatt) und [Referenz](https://webostv.developer.lge.com/develop/references/ble-gatt), [Berechtigungen](https://webostv.developer.lge.com/develop/guides/acg-guide), [Zurück-Taste](https://webostv.developer.lge.com/develop/guides/back-button), [Bildschirmschoner](https://webostv.developer.lge.com/develop/guides/screensaver), [Chromium-Fassungen](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine).
+- **Samsung:** [Bluetooth in Tizen-Web-Apps](https://github.com/Samsung/tizen-docs/blob/master/docs/application/web/guides/connectivity/bluetooth.md), [Liste der Schnittstellen](https://developer.samsung.com/SmartTV/develop/api-references/tizen-web-device-api-references.html) (Bluetooth: „optional“), [Bildschirmschoner](https://developer.samsung.com/SmartTV/develop/guides/fundamentals/setting-screensaver.html).
+- **Android, WebView und Play-Dienste:** [Messungen in einem anderen Projekt](https://github.com/bats-lang/quire/issues/220), nur die Fehlerbeschreibung gelesen.
+
+Beides ist nur gegen einen Nachbau nach diesen Beschreibungen geprüft, nie an einem Fernseher.
+
 ## Geräte ohne Bluetooth-Normprofil (Version 1.1)
 - **CORE:** [Spezifikation des Herstellers, V2.2](https://github.com/CoreBodyTemp/CoreBodyTemp).
 - **Tacx FE-C über Bluetooth:** [pycycling](https://github.com/zacharyedwardbull/pycycling) (MIT) und [sensors-swift-trainers](https://github.com/WahooFitness/sensors-swift-trainers) (MIT). Ein Dokument von Tacx selbst war nicht abrufbar.

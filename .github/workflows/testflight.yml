@@ -1,0 +1,41 @@
+name: TestFlight
+# Lädt die App für iPhone und iPad zu TestFlight hoch, sobald sich app/mac/testflight.txt ändert, oder von Hand.
+# Ohne die Geheimnisse APPLE_API_ISSUER, APPLE_API_KEY und APPLE_API_P8 passiert nichts.
+on:
+  workflow_dispatch:
+  push: { paths: [app/mac/testflight.txt] }
+permissions: { contents: read }
+concurrency: testflight
+jobs:
+  ios:
+    name: iPhone and iPad to TestFlight
+    runs-on: macos-latest
+    env: { APPLE_API_ISSUER: "${{ secrets.APPLE_API_ISSUER }}", APPLE_API_KEY: "${{ secrets.APPLE_API_KEY }}" }
+    steps:
+      - if: env.APPLE_API_KEY == ''
+        run: echo "::warning::Ohne APPLE_API_KEY kein TestFlight"
+      - if: env.APPLE_API_KEY != ''
+        uses: actions/checkout@v7
+      - if: env.APPLE_API_KEY != ''
+        uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - if: env.APPLE_API_KEY != ''
+        name: Check the Apple account
+        env: { APPLE_API_P8: "${{ secrets.APPLE_API_P8 }}" }
+        run: |
+          mkdir -p ~/private_keys && printf '%s\n' "$APPLE_API_P8" > ~/private_keys/"AuthKey_$APPLE_API_KEY.p8"
+          export APPLE_API_KEY_PATH="$HOME/private_keys/AuthKey_$APPLE_API_KEY.p8"
+          team="$(node app/testflight.mjs)"
+          printf 'APPLE_API_KEY_PATH=%s\nAPPLE_DEVELOPMENT_TEAM=%s\n' "$APPLE_API_KEY_PATH" "$team" >> "$GITHUB_ENV"
+      - if: env.APPLE_API_KEY != ''
+        name: Build and sign
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown,aarch64-apple-ios && rustup default stable
+          (cd app/ui && npm ci && npm run build)
+          app/ios.sh
+          cd app/mac && ../ui/node_modules/.bin/tauri ios build --ci --target aarch64 --export-method app-store-connect --config '{"bundle":{"iOS":{"bundleVersion":"${{ github.run_number }}"}}}'
+      - if: env.APPLE_API_KEY != ''
+        name: Upload
+        run: xcrun altool --upload-app --type ios --file "$(find app/mac/gen/apple/build -name '*.ipa' | head -1)" --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER"
+      - if: always()
+        run: rm -f ~/private_keys/AuthKey_*.p8

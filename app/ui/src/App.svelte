@@ -3,10 +3,11 @@
   import { uhr } from './format';
   import { entsperre } from './toene';
   import { t } from './sprache.svelte';
-  import { melde, tu, z } from './zustand.svelte';
+  import { melde, tu, TV, z } from './zustand.svelte';
   import Dialog from './teile/Dialog.svelte';
   import Clickwahl from './teile/Clickwahl.svelte';
   import ClickAnleitung from './teile/ClickAnleitung.svelte';
+  import Fernbedienung from './teile/Fernbedienung.svelte';
   import Geraete from './teile/Geraete.svelte';
   import Kopfleiste from './teile/Kopfleiste.svelte';
   import Pass from './teile/Pass.svelte';
@@ -82,6 +83,7 @@
   {#if z.geraeteOffen}<Geraete />{/if}
   {#if z.anleitung}<ClickAnleitung />{/if}
   <Clickwahl />
+  {#if TV}<Fernbedienung />{/if}
   {#if z.a.meldung && !z.a.fahrt}
     <Dialog titel={t('Trainer prüfen')} zu={() => tu('meldung_gelesen')}>
       <p>{z.a.meldung} {t('Tritt vorsichtig an. Bleibt er schwer, zieh kurz seinen Netzstecker.')}</p>
@@ -106,10 +108,11 @@
 <div class={['toast', { oben: z.a?.fahrt }]} role="status">{#if z.toast}<p>{#if z.toast.fehler}<Symbol name="warnung" class="warnung" />{/if}{z.toast.text}</p>{/if}</div>
 
 <style>
-  .lang { height: auto; min-height: 100vh; gap: 26px; }
+  .lang { height: auto; min-height: 100dvh; gap: 26px; }
+  @media (max-height: 500px) and (min-width: 540px) { .lang { gap: 12px; } }
   .fehler { margin: auto; text-align: center; }
   .fehler .unter { justify-content: center; margin-bottom: 28px; }
-  .toast { position: fixed; top: 104px; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; z-index: 5; }
-  .toast.oben { top: 24px; }
+  .toast { position: fixed; top: calc(104px + var(--r-oben)); left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; z-index: 5; }
+  .toast.oben { top: calc(24px + var(--r-oben)); }
   .toast p { display: flex; gap: 10px; align-items: center; max-width: min(640px, 90vw); background: var(--voll); border: 1px solid var(--linie); border-radius: 10px; padding: 16px 24px; font-size: 18px; font-weight: 600; }
 </style>

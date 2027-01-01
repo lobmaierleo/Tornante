@@ -5,7 +5,7 @@
 # Tornante
 
 Eine kostenlose, quelloffene Trainings-App für Smarttrainer.<br>
-Läuft auf dem Mac und unter Windows. Ohne Konto.
+Läuft auf dem Mac und unter Windows. Eine Testversion läuft auf Linux, Handys, Tablets und Fernsehern. Ohne Konto.
 
 [Herunterladen](https://github.com/lobmaierleo/Tornante/releases/latest) · [English](README.md)
 
@@ -31,6 +31,12 @@ Die Oberfläche gibt es auf Deutsch, Englisch, Französisch, Italienisch und Spa
 - **Mac (ab macOS 13):** den [Download](https://github.com/lobmaierleo/Tornante/releases/latest) entpacken und Tornante in „Programme“ legen. Die App ist nicht von Apple beglaubigt; erlaube den ersten Start unter Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“.
 - **Windows:** den [Installer](https://github.com/lobmaierleo/Tornante/releases/latest) starten. Er ist nicht signiert, deshalb warnt Windows zuerst.
 
+### Testversion für weitere Geräte
+
+Für Linux, Raspberry Pi, Android, iPhone, iPad, Apple TV und Fernseher von LG und Samsung gibt es eine Testversion. Sie wird automatisch gebaut und mit simulierten Trainern geprüft. **Noch keine davon ist mit einem echten Trainer erprobt.**
+
+**[So bekommst du die Testversion auf dein Gerät](docs/testversion.md)**
+
 Schließ andere Trainings-Apps vor dem Verbinden; die meisten Trainer erlauben nur eine Verbindung.
 
 ## Geräte
@@ -44,7 +50,7 @@ Schließ andere Trainings-Apps vor dem Verbinden; die meisten Trainer erlauben n
 | Lenkertasten mit [OpenBikeControl](https://github.com/OpenBikeControl/openbikecontrol-protocol) | Schalten | noch nicht |
 | CORE | Kern- und Hauttemperatur | noch nicht |
 
-ANT+ wird nicht unterstützt. Erprobt wurde mit der Mac-App. Die Windows-App ist bisher nur mit simulierten Geräten getestet.
+ANT+ wird nicht unterstützt. Erprobt wurde mit der Mac-App. Die Windows-App und die Testversionen sind bisher nur mit simulierten Geräten getestet.
 
 Der linke Teil des zweiteiligen Click sperrt sich, wenn Zwift ihn nicht ab und zu freigibt. Tornante umgeht das nicht; der rechte Teil übernimmt dann die wichtigsten Funktionen.
 
@@ -52,10 +58,10 @@ Der linke Teil des zweiteiligen Click sperrt sich, wenn Zwift ihn nicht ab und z
 
 ## Entwicklung
 
-Ein Rust-Kern enthält die ganze Logik, dazu kommen eine Oberfläche in Svelte und Tauri für die Desktop-Apps. Wie du es baust, steht in [CONTRIBUTING.md](CONTRIBUTING.md). Hintergründe: [Entscheidungen](docs/entscheidungen.md), [Quellen der Protokolle](docs/quellen.md).
+Ein Rust-Kern enthält die ganze Logik, dazu kommen eine Oberfläche in Svelte und Tauri für die Apps auf Rechner, Android und iOS. Der Apple TV hat eine eigene Oberfläche in SwiftUI. Wie du es baust, steht in [CONTRIBUTING.md](CONTRIBUTING.md). Hintergründe: [Entscheidungen](docs/entscheidungen.md), [Quellen der Protokolle](docs/quellen.md).
 
 ## Lizenz
 
 [AGPL-3.0](LICENSE)
 
-Tornante ist ein unabhängiges Projekt und steht in keiner Verbindung zu Zwift, Spotify, Garmin, Decathlon, Tacx, Wahoo oder CORE. Die Namen gehören ihren Inhabern und beschreiben nur die Kompatibilität.
+Tornante ist ein unabhängiges Projekt und steht in keiner Verbindung zu Zwift, Spotify, Garmin, Decathlon, Tacx, Wahoo, CORE, Apple, Google, LG oder Samsung. Die Namen gehören ihren Inhabern und beschreiben nur die Kompatibilität.

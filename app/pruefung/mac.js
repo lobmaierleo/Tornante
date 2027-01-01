@@ -3,7 +3,7 @@
 (async () => {
   const ruf = window.__TAURI__.core.invoke, melde = (text) => ruf('selbsttest_melde', { text });
   const schlafe = (ms) => new Promise((r) => setTimeout(r, ms));
-  const text = () => document.body.innerText.replace(/\s+/g, ' ');
+  const text = () => (document.body?.innerText ?? '').replace(/\s+/g, ' ');
   const bis = async (muster, was, ms = 30000) => {
     const ende = Date.now() + ms;
     while (Date.now() < ende) { if (muster.test(text())) return text(); await schlafe(50); }
@@ -23,6 +23,18 @@
   addEventListener('unhandledrejection', (e) => fehler.push(String(e.reason)));
   try {
     await bis(/Losfahren/, 'Start');
+    // iPhone und iPad gibt es nur quer. Der Simulator dreht beim Start erst, darum bis zu 10 s.
+    if (/iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) {
+      for (let i = 0; i < 50 && innerWidth <= innerHeight; i++) await schlafe(200);
+      if (innerWidth <= innerHeight) throw new Error(`Hochformat: ${innerWidth} × ${innerHeight}`);
+      // Volle Höhe, und auf dem iPhone mit Kamera im Bild bleibt links und rechts Platz statt oben.
+      const rand = () => ['oben', 'rechts', 'unten', 'links'].map((r) => parseFloat(document.documentElement.style.getPropertyValue(`--r-${r}`)));
+      const passt = () => innerHeight === Math.min(screen.width, screen.height) && (!/iPhone/.test(navigator.userAgent) || (rand()[0] < 30 && rand()[1] >= 40 && rand()[3] >= 40));
+      for (let i = 0; i < 50 && !passt(); i++) await schlafe(200);
+      const masse = `${innerWidth} × ${innerHeight}, Bildschirm ${screen.width} × ${screen.height}, Ränder ${rand().join(' ')}`;
+      if (!passt()) throw new Error(`Bild füllt den Bildschirm nicht: ${masse}`);
+      await melde(`✓ Querformat ${masse}`);
+    }
     if (/„.*“ wurde nach 1:\d\d unterbrochen/.test(text()) && (await ruf('aufruf', { eingabe: '{"art":"bibliothek","suche":"alt importiert"}' }).then((r) => JSON.parse(r).antwort.length))) {
       // Speicher aus Version 1 (mac.sh legt ihn an). Suche und Verbindung zu echten Geräten bleiben aus.
       await klick('Speichern');
@@ -78,6 +90,8 @@
       await melde('✓ Pause hält die Zeit an');
       const ausfall = async (n) => { await taste('g'); await klick(n); await klick('Schließen'); };
       await ausfall('Pulsgurt ausfallen');
+      // Der Knopf gibt 15 s vor, bei Tempo 5 also 3 s. So lange stockt ein Simulator auf GitHub auch mal, darum hier länger.
+      await ruf('aufruf', { eingabe: '{"art":"demo_ausfall","geraet":"demo:puls","sekunden":60}' });
       await bis(/Demo-Pulsgurt getrennt, wird neu verbunden.*–\s*bpm/, 'Pulsausfall');
       await bis(/\d\s*bpm/, 'Puls wieder da');
       await melde('✓ Pulsgurt fällt aus, Fahrt läuft weiter, Wert kommt zurück');
@@ -132,6 +146,7 @@
       if (plan().split(',')[0] === d0) throw new Error(`Dauer ziehen: ${plan()}`);
       await klick('Speichern');
       await bis(/„Neues Workout“ gespeichert/, 'Eigenes Workout');
+      await bis(/Als ZWO exportieren/, 'Bibliothek nach dem Speichern'); // die Liste lädt erst nach der Meldung
       await klick('Als ZWO exportieren');
       await bis(/ZWO-Datei gespeichert/, 'ZWO-Export');
       await melde('✓ Workout-Editor und ZWO-Export');

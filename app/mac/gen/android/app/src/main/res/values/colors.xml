@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- wie „himmel“ in ui/src/stil.css -->
+    <color name="himmel">#F3F7F7</color>
+</resources>

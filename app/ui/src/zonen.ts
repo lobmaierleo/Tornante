@@ -18,7 +18,7 @@ function teile([v, n]: [number, number], grenzen: number[]): { zone: number; ab:
 /** CSS-Hintergrund eines Abschnitts; eine Rampe wechselt die Farbe genau an der Zonengrenze. */
 export function farbe(b: Block, grenzen: number[]): string {
   if (b.steigung) return 'var(--berg)';
-  if (!b.leistung) return 'repeating-linear-gradient(135deg,var(--z1) 0 5px,color-mix(in srgb,var(--z1) 45%,transparent) 5px 10px)';
+  if (!b.leistung) return 'repeating-linear-gradient(135deg,var(--z1) 0 5px,var(--z1h) 5px 10px)';
   const t = teile(b.leistung, grenzen);
   if (t.length === 1) return `var(--z${t[0].zone})`;
   return `linear-gradient(90deg,${t.map((x) => `var(--z${x.zone}) ${(x.ab * 100).toFixed(2)}% ${(x.bis * 100).toFixed(2)}%`).join(',')})`;

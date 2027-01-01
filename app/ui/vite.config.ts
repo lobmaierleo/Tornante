@@ -1,6 +1,6 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 
 /** Schreibt den Service Worker mit der Liste aller gebauten Dateien; ihre Prüfsumme ist die Version. */
@@ -25,8 +25,12 @@ function offline(): Plugin {
 
 const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8'));
 
+// Die App nennt sich so lange Testversion, wie es auch der Text zur Veröffentlichung tut.
+const notiz = new URL('../../.github/release.md', import.meta.url);
+const testversion = existsSync(notiz) && readFileSync(notiz, 'utf8').startsWith('**Test version');
+
 export default defineConfig({
-  define: { __VERSION__: JSON.stringify(version) },
+  define: { __VERSION__: JSON.stringify(version), __TESTVERSION__: JSON.stringify(testversion) },
   base: './', // läuft auch in einem Unterordner
   plugins: [svelte(), offline()],
   clearScreen: false,

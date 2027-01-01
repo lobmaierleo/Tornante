@@ -80,6 +80,7 @@ const TEXTE: &[[&str; KUERZEL.len()]] = &[
     ["Zuerst die offene Einheit fortsetzen oder speichern.", "Continue or save the unfinished ride first.", "Reprends ou enregistre d’abord la sortie en cours.", "Prima riprendi o salva l’uscita in sospeso.", "Primero continúa o guarda la salida pendiente."],
     ["Diese Einheit enthält keine Messpunkte.", "This ride contains no data.", "Cette sortie ne contient aucune donnée.", "Questa uscita non contiene dati.", "Esta salida no contiene datos."],
     ["Die Uhrzeit der Einheit ist ungültig.", "The time of this ride is invalid.", "L’heure de cette sortie n’est pas valide.", "L’orario di questa uscita non è valido.", "La hora de esta salida no es válida."],
+    ["Die App ist schon in einem anderen Fenster offen.", "The app is already open in another window.", "L’app est déjà ouverte dans une autre fenêtre.", "L’app è già aperta in un’altra finestra.", "La app ya está abierta en otra ventana."],
     ["Der Datenspeicher lässt sich nicht öffnen.", "The data store can’t be opened.", "Impossible d’ouvrir les données enregistrées.", "Impossibile aprire l’archivio dati.", "No se pueden abrir los datos guardados."],
     ["Speichern fehlgeschlagen. Ist noch Platz auf der Festplatte?", "Saving failed. Is there space left on the disk?", "Échec de l’enregistrement. Reste-t-il de la place sur le disque ?", "Salvataggio non riuscito. C’è ancora spazio sul disco?", "No se pudo guardar. ¿Queda espacio en el disco?"],
     // Workouts
@@ -149,7 +150,7 @@ mod tests {
     fn jeder_text_ist_uebersetzt() {
         let quellen = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
         let mut dateien: Vec<_> = std::fs::read_dir(quellen).unwrap().map(|d| d.unwrap().path()).collect();
-        dateien.push(concat!(env!("CARGO_MANIFEST_DIR"), "/../mac/src/main.rs").into());
+        dateien.push(concat!(env!("CARGO_MANIFEST_DIR"), "/../mac/src/lib.rs").into());
         let mut benutzt = vec!["Unbenanntes Gerät".to_string()];
         for d in dateien.iter().filter(|d| !d.ends_with("sprache.rs")) {
             let q = std::fs::read_to_string(d).unwrap();

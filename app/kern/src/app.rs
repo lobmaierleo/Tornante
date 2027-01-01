@@ -3,7 +3,7 @@
 //! Browser und Mac-App rufen nur [`App::aufruf`] mit einer JSON-Eingabe und der Uhrzeit auf und führen
 //! die zurückgegebenen [`Wirkung`]en aus. Geräte, Ablauf und Speicherformat sind damit überall gleich.
 
-use crate::{ablauf::*, aufzeichnung::*, click::{self, Click, Funktion, Knopf, Seite}, entwurf::*, fit, messwerte::*, musik::{self, Musik}, protokoll::{self, uuid}, schaltung, simulation, simulation::Simulation, sprache::{self, t, tf}, trainer::*, weitere::{self, taste}, workout::*, zwo};
+use crate::{ablauf::*, aufzeichnung::*, click::{self, Click, Funktion, Knopf, Seite}, entwurf::*, fit, messwerte::*, musik::{self, Musik}, protokoll::{self, uuid}, schaltung, simulation, simulation::Simulation, sprache::{self, t, tf}, strasse, trainer::*, weitere::{self, taste}, workout::*, zwo};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -328,6 +328,8 @@ struct Fahrt {
     steigung: f64,
     widerstand: f64,
     gang: u8,
+    /// Tempo auf der Straße in km/h, aus der Leistung gerechnet; `None`, solange keine Leistung ankommt.
+    strassentempo: Option<f64>,
     /// RR-Intervalle seit dem letzten Punkt.
     rr: Vec<u16>,
     schutz: Ergschutz,
@@ -976,6 +978,10 @@ impl App {
     }
     fn verbinde_faellige(&mut self) {
         let (jetzt, demo, faehrt) = (self.jetzt, self.demo.is_some(), self.fahrt.is_some());
+        // Sonst hinge ein Gerät im Zustand „verbindet“, bis die Frist abläuft, auch wenn Bluetooth gleich angeht.
+        if !demo && !self.bluetooth {
+            return;
+        }
         let mut faellig = vec![];
         for g in &mut self.geraete {
             if g.zustand == Zustand::Verbindet && jetzt - g.seit > VERBINDUNGSFRIST_MS {
@@ -998,8 +1004,7 @@ impl App {
                         g.plane(jetzt);
                     }
                 }
-                None if self.bluetooth => self.wirkungen.push(Wirkung::Verbinde { id: b.id }),
-                None => {}
+                None => self.wirkungen.push(Wirkung::Verbinde { id: b.id }),
             }
         }
     }
@@ -1304,7 +1309,7 @@ impl App {
             self.sofort = true;
             let Some(f) = self.fahrt.as_ref() else { continue };
             // Eine Taste von links beweist, dass links gerade nicht gesperrt ist.
-            let Some(funktion) = click::funktion(self.nur_rechts() && !k.ist_links(), k) else { continue };
+            let Some(funktion) = click::funktion(self.nur_rechts() && !k.ist_links(), self.lautstaerke_stellbar(), k) else { continue };
             let _ = match funktion {
                 Funktion::Schwerer => self.schalte(1),
                 Funktion::Leichter => self.schalte(-1),
@@ -1322,6 +1327,10 @@ impl App {
                 }
                 Funktion::Titel => {
                     self.wechsle_titel();
+                    Ok(())
+                }
+                Funktion::Lauter | Funktion::Leiser => {
+                    self.wuensche_musik(if funktion == Funktion::Lauter { musik::Wunsch::Lauter } else { musik::Wunsch::Leiser });
                     Ok(())
                 }
                 // Das sind Fenster und Menüs. Die Oberfläche öffnet sie, sobald der Zähler steigt.
@@ -1342,6 +1351,9 @@ impl App {
     }
     fn musik_verbunden(&self) -> bool {
         if self.demo.is_some() { self.musik_demo.is_some() } else { self.musik_moeglich && self.musik_an }
+    }
+    fn lautstaerke_stellbar(&self) -> bool {
+        self.musik_verbunden() && self.musik.lautstaerke_stellbar()
     }
     fn frage_musik(&mut self) {
         if self.musik_verbunden() {
@@ -1489,6 +1501,7 @@ impl App {
             rr: vec![],
             schutz: Ergschutz::anfahren(),
             abgleich: Abgleich::default(),
+            strassentempo: None,
             steht_ms: 0.0,
             ohne_tritt: false,
             kopf_geaendert: true,
@@ -1543,6 +1556,7 @@ impl App {
             rr: vec![],
             schutz: Ergschutz::default(),
             abgleich: Abgleich::default(),
+            strassentempo: None,
             steht_ms: 0.0,
             ohne_tritt: false,
             kopf_geaendert: false,
@@ -1566,6 +1580,7 @@ impl App {
             f.pausiert = Some(grund);
             f.pause_seit = self.jetzt;
             f.schutz = Ergschutz::default();
+            f.strassentempo = f.strassentempo.map(|_| 0.0);
             f.rr.clear();
             if let Some((_, t)) = &mut self.trainer {
                 t.gib_frei();
@@ -1699,7 +1714,7 @@ impl App {
         let id = &self.trainer.as_ref()?.0;
         self.geraete.iter().find(|g| g.b.id == *id)?.werte.wert(Groesse::Tempo, self.jetzt)
     }
-    /// Tempo auf der Straße: In einem virtuellen Gang dreht das gedachte Rad anders als die Rolle.
+    /// Gemessenes Tempo. In einem virtuellen Gang dreht das gedachte Rad anders als die Rolle.
     fn tempo(&self) -> Option<f64> {
         let (t, g) = self.wert(Groesse::Tempo)?;
         let gang = self.fahrt.as_ref().filter(|f| g.ist_trainer() && f.steigung_ziel().is_some()).map_or(1.0, |f| schaltung::faktor(f.gang));
@@ -1762,7 +1777,8 @@ impl App {
         let watt = self.wert(Groesse::Leistung).and_then(|(_, g)| g.werte.leistung(1000.0, self.jetzt));
         let tf = self.wert(Groesse::Trittfrequenz).map(|w| w.0);
         let puls = self.wert(Groesse::Puls).map(|w| w.0);
-        let tempo = self.tempo();
+        let gemessen = self.tempo();
+        let kg = self.profil.gewicht_kg;
         let hundertstel = |g| self.wert(g).map(|w| (w.0 * 100.0).round() as u16);
         let (kern, haut) = (hundertstel(Groesse::Kerntemperatur), hundertstel(Groesse::Hauttemperatur));
         let zwei = self.zwei_leistungen();
@@ -1771,13 +1787,19 @@ impl App {
         f.abgleich.von(zwei.as_ref().map(|z| z.2.as_str()));
         if f.modus == Modus::Erg && f.ziel().is_some() && self.trainer.is_some() {
             let ziel_tf = f.plan().and_then(|a| a.aktuell()?.trittfrequenz).map(f64::from);
-            f.schutz.takt(tritt == Some(false), tf, ziel_tf, tempo, ms);
-            if let Some((trainer, gemessen, _)) = zwei.filter(|_| f.schutz.faktor.is_none()) {
-                f.abgleich.miss(trainer, gemessen, ms);
+            f.schutz.takt(tritt == Some(false), tf, ziel_tf, gemessen, ms);
+            if let Some((trainer, messer, _)) = zwei.filter(|_| f.schutz.faktor.is_none()) {
+                f.abgleich.miss(trainer, messer, ms);
             }
         } else {
             f.schutz = Ergschutz::default();
         }
+        // Bricht die Leistung kurz ab, rollt das Rad aus. Ganz ohne Leistung zählt der Tempo-Sensor.
+        f.strassentempo = match (watt, f.strassentempo) {
+            (None, None) => None,
+            (w, v) => Some(strasse::weiter(v.unwrap_or(0.0), w.unwrap_or(0.0), f.steigung_ziel().unwrap_or(0.0), kg, ms)).filter(|v| w.is_some() || *v > 1.0),
+        };
+        let tempo = f.strassentempo.or(gemessen);
         let ziel = f.ziel().map(|z| z.round() as u16);
         let sekunden = (f.fahrzeit_ms / 1000.0).floor();
         f.fahrzeit_ms += ms;
@@ -1875,7 +1897,7 @@ impl App {
         let nur_rechts = self.nur_rechts();
         json!({
             "nur_rechts": nur_rechts,
-            "belegung": click::belegung(zweiteilig, nur_rechts).iter().map(|(k, f)| (json!(f).as_str().unwrap_or_default().to_string(), json!(k))).collect::<serde_json::Map<_, _>>(),
+            "belegung": click::belegung(zweiteilig, nur_rechts, self.lautstaerke_stellbar()).iter().map(|(k, f)| (json!(f).as_str().unwrap_or_default().to_string(), json!(k))).collect::<serde_json::Map<_, _>>(),
             "neu": self.fahrt.is_none() && !(if self.demo.is_some() { self.demo_erklaert } else { self.profil.click_erklaert }),
             "zweiteilig": zweiteilig,
             "teile": da.iter().map(|(g, c)| json!({ "id": g.b.id, "seite": g.b.seite, "bereit": c.bereit, "gesperrt": c.gesperrt, "batterie": c.batterie })).collect::<Vec<_>>(),
@@ -1889,7 +1911,7 @@ impl App {
             "leistung": self.wert(Groesse::Leistung).and_then(|(_, g)| g.werte.leistung(self.mittel_ms(), self.jetzt)).map(|w| w.max(0.0).round()),
             "trittfrequenz": self.wert(Groesse::Trittfrequenz).map(|w| w.0.round()),
             "puls": self.wert(Groesse::Puls).map(|w| w.0.round()),
-            "tempo": self.tempo(),
+            "tempo": self.fahrt.as_ref().and_then(|f| f.strassentempo).or_else(|| self.tempo()).map(|v| (v * 10.0).round() / 10.0),
             "kerntemperatur": self.wert(Groesse::Kerntemperatur).map(|w| w.0),
             "hauttemperatur": self.wert(Groesse::Hauttemperatur).map(|w| w.0),
         })
@@ -1913,6 +1935,12 @@ impl App {
             } else {
                 "im_ziel"
             }),
+            _ => None,
+        };
+        let ziel_tf = f.plan().and_then(|a| a.aktuell()).and_then(|b| b.trittfrequenz);
+        let tritt = self.wert(Groesse::Trittfrequenz).map(|w| w.0.round());
+        let abweichung_tf = match (tritt, ziel_tf.map(f64::from), f.pausiert) {
+            (Some(i), Some(z), None) => Some(if i > z + 5.0 { "zu_hoch" } else if i < z - 5.0 { "zu_niedrig" } else { "im_ziel" }),
             _ => None,
         };
         let stellwert = match (f.modus, f.plan()) {
@@ -1939,9 +1967,10 @@ impl App {
             "position_s": f.plan().map(|a| a.position_s()),
             "spur": f.plan().map(|a| spur(&f.punkte, &f.wege, a.workout.bloecke.iter().map(|b| b.dauer).sum(), 400)),
             "verlauf": f.plan().is_none().then(|| verlauf(&f.punkte, 240)).map(|(watt, stellen)| json!({ "watt": watt, "stellen": stellen })),
-            "danach": f.plan().and_then(|a| a.workout.bloecke.get(a.block + 1)).map(|b| json!({ "art": b.art, "dauer_s": b.dauer, "steigung": b.steigung.map(|s| s[0]), "watt": b.leistung.map(|l| (l[0] * f.e.ftp * f.plan().map_or(1.0, |a| a.intensitaet as f64 / 100.0)).round()) })),
+            "danach": f.plan().and_then(|a| a.workout.bloecke.get(a.block + 1)).map(|b| json!({ "art": b.art, "dauer_s": b.dauer, "tf": b.trittfrequenz, "steigung": b.steigung.map(|s| s[0]), "watt": b.leistung.map(|l| (l[0] * f.e.ftp * f.plan().map_or(1.0, |a| a.intensitaet as f64 / 100.0)).round()) })),
             "text": if f.ablauf.is_some() && f.plan().is_none() { Some(sprache::t("Du fährst frei weiter, solange du magst.")) } else { f.plan().and_then(|a| a.text()) },
-            "ziel_tf": f.plan().and_then(|a| a.aktuell()).and_then(|b| b.trittfrequenz),
+            "ziel_tf": ziel_tf,
+            "abweichung_tf": abweichung_tf,
             "ziel_w": ziel.map(f64::round),
             "ziel_steigung": f.steigung_ziel().filter(|_| f.modus == Modus::Steigung || f.plan().is_some_and(|a| a.steigung().is_some())),
             "schaltung": (f.schaltbar() && t.is_some_and(|t| t.kann_steigung() || t.kann_widerstand())).then(|| json!({ "gang": f.gang, "gaenge": schaltung::GAENGE, "neutral": schaltung::NEUTRAL })),

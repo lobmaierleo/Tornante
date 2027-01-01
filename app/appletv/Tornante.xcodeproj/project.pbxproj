@@ -1,0 +1,60 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		A00000000000000000000001 /* Tornante.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Tornante.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000002 /* Tornante */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Tornante; sourceTree = "<group>"; };
+		A00000000000000000000003 = {isa = PBXGroup; children = (A00000000000000000000002 /* Tornante */, A00000000000000000000004 /* Products */); sourceTree = "<group>"; };
+		A00000000000000000000004 /* Products */ = {isa = PBXGroup; children = (A00000000000000000000001 /* Tornante.app */); name = Products; sourceTree = "<group>"; };
+		A00000000000000000000005 /* Kern und Texte */ = {isa = PBXShellScriptBuildPhase; alwaysOutOfDate = 1; buildActionMask = 2147483647; files = (); inputPaths = (); name = "Kern und Texte"; outputPaths = ("$(BUILT_PRODUCTS_DIR)/libtornantekern.a"); runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/bash; shellScript = "\"$SRCROOT/kern.sh\"\n"; };
+		A00000000000000000000006 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A00000000000000000000007 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A00000000000000000000008 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A00000000000000000000009 /* Tornante */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A0000000000000000000000A;
+			buildPhases = (A00000000000000000000005, A00000000000000000000006, A00000000000000000000007, A00000000000000000000008);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (A00000000000000000000002);
+			name = Tornante;
+			productName = Tornante;
+			productReference = A00000000000000000000001;
+			productType = "com.apple.product-type.application";
+		};
+		A0000000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (A0000000000000000000000B, A0000000000000000000000C); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A0000000000000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A00000000000000000000010;
+			buildSettings = {
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		A0000000000000000000000C /* Release */ = {isa = XCBuildConfiguration; baseConfigurationReference = A00000000000000000000010; buildSettings = {SWIFT_COMPILATION_MODE = wholemodule; }; name = Release; };
+		A0000000000000000000000D = {isa = XCConfigurationList; buildConfigurations = (A0000000000000000000000E, A0000000000000000000000F); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A0000000000000000000000E /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {}; name = Debug; };
+		A0000000000000000000000F /* Release */ = {isa = XCBuildConfiguration; buildSettings = {}; name = Release; };
+		A00000000000000000000010 /* Einstellungen.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Einstellungen.xcconfig; sourceTree = SOURCE_ROOT; };
+		A00000000000000000000011 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; };
+			buildConfigurationList = A0000000000000000000000D;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = A00000000000000000000003;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A00000000000000000000004;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (A00000000000000000000009);
+		};
+	};
+	rootObject = A00000000000000000000011;
+}

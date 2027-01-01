@@ -29,7 +29,7 @@ export interface Geraet {
   trainer: boolean; click: boolean; dienste: number[]; puls: number | null; leistung: number | null;
 }
 export type Knopf = 'plus' | 'minus' | 'a' | 'b' | 'y' | 'z' | 'links' | 'hoch' | 'rechts' | 'runter';
-export type Funktion = 'schwerer' | 'leichter' | 'pause' | 'ueberspringen' | 'zurueck' | 'beenden' | 'modus' | 'werte' | 'musik' | 'titel';
+export type Funktion = 'schwerer' | 'leichter' | 'pause' | 'ueberspringen' | 'zurueck' | 'beenden' | 'modus' | 'werte' | 'musik' | 'titel' | 'lauter' | 'leiser';
 /** Verbundener Zwift Click; `neu`: Die Anleitung wurde noch nicht gezeigt. */
 export interface Click {
   /** Ein Menü oder eine Rückfrage ist offen: Die Tasten wählen dort, statt aufs Rad zu wirken. */
@@ -46,7 +46,7 @@ export interface Fahrt {
   name: string; workout: Workout | null; ftp: number; pausiert: null | 'nutzer' | 'trainer_getrennt' | 'steuerfehler' | 'unterbrochen' | 'wiederhergestellt' | 'stillstand';
   zeit_s: number; titel: string; rest_s: number | null; /** Das Workout ist zu Ende, es geht frei weiter. */ geschafft: boolean; /** Es wurde übersprungen, „Zurück“ geht. */ zurueck: boolean; block: number | null; position_s: number | null; spur: [number, number][] | null;
   /** Bisherige Leistung ohne Plan; `stellen` Werte füllen das Bild. */ verlauf: { watt: number[]; stellen: number } | null;
-  danach: { art: Blockart; dauer_s: number; watt: number | null; steigung: number | null } | null; text: string | null; ziel_tf: number | null; ziel_w: number | null;
+  danach: { art: Blockart; dauer_s: number; watt: number | null; steigung: number | null; tf: number | null } | null; text: string | null; ziel_tf: number | null; abweichung_tf: null | 'im_ziel' | 'zu_hoch' | 'zu_niedrig'; ziel_w: number | null;
   ziel_steigung: number | null; schaltung: { gang: number; gaenge: number; neutral: number } | null;
   abweichung: null | 'im_ziel' | 'zu_hoch' | 'zu_niedrig'; modus: Modus; modi: Modus[]; stellwert: Stellwert | null;
   steuert: boolean; trainer_da: boolean; runde: { nr: number; dauer_s: number; leistung: number | null }; gesamt: Kennzahlen;
@@ -82,6 +82,8 @@ export interface Ergebnis { ansicht: Ansicht | null; antwort: any; fehler: strin
 /** Was sich zwischen Browser und App unterscheidet. */
 export interface Plattform {
   art: 'browser' | 'app';
+  /** Am Fernseher von LG und Samsung gibt es keine Dateien zum Öffnen und Speichern. */
+  dateien: boolean;
   /** Lädt den Speicher und startet den Kern. */
   starte(empfang: { ansicht(a: Ansicht): void; ton(t: Ton): void; fehler(t: string): void }): Promise<void>;
   rufe(eingabe: object): Promise<Ergebnis>;

@@ -8,6 +8,16 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - **Speicher:** dieselben Schlüssel-Wert-Tabellen in IndexedDB und SQLite. Messwerte werden in Stücken zu 60 Punkten gesichert.
 - **Mac:** Der Kern läuft in einem eigenen Faden und braucht das Fenster nicht. Während der Fahrt bleibt der Bildschirm an. Beim Beenden nimmt die App erst den Widerstand zurück (höchstens 4 Sekunden).
 - **Windows:** dieselbe App aus demselben Code, `app/mac` enthält beide. Eigen sind nur das Wachhalten, Spotify, der Installer und die Sperre gegen einen zweiten Start: Zwei Apps würden um Trainer und Speicher streiten. Der Installer braucht keine Adminrechte. Er ist nicht signiert, deshalb warnt Windows beim ersten Start.
+- **Linux, Android, iOS:** dieselbe Hülle wie Mac und Windows. Ein AppImage gibt es nicht, weil es fremde Bibliotheken unter LGPL mitliefern würde.
+- **iPhone und iPad nur im Querformat** (Wunsch des Nutzers): Beim Fahren steht das Gerät quer am Lenker. Auf dem iPad braucht das den Schlüssel `UIRequiresFullScreen`, den Apple ausmustert. Ab dem SDK von iOS 27 lässt sich das Fenster auf dem iPad trotzdem verkleinern ([TN3192](https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key)). Android bleibt drehbar.
+- **Die Ränder für Kamera und Gestenbalken** kommen auf iPhone und iPad vom Fenster statt aus `env(safe-area-inset-…)`. Das WebView meldete im Simulator nach dem Start im Querformat weiter die Ränder vom Hochformat.
+- **Unsignierte Apps** für iPhone, iPad, Apple TV und Samsung liegen dem Release bei, weil eine fertige Signatur ein Konto beim Hersteller braucht (bei Apple kostenpflichtig). Wer sie installiert, signiert sie mit dem eigenen Konto.
+- **TestFlight** lädt `.github/workflows/testflight.yml` hoch, sobald sich `app/mac/testflight.txt` ändert. Xcode signiert über den Schlüssel für App Store Connect, darum liegt kein Zertifikat im Repo.
+- **Android** hält die Fahrt mit einem Vordergrunddienst am Leben, wenn der Bildschirm ausgeht oder eine andere App vorn ist. Am Fernseher wandert das Steuerkreuz zwischen den Knöpfen. Eine Lücke bleibt: Die WebView von Android holt ihre Emoji-Schrift bei den Play-Diensten, und Android beendet die App mit, sobald diese sich aktualisieren (im Emulator beobachtet). Abschalten lässt sich das nicht; die Fahrt ist beim nächsten Start noch da und lässt sich fortsetzen.
+- **Apple TV:** tvOS kennt keinen WebView, deshalb eine eigene Oberfläche in SwiftUI auf demselben Kern. Ohne Dateien und fast ohne Tippen: Workouts und Fahrten gehen über eine Seite im Heimnetz, deren zufällige Adresse nur der Bildschirm zeigt. tvOS darf Daten bei Platzmangel löschen; die App sagt das.
+- **LG und Samsung:** Beide haben kein Web Bluetooth, aber eigene Schnittstellen, LG ab webOS 24, Samsung nicht auf jedem Modell. Sie bekommen dieselbe Form wie Web Bluetooth, damit Verbinden und Schreiben nur einmal existieren. Module lädt Chromium nicht über `file://`, darum ein einziges Skript.
+- **Verlassen am Fernseher hält an und löst die Last**, auch auf dem Apple TV: Im Hintergrund kappen die Systeme die Verbindung.
+- **LG dunkelt nach 30 Minuten ohne Tastendruck die Oberfläche ab.** Länger erlaubt LG es Apps ohne Video nicht. Was die Fahrt dann macht, ist an keinem Gerät geprüft.
 - **Name:** „Tornante“, italienisch für Kehre. Bis Version 1.1 hieß die App „Indoor Cycling“; Kennung `local.indoor-cycling`, SQLite-Datei und IndexedDB heißen weiter so. Wer die Kennung ändert, bekommt einen leeren Datenordner.
 
 ## Trainer und Sicherheit
@@ -55,7 +65,7 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - Ziehen am Block: hoch und runter ändert die Last, seitwärts den Platz, die rechte Kante die Dauer. Raster 5 W, mit Umschalt 1 W. Eine Wiederholung wandert als Ganzes.
 
 ## Schalten
-- 21 Gänge, neutral ist Gang 11. Der Trainer bekommt die Steigung, die sich mit dieser Übersetzung am Pedal ergäbe. Angezeigte Steigung bleibt gleich, Tempo und Strecke rechnen den Gang mit.
+- 21 Gänge, neutral ist Gang 11. Der Trainer bekommt die Steigung, die sich mit dieser Übersetzung am Pedal ergäbe. Angezeigte Steigung bleibt gleich.
 - Bei fester Zielleistung verstellen H und R die Intensität, weil Gänge dort nichts bewirken.
 - Lenkertasten: nur das offene OpenBikeControl. Beide Tasten zugleich: neutraler Gang.
 
@@ -83,8 +93,9 @@ Warum Tornante sich so verhält, wie es sich verhält.
 
 ## Fahrbildschirm
 - **In der Mitte steht unter der Leistung, was gerade zählt:** im Workout die Restzeit des Abschnitts, beim freien Fahren der Gang, ohne Schaltung die Fahrzeit. Oben rechts steht der nächste Abschnitt; er war vorher unter „Mehr Werte“ versteckt.
-- **Ruhige Leiste:** Nach 6 Sekunden ohne Maus und Tasten bleibt unten nur „Pause“. „Pause“ steht deshalb immer in der Mitte und bewegt sich nie, sonst wiche der Knopf der Maus aus. Es ändert sich nur die Deckkraft, kein Platz, damit die Zahlen nicht springen. Unter einer ruhenden Maus, in Pausen und bei offenen Fenstern bleibt alles stehen.
-- **Schalten weckt die Leiste nicht.** Es geschieht dauernd und zeigt sich am Gang. Die großen Schalttasten bleiben immer sichtbar.
+- **Das Trittfrequenz-Ziel steht direkt unter der Trittfrequenz** (Wunsch des Nutzers), mit Haken oder Pfeil. Bis 5 rpm daneben gilt als getroffen. Vorher stand es klein und grau neben dem Wattziel und war beim Fahren nicht zu sehen. „danach“ nennt das nächste Ziel.
+- **Tempo und Strecke kommen aus der Leistung**, dem Gewicht im Profil und der Steigung, nicht von der Rolle. Bei fester Zielleistung hängt deren Tempo nur vom Gang ab: 200 W ergaben 47 km/h. Angenommen sind 8 kg fürs Rad, Rollwiderstand 0,004, cwA 0,32 m² und Luft auf Meereshöhe, also Hände am Bremsgriff; 200 W mit 81 kg sind damit rund 34 km/h. Ohne Leistung zählt der Tempo-Sensor. Schon gespeicherte Fahrten bleiben, wie sie sind.
+- **Alle Knöpfe bleiben beim Fahren sichtbar** (Wunsch des Nutzers). Früher blieb nach 6 Sekunden nur „Pause“ stehen. „Pause“ steht weiter in der Mitte und bewegt sich nie.
 - **Freie Fahrt zeichnet ihre Leistung** wie den Plan eines Workouts. Das Bild fasst mindestens zehn Minuten und füllt sich von links. Die Farbe folgt einem kurzen Mittel, sonst entstünde an einer Zonengrenze ein Strichcode.
 
 ## Leistung anzeigen
@@ -104,7 +115,8 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - **Jede Taste hat beim Fahren genau eine Funktion, jede Funktion genau eine Taste.** Kein Umschalten, und Mehrfachdruck nur bei Z. Links: − leichter, ↑ Betriebsart, ↓ mehr Werte, → überspringen (frei: neue Runde), ← Überspringen zurücknehmen. Rechts: + schwerer, A Pause und Weiter, B beenden mit Rückfrage, Y Musik an und aus, Z nächster Titel, zweimal schnell Z voriger Titel (Wunsch des Nutzers). Die vorige Belegung (Z mehrfach drücken, Y schaltet fünf Sekunden auf Musik, B wie −) war dem Nutzer zu kompliziert.
 - Die Liste steht nur in `click::BELEGUNG`. Tastenzeichen und Anleitung lesen sie aus der Ansicht und können nicht davon abweichen.
 - **Ersatz, solange der linke Teil gesperrt oder nicht verbunden ist:** + schwerer, B leichter, A Pause, Z überspringen, Y Musik. Ein Teil, der nur schläft, ändert die Belegung nicht.
-- Ohne Taste bleiben Lautstärke und in der Betriebsart Steigung oder Widerstand der Grundwert: Zehn Tasten reichen nicht für alles, und die Gänge verändern dort dasselbe.
+- **Lauter und Leiser haben eigene Tasten** (Wunsch des Nutzers): Ist ein Player verbunden, dessen Lautstärke sich stellen lässt, gehören ihnen ↑ und ↓. Betriebsart und mehr Werte ändert man beim Fahren selten; sie gehen dann auf dem Bildschirm und mit M und W. Ohne Player behalten ↑ und ↓ diese beiden Funktionen. Im Player stehen Lautsprecher statt + und −, sonst sieht es aus, als lägen Lautstärke und Gang auf derselben Taste.
+- Ohne Taste bleibt in der Betriebsart Steigung oder Widerstand der Grundwert: Zehn Tasten reichen nicht für alles, und die Gänge verändern dort dasselbe.
 - **Zweimal Z:** Ein einzelner Druck wartet 400 ms auf einen zweiten, bevor der nächste Titel kommt. Sofort zu springen und danach zurückzunehmen wäre hörbar und bei vielen Spielern unzuverlässig, weil „zurück“ dort oft erst an den Titelanfang springt. In der Ersatzbelegung überspringt Z weiter sofort den Abschnitt.
 - **Doppelte Meldung:** Der linke Teil reicht Tasten des rechten bis zu 200 ms später weiter. Derselbe Druck von einem anderen Teil zählt 500 ms lang nicht.
 - **Schlafen:** Während der Fahrt hält die App den Click wach und verbindet ihn nach dem Aufwachen sofort neu. Ohne Fahrt darf er nach 10 Minuten schlafen (Knopfzelle).
@@ -127,7 +139,7 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - **Windows** hat dafür die Mediensteuerung, samt Bild.
 - **Mac:** Apple bietet keine dokumentierte Schnittstelle. Die App fragt MediaRemote, das zu macOS gehört und seit macOS 15.4 nur noch Apples eigenen Programmen antwortet. Deshalb läuft `musik.js` in `osascript` neben der App. Ein Update von macOS kann das jederzeit beenden; dann meldet der Player „nicht verfügbar“, das Training läuft weiter.
 - Das Bild liefert dieser Weg nicht. Von Spotify holt die App es über ein Apple-Event (macOS fragt einmal), sonst zeigt sie das Symbol der App. Das Fenster lädt Bilder nur aus der App selbst (`huelle`) und von Spotifys Bildservern; andere Adressen verwirft der Kern.
-- **+ und − stellen die Lautstärke des Geräts.** Eine eigene je App gibt es auf dem Mac nicht für alle.
+- **Lauter und Leiser stellen die Lautstärke des Geräts.** Eine eigene je App gibt es auf dem Mac nicht für alle.
 - Die App sieht erst nach, wenn der Nutzer die Musik verbindet, speichert nichts davon und öffnet nie von selbst einen Spieler.
 - **Der Player ist nur zu sehen, wenn etwas läuft** (Wunsch des Nutzers). Nach dem Anhalten bleibt er 30 Sekunden stehen, damit man gleich fortsetzen kann. Danach holt ihn die Musiktaste am Click oder die Musik-App zurück.
 - Er steht nur auf dem Fahrbildschirm: groß in der Ecke, in kleinen Fenstern als Zeile unter der Überschrift.
@@ -145,6 +157,15 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - Die App bringt keine Workouts mehr mit. Die alten leben nur als Testdaten in `kern/tests/daten/workouts.json`.
 - Das geschätzte Trainingsziel (Erholung, Grundlage, Schwelle, VO₂max) ist entfallen. Zonenfarben bleiben.
 - Gruppen stehen als eine Liste mit Namen und Workout-Kennungen in den Einstellungen (`gruppen`). Workouts bleiben davon unberührt, eine gelöschte Gruppe löscht nie ein Workout.
+
+## Passt auf jeden Bildschirm
+- **Hineinzoomen ist aus** (Wunsch des Nutzers). Beim Fahren verrutscht sonst der Bildschirm. Eine größere Systemschrift gilt auf Android weiter, aber höchstens 15 % größer, mehr passt auf kleinen Handys nicht neben die Knöpfe.
+- **Beim Fahren bleiben die Knöpfe immer frei.** Wird es zu voll, werden zuerst die Zahlen schmaler. Dann weichen der Reihe nach Plan, „Mehr Werte“, weitere Hinweise, Überschrift und Player. Leistung, Zeit, Puls und Trittfrequenz bleiben stehen.
+- `pruefung/grenzen.mjs` sucht das mit erfundenen Extremwerten auf 21 Bildschirmgrößen in Deutsch und Französisch, der Sprache mit den längsten Wörtern.
+
+## Erster Start
+- Wer die App zum ersten Mal öffnet, sieht drei Schritte: Trainer verbinden, FTP eintragen, losfahren. Mit dem ersten Workout, der ersten Fahrt oder der eigenen FTP verschwinden sie.
+- „Testversion“ steht dort und im Profil, solange `.github/release.md` mit `**Test version` beginnt.
 
 ## Vorführung (`?demo`)
 - Der Zusatz `?demo` an der Adresse startet mit simulierten Geräten und Beispiel-Workouts in einem eigenen Speicher. Die normale App bleibt leer und unberührt. `&tempo=20` lässt die simulierte Zeit schneller laufen.

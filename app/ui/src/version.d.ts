@@ -1,2 +1,3 @@
 /** Aus package.json, gesetzt in vite.config.ts */
 declare const __VERSION__: string;
+declare const __TESTVERSION__: boolean;

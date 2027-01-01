@@ -1,0 +1,20 @@
+// Version zusammen mit app/Cargo.toml erhöhen
+MARKETING_VERSION = 1.7.0
+CURRENT_PROJECT_VERSION = 1
+PRODUCT_NAME = Tornante
+PRODUCT_BUNDLE_IDENTIFIER = io.github.lobmaierleo.tornante.tv
+SDKROOT = appletvos
+SUPPORTED_PLATFORMS = appletvos appletvsimulator
+TARGETED_DEVICE_FAMILY = 3
+TVOS_DEPLOYMENT_TARGET = 17.0
+ARCHS = arm64
+SWIFT_VERSION = 5.0
+CODE_SIGN_STYLE = Automatic
+ENABLE_USER_SCRIPT_SANDBOXING = NO
+GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_KEY_UILaunchScreen_Generation = YES
+INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = Tornante connects to your trainer, power meter and heart rate strap over Bluetooth.
+INFOPLIST_KEY_NSLocalNetworkUsageDescription = Your phone sends workouts to Tornante and downloads rides over your home network.
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+LIBRARY_SEARCH_PATHS = $(inherited) $(BUILT_PRODUCTS_DIR)
+OTHER_LDFLAGS = $(inherited) -ltornantekern -lsqlite3

@@ -1,12 +1,15 @@
 #!/bin/bash
 # Komplette simulierte Einheit in der App, mit echtem Prozessabbruch: pruefung/mac.sh <Ausgabeordner>
-# Läuft auf dem Mac und unter Windows in der Git-Bash.
+# Läuft auf dem Mac, unter Windows in der Git-Bash und unter Linux (dort unsichtbar in xvfb).
 # Baut eine Prüffassung (Merkmal „selbsttest“) in ein eigenes Zielverzeichnis; die fertige App bleibt unberührt.
 set -euo pipefail
 aus="$1"; hier="$(cd "$(dirname "$0")/.." && pwd)"
 if [ -f ~/.cargo/env ]; then . ~/.cargo/env; fi
 art=(); programm=bundle/macos/Tornante.app/Contents/MacOS/tornante; python=python3
-case "$(uname -s)" in MINGW*|MSYS*) art=(--no-bundle); programm=tornante.exe; python=python; aus="$(cygpath -m "$aus")"; hier="$(cygpath -m "$hier")"; export PYTHONUTF8=1;; esac
+case "$(uname -s)" in MINGW*|MSYS*) art=(--no-bundle); programm=tornante.exe; python=python; aus="$(cygpath -m "$aus")"; hier="$(cygpath -m "$hier")"; export PYTHONUTF8=1;;
+  Linux) art=(--no-bundle); programm=tornante
+    # Ein Bildschirm für alle drei Teile, damit „kill“ die App selbst trifft.
+    if [ -z "${DISPLAY:-}" ]; then exec xvfb-run -a -s "-screen 0 1400x900x24" "$0" "$@"; fi;; esac
 rm -rf "$aus/daten" "$aus/fit"; mkdir -p "$aus/daten" "$aus/fit"
 cd "$hier/mac"
 CARGO_TARGET_DIR="$hier/target/selbsttest" ../ui/node_modules/.bin/tauri build --debug ${art[@]+"${art[@]}"} --features selbsttest >"$aus/bau.log" 2>&1 || { tail -30 "$aus/bau.log"; exit 1; }
