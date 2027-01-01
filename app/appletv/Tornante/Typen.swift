@@ -8,12 +8,12 @@ struct Gefunden: Decodable, Identifiable { let id: String; let name: String }
 struct Werte: Decodable { let leistung: Double?; let trittfrequenz: Double?; let puls: Double?; let tempo: Double? }
 struct Profil: Decodable { let ftp: Double; let zonen: [Double]; let toene: Bool; let sprache: String }
 struct Stellwert: Decodable { let was: String; let wert: Double }
-struct Danach: Decodable { let art: String; let dauer_s: Double; let watt: Double?; let steigung: Double? }
+struct Danach: Decodable { let art: String; let dauer_s: Double; let watt: Double?; let steigung: Double?; let tf: Double? }
 struct Schaltung: Decodable { let gang: Int; let gaenge: Int }
 struct Offen: Decodable { let id: String; let name: String; let dauer_s: Double }
 struct Fahrt: Decodable {
     let workout: Workout?; let ftp: Double; let pausiert: String?; let zeit_s: Double; let titel: String; let rest_s: Double?; let position_s: Double?
-    let danach: Danach?; let text: String?; let ziel_w: Double?; let ziel_steigung: Double?; let schaltung: Schaltung?; let abweichung: String?
+    let danach: Danach?; let text: String?; let ziel_w: Double?; let ziel_steigung: Double?; let schaltung: Schaltung?; let abweichung: String?; let ziel_tf: Double?; let abweichung_tf: String?
     let modus: String; let modi: [String]; let stellwert: Stellwert?; let hinweise: [String]
 }
 struct Ansicht: Decodable {

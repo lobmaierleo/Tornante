@@ -65,7 +65,7 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - Ziehen am Block: hoch und runter ändert die Last, seitwärts den Platz, die rechte Kante die Dauer. Raster 5 W, mit Umschalt 1 W. Eine Wiederholung wandert als Ganzes.
 
 ## Schalten
-- 21 Gänge, neutral ist Gang 11. Der Trainer bekommt die Steigung, die sich mit dieser Übersetzung am Pedal ergäbe. Angezeigte Steigung bleibt gleich, Tempo und Strecke rechnen den Gang mit.
+- 21 Gänge, neutral ist Gang 11. Der Trainer bekommt die Steigung, die sich mit dieser Übersetzung am Pedal ergäbe. Angezeigte Steigung bleibt gleich.
 - Bei fester Zielleistung verstellen H und R die Intensität, weil Gänge dort nichts bewirken.
 - Lenkertasten: nur das offene OpenBikeControl. Beide Tasten zugleich: neutraler Gang.
 
@@ -93,6 +93,8 @@ Warum Tornante sich so verhält, wie es sich verhält.
 
 ## Fahrbildschirm
 - **In der Mitte steht unter der Leistung, was gerade zählt:** im Workout die Restzeit des Abschnitts, beim freien Fahren der Gang, ohne Schaltung die Fahrzeit. Oben rechts steht der nächste Abschnitt; er war vorher unter „Mehr Werte“ versteckt.
+- **Das Trittfrequenz-Ziel steht direkt unter der Trittfrequenz** (Wunsch des Nutzers), mit Haken oder Pfeil. Bis 5 rpm daneben gilt als getroffen. Vorher stand es klein und grau neben dem Wattziel und war beim Fahren nicht zu sehen. „danach“ nennt das nächste Ziel.
+- **Tempo und Strecke kommen aus der Leistung**, dem Gewicht im Profil und der Steigung, nicht von der Rolle. Bei fester Zielleistung hängt deren Tempo nur vom Gang ab: 200 W ergaben 47 km/h. Angenommen sind 8 kg fürs Rad, Rollwiderstand 0,004, cwA 0,32 m² und Luft auf Meereshöhe, also Hände am Bremsgriff; 200 W mit 81 kg sind damit rund 34 km/h. Ohne Leistung zählt der Tempo-Sensor. Schon gespeicherte Fahrten bleiben, wie sie sind.
 - **Alle Knöpfe bleiben beim Fahren sichtbar** (Wunsch des Nutzers). Früher blieb nach 6 Sekunden nur „Pause“ stehen. „Pause“ steht weiter in der Mitte und bewegt sich nie.
 - **Freie Fahrt zeichnet ihre Leistung** wie den Plan eines Workouts. Das Bild fasst mindestens zehn Minuten und füllt sich von links. Die Farbe folgt einem kurzen Mittel, sonst entstünde an einer Zonengrenze ein Strichcode.
 

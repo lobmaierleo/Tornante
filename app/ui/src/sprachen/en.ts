@@ -108,6 +108,7 @@ export const en = {
   'Tritt los': 'Start pedalling',
   'Ziel {watt} W': 'Target {watt} W',
   'Ohne Zielleistung': 'No target power',
+  'Ziel {tf}': 'Target {tf}',
   'im Ziel': 'on target',
   '{watt} W mehr': '{watt} W more',
   '{watt} W weniger': '{watt} W less',

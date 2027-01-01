@@ -1144,3 +1144,27 @@ fn bekannte_geraete_verbinden_sobald_bluetooth_angeht() {
     s.warte(1.0);
     assert!(s.wirkungen.contains(&json!({ "art": "verbinde", "id": "t1" })));
 }
+
+#[test]
+fn trittfrequenz_ziel_und_tempo_aus_der_leistung() {
+    let mut r = Rad::neu(json!([block(300, 0.8, Some(90)), block(60, 0.8, Some(105)), block(60, 0.8, None)]));
+    los(&mut r.s, "w");
+    let a = r.fahre(200.0, 92.0);
+    let f = &a["fahrt"];
+    assert_eq!((&f["ziel_tf"], &f["abweichung_tf"], &f["danach"]["tf"]), (&json!(90), &json!("im_ziel"), &json!(105)));
+    let a = r.fahre(5.0, 80.0);
+    assert_eq!(a["fahrt"]["abweichung_tf"], "zu_niedrig");
+    let a = r.fahre(5.0, 99.0);
+    assert_eq!(a["fahrt"]["abweichung_tf"], "zu_hoch");
+    // 200 W und 75 kg sind in der Ebene gut 34 km/h, egal wie schnell die Rolle dreht.
+    let v = a["werte"]["tempo"].as_f64().unwrap();
+    assert!((32.0..37.0).contains(&v), "{v} km/h bei {}", a["werte"]["leistung"]);
+    r.s.tu("pause");
+    let a = r.s.warte(1.0);
+    assert_eq!((&a["fahrt"]["abweichung_tf"], &a["werte"]["tempo"]), (&Value::Null, &json!(0.0)));
+    r.s.tu("weiter");
+    r.s.tu("ueberspringen");
+    r.s.tu("ueberspringen");
+    let a = r.fahre(5.0, 90.0);
+    assert_eq!((&a["fahrt"]["ziel_tf"], &a["fahrt"]["abweichung_tf"]), (&Value::Null, &Value::Null));
+}

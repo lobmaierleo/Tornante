@@ -77,7 +77,7 @@
   const laenge = (x: number | null | undefined) => ganz(x ?? null).length;
   // Neu gemessen wird nur, wenn sich die Länge eines Textes ändert, nicht bei jedem neuen Wert.
   const gestalt = $derived([laenge(a.werte.leistung), laenge(a.werte.puls), laenge(a.werte.trittfrequenz), uhr(f.zeit_s).length, uhr(f.rest_s ?? 0).length, extras.length, f.pausiert, f.titel, f.danach?.art, f.danach?.dauer_s,
-    f.ziel_w, f.abweichung, laenge(fehlt), f.ziel_tf, f.hinweise.join(), a.meldung, f.text, mehr, a.musik?.sichtbar, !!f.schaltung, f.zurueck, f.modus, f.runde.nr, a.sprache].join('|'));
+    f.ziel_w, f.abweichung, laenge(fehlt), f.ziel_tf, f.abweichung_tf, f.hinweise.join(), a.meldung, f.text, mehr, a.musik?.sichtbar, !!f.schaltung, f.zurueck, f.modus, f.runde.nr, a.sprache].join('|'));
   $effect(() => { void gestalt; passe(); });
   $effect(() => {
     const b = new ResizeObserver(passe);
@@ -113,7 +113,7 @@
 <div class={["zeile zwischen kopf", { haelt: f.pausiert }]}>
   <span aria-live="polite">{f.pausiert ? GRUND[f.pausiert] : f.titel}</span>
   {#if f.danach}
-    <span class="danach"><small>{t('danach')}</small> {t(ARTEN[f.danach.art])} {uhr(f.danach.dauer_s)}{#if f.danach.watt != null}<small class="vorgabe">{f.danach.watt} W</small>{:else if f.danach.steigung != null}<small class="vorgabe">{pz(prozent(f.danach.steigung))}</small>{/if}</span>
+    <span class="danach"><small>{t('danach')}</small> {t(ARTEN[f.danach.art])} {uhr(f.danach.dauer_s)}{#if f.danach.watt != null}<small class="vorgabe">{f.danach.watt} W</small>{:else if f.danach.steigung != null}<small class="vorgabe">{pz(prozent(f.danach.steigung))}</small>{/if}{#if f.danach.tf}<small class="vorgabe">{f.danach.tf} rpm</small>{/if}</span>
   {:else if f.workout}<span class="danach"><small>{t('letzter Abschnitt')}</small></span>
   {:else}<span>{f.runde.nr > 1 ? uhr(f.runde.dauer_s) : ''}</span>{/if}
 </div>
@@ -132,7 +132,6 @@
     {:else if f.abweichung === 'zu_niedrig'}<span class="zeile tief"><Symbol name="hoch" /> {t('{watt} W mehr', { watt: fehlt })}</span>
     {:else if f.abweichung === 'zu_hoch'}<span class="zeile hoch"><Symbol name="tief" /> {t('{watt} W weniger', { watt: fehlt })}</span>{/if}
     {#if f.schaltung && mitte !== 'gang'}<span class="leise" aria-live="polite">{t('Gang {nr}', { nr: f.schaltung.gang })}</span>{/if}
-    {#if f.ziel_tf}<span class="leise">{f.ziel_tf} rpm</span>{/if}
   </p>
   <div class="hinweise" role="status">
     {#each f.hinweise as h (h)}<p><Symbol name="warnung" />{h}</p>{/each}
@@ -145,7 +144,9 @@
 <div>
   <div class={['werte', { viele: extras.length > 1 }]}>
     <div class="gruppe">
-      <div class="wert"><b>{ganz(a.werte.trittfrequenz)}<small>rpm</small></b><span>{t('Trittfrequenz')}</span></div>
+      <div class="wert"><b>{ganz(a.werte.trittfrequenz)}<small>rpm</small></b>
+        {#if f.ziel_tf}<span class="tfziel"><i class="nurvorlesen">{t('Trittfrequenz')}, </i><strong>{t('Ziel {tf}', { tf: f.ziel_tf })}{#if f.abweichung_tf}<Symbol name={f.abweichung_tf === 'im_ziel' ? 'haken' : f.abweichung_tf === 'zu_niedrig' ? 'hoch' : 'tief'} dick />{/if}</strong></span>
+        {:else}<span>{t('Trittfrequenz')}</span>{/if}</div>
       <div class="wert"><b>{ganz(a.werte.puls)}<small>bpm</small></b><span>{t('Puls')}</span></div>
     </div>
     <div class="wert haupt-wert">
@@ -253,6 +254,11 @@
   .haupt-wert b { --w: clamp(76px, 12.4vh, 118px); line-height: .9; }
   .wert small { font-size: 26px; font-weight: 500; letter-spacing: 0; margin-left: 7px; }
   .wert span { font-size: 20px; font-weight: 600; color: var(--tinte); display: block; margin-top: 8px; }
+  /* Das Ziel steht statt des Namens unter der Trittfrequenz und darf auffallen; „rpm“ sagt, worum es geht. */
+  .wert .tfziel { display: grid; place-items: center; height: 1.2em; }
+  /* Größer als die Namen daneben, aber ohne die Zeile höher zu machen: Alle Werte bleiben auf einer Linie. */
+  .tfziel strong { display: flex; align-items: center; gap: .15em; font-size: 1.45em; font-weight: 700; line-height: 1; white-space: nowrap; }
+  .tfziel :global(.i) { width: .9em; height: .9em; flex: none; }
   .mehrzeile { text-align: center; margin-top: 2px; }
   .link { min-height: 44px; font-size: 17px; }
   .hinweise .link { text-decoration: underline; text-underline-offset: 5px; }
@@ -362,6 +368,8 @@
     .steuer .stand { min-width: 46px; } .steuer button { padding: 0 8px; } .steuer .stufe { width: 40px; } .steuer .pause { padding: 0 12px; }
     .werte, .gruppe { gap: 8px; } .wert small { font-size: 18px; margin-left: 4px; } .wert span { font-size: 14px; }
   }
+  @media (max-width: 539px), (max-width: 620px) and (min-height: 501px), (max-height: 500px) { .tfziel strong { font-size: 1.2em; } }
+  @media (max-height: 500px) and (min-width: 540px) and (max-width: 700px) { .tfziel strong { font-size: .95em; gap: 0; } }
   /* Stufen von `passe`: 1 schmaler Plan, 2 kein Plan, 3 kleinere Leistung, 4 knappe Hinweise, 5 nur ein Hinweis, 6 ohne Kopfzeile, 7 ohne Player. */
   :global(.seite[data-eng]:not([data-eng='0'])) :is(.zielzeile) { margin-top: 6px; }
   :global(.seite[data-eng='1'] .plan :is(.profil, .verlauf)) { height: 30px !important; }

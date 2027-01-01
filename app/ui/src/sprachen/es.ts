@@ -109,6 +109,7 @@ export const es: Record<Text, string> = {
   'Tritt los': 'Pedalea',
   'Ziel {watt} W': 'Objetivo {watt} W',
   'Ohne Zielleistung': 'Sin potencia objetivo',
+  'Ziel {tf}': 'Meta {tf}',
   'im Ziel': 'en el objetivo',
   '{watt} W mehr': '{watt} W más',
   '{watt} W weniger': '{watt} W menos',

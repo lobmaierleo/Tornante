@@ -51,6 +51,7 @@ struct FahrtSeite: View {
                     Text(t("danach")).font(.system(size: 30)).foregroundStyle(Farbe.tinte2)
                     Text("\(t(ARTEN[d.art] ?? d.art)) \(uhr(d.dauer_s))")
                     if let w = d.watt { Text("\(ganz(w)) W").font(.system(size: 34)).foregroundStyle(Farbe.tinte2) } else if let s = d.steigung { Text(prozent(s)).font(.system(size: 34)).foregroundStyle(Farbe.tinte2) }
+                    if let tf = d.tf { Text("\(ganz(tf)) rpm").font(.system(size: 34)).foregroundStyle(Farbe.tinte2) }
                 }
             }.font(.breit(48))
             HStack(alignment: .firstTextBaseline, spacing: 20) { Text(ganz(a.werte.leistung)).font(.breit(270, .bold)); Text("W").font(.system(size: 64)).foregroundStyle(Farbe.tinte2) }
@@ -58,7 +59,7 @@ struct FahrtSeite: View {
             ziel.font(.system(size: 40, weight: .semibold))
             ForEach(f.hinweise + [a.meldung, f.text].compactMap { $0 }, id: \.self) { Text($0).font(.system(size: 30, weight: .medium)) }
             HStack(alignment: .bottom) {
-                wert(ganz(a.werte.trittfrequenz), "rpm", t("Trittfrequenz")); wert(ganz(a.werte.puls), "bpm", t("Puls"))
+                wert(ganz(a.werte.trittfrequenz), "rpm", trittziel ?? t("Trittfrequenz")); wert(ganz(a.werte.puls), "bpm", t("Puls"))
                 if let r = f.rest_s { wert(uhr(r), "", t("noch im Abschnitt"), 110) } else if let g = f.schaltung { wert("\(g.gang)", "", t("Gang"), 110) }
                 wert(uhr(f.zeit_s), "", t("Fahrzeit"))
                 if f.rest_s != nil, let g = f.schaltung { wert("\(g.gang)", "", t("Gang")) }
@@ -103,6 +104,10 @@ struct FahrtSeite: View {
             default: EmptyView()
             }
         }
+    }
+    /// Steht statt des Namens unter der Trittfrequenz.
+    private var trittziel: String? {
+        f.ziel_tf.map { t("Ziel {tf}", ["tf": ganz($0)]) + (["im_ziel": " ✓", "zu_niedrig": " ↑", "zu_hoch": " ↓"][f.abweichung_tf ?? ""] ?? "") }
     }
     private func wert(_ w: String, _ einheit: String, _ name: String, _ g: CGFloat = 68) -> some View {
         VStack(spacing: 6) {

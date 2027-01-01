@@ -11,6 +11,7 @@ pub mod protokoll;
 pub mod schaltung;
 pub mod simulation;
 pub mod sprache;
+pub mod strasse;
 pub mod trainer;
 pub mod weitere;
 pub mod workout;

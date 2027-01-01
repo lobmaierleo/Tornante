@@ -1,1 +1,1 @@
-Die Knöpfe beim Fahren bleiben jetzt immer sichtbar.
+Das Trittfrequenz-Ziel steht jetzt direkt unter der Trittfrequenz. Tempo und Strecke kommen aus Leistung, Gewicht und Steigung statt von der Rolle. Die Knöpfe beim Fahren bleiben immer sichtbar.
