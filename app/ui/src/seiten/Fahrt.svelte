@@ -31,28 +31,6 @@
   const mitte = $derived(f.rest_s != null ? 'rest' : f.schaltung ? 'gang' : 'zeit');
   const HOEHE = 'clamp(56px,24vh - 54px,250px)';
 
-  // Ruhige Leiste: Wer nur fährt, sieht unten nur „Pause“. Jede Bewegung und jede Taste holt den Rest zurück.
-  const RUHE_MS = 6000;
-  let ruhig = $state(false), wecker: ReturnType<typeof setTimeout>, zeiger = '';
-  const beschaeftigt = $derived(!!f.pausiert || menue || endet || z.geraeteOffen || z.anleitung);
-  function wecke() {
-    ruhig = false;
-    clearTimeout(wecker);
-    if (!beschaeftigt) wecker = setTimeout(schlafe, RUHE_MS);
-  }
-  function schlafe() {
-    // Unter einer ruhenden Maus oder dem Tastaturfokus verschwindet kein Knopf.
-    const benutzt = '.weicht:focus-visible, .weicht :focus-visible' + (matchMedia('(hover: hover)').matches ? ', .weicht:is(button):hover, .weicht button:hover' : '');
-    if (document.querySelector(benutzt)) wecke(); else ruhig = true;
-  }
-  $effect(() => { void beschaeftigt; untrack(wecke); return () => clearTimeout(wecker); });
-  function bewegt(e: PointerEvent) {
-    // Browser melden auch dann eine Bewegung, wenn sich nur die Seite unter der Maus ändert.
-    const ort = `${e.screenX} ${e.screenY}`;
-    if (ort !== zeiger) wecke();
-    zeiger = ort;
-  }
-
   // Was der Kern nicht selbst ausführt: Menüs und Fenster. Seine Zähler zeigen auch sehr kurze Drücke.
   const OEFFNET: Partial<Record<Funktion, () => void>> = { beenden: () => (endet = true), modus: () => (menue = true), werte: () => (mehr = !mehr) };
   let gesehen: Partial<Record<Knopf, number>> = { ...z.a?.click?.zaehler };
@@ -61,8 +39,6 @@
     for (const [k, n] of Object.entries(c?.zaehler ?? {}) as [Knopf, number][]) {
       if (n > (gesehen[k] ?? 0) && !c!.auswahl && !z.anleitung) {
         const was = funktion(c, k)!, oeffne = OEFFNET[was];
-        // Schalten geschieht dauernd und zeigt sich am Gang, dafür bleibt die Leiste ruhig.
-        if (!(f.schaltung && (was === 'schwerer' || was === 'leichter'))) untrack(wecke);
         if (oeffne) { z.geraeteOffen = false; oeffne(); }
       }
       gesehen[k] = n;
@@ -112,7 +88,6 @@
   });
 
   function taste(e: KeyboardEvent) {
-    if (!['h', 'r', 'PageUp', 'PageDown'].includes(e.key)) wecke();
     if (e.metaKey || e.ctrlKey || e.altKey || endet || z.geraeteOffen || e.target instanceof HTMLSelectElement) return;
     if (e.key === 'Escape' && menue) { menue = false; return; }
     const auf_knopf = e.target instanceof HTMLButtonElement;
@@ -133,7 +108,7 @@
   }
 </script>
 
-<svelte:window onkeydown={taste} onpointermove={bewegt} onpointerdown={wecke} onfocusin={wecke} onclick={(e) => menue && !(e.target as HTMLElement).closest('.wahl') && (menue = false)} />
+<svelte:window onkeydown={taste} onclick={(e) => menue && !(e.target as HTMLElement).closest('.wahl') && (menue = false)} />
 
 <div class={["zeile zwischen kopf", { haelt: f.pausiert }]}>
   <span aria-live="polite">{f.pausiert ? GRUND[f.pausiert] : f.titel}</span>
@@ -184,7 +159,7 @@
     </div>
   </div>
   <div class="mehrzeile">
-    <button class="link leise weicht" aria-expanded={mehr} aria-keyshortcuts="W" onclick={() => (mehr = !mehr)}>{mehr ? t('Weniger Werte') : t('Mehr Werte')}<Taste innen f="werte" /></button>
+    <button class="link leise" aria-expanded={mehr} aria-keyshortcuts="W" onclick={() => (mehr = !mehr)}>{mehr ? t('Weniger Werte') : t('Mehr Werte')}<Taste innen f="werte" /></button>
     {#if mehr}
       <dl>
         <div><dt>{t('Ø Leistung')}</dt><dd>{ganz(f.gesamt.leistung)} W</dd></div>
@@ -205,8 +180,8 @@
   <Leistungsverlauf {...f.verlauf} ftp={f.ftp} hoehe={HOEHE} label={t('Leistung bisher')} />
 {/if}</div>
 
-<div class={['steuer', { ruhig }]} bind:this={wurzel}>
-  <div class="zeile weicht">
+<div class="steuer" bind:this={wurzel}>
+  <div class="zeile">
     {#if leiste}
       <button class="platte stufe" aria-label={t('{name} senken', { name: t(STELLNAME[leiste.was]) })} aria-keyshortcuts="-" onclick={() => stelle(-1)}>−{#if !f.schaltung}<Taste f="leichter" />{/if}</button>
       <span class="stand" aria-label="{t(STELLNAME[leiste.was])} {stellwert(leiste)}">{stellwert(leiste)}</span>
@@ -224,7 +199,7 @@
     </div>
   </div>
   <button class="haupt pause" aria-keyshortcuts="Space" onclick={pause}><Symbol name={f.pausiert ? 'start' : 'pause'} voll={!!f.pausiert} dick={!f.pausiert} />{f.pausiert ? t('Weiter#Fahrt') : t('Pause')}<Taste f="pause" /></button>
-  <div class="zeile weicht rechts">
+  <div class="zeile rechts">
     <button class="platte" aria-label={f.workout ? t('Überspringen') : t('Neue Runde')} aria-keyshortcuts="ArrowRight" onclick={ueberspringe}><Symbol name={f.workout ? 'weiter' : 'runde'} /><span class="lang">{f.workout ? t('Überspringen') : t('Runde')}</span><Taste f="ueberspringen" /></button>
     {#if f.zurueck}<button class="platte" data-zurueck aria-label={t('Zurück vor das Überspringen')} aria-keyshortcuts="ArrowLeft" onclick={zurueck}><span class="spiegel"><Symbol name="weiter" /></span><span class="lang">{t('Zurück')}</span><Taste f="zurueck" /></button>{/if}
     <button class={f.geschafft ? 'platte' : 'leise'} aria-keyshortcuts="Escape" onclick={() => (endet = true)}>{t('Beenden')}<Taste f="beenden" /></button>
@@ -288,11 +263,6 @@
   .steuer { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; width: 100%; position: sticky; bottom: calc(12px + var(--r-unten)); z-index: 1; }
   .steuer > .zeile { gap: 10px; }
   .rechts > :last-child { margin-left: auto; }
-  /* Unsichtbar, aber für Tastatur und Vorleser noch da. */
-  .weicht, .weicht > * { transition: opacity .25s, background-color .15s; }
-  :global(.seite:has(> .ruhig)) { cursor: none; }
-  :global(.seite:has(> .ruhig) .weicht), :global(.seite:has(> .ruhig) .weicht > *) { opacity: 0; pointer-events: none; transition-duration: .9s; }
-  @media (prefers-reduced-motion: reduce) { .weicht, .weicht > * { transition: none; } }
   .stufe { width: 60px; padding: 0; font-size: 28px; }
   .stand { font-size: 20px; font-weight: 600; min-width: 86px; text-align: center; }
   .pause { padding: 0 40px; }

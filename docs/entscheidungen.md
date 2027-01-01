@@ -93,8 +93,7 @@ Warum Tornante sich so verhält, wie es sich verhält.
 
 ## Fahrbildschirm
 - **In der Mitte steht unter der Leistung, was gerade zählt:** im Workout die Restzeit des Abschnitts, beim freien Fahren der Gang, ohne Schaltung die Fahrzeit. Oben rechts steht der nächste Abschnitt; er war vorher unter „Mehr Werte“ versteckt.
-- **Ruhige Leiste:** Nach 6 Sekunden ohne Maus und Tasten bleibt unten nur „Pause“. „Pause“ steht deshalb immer in der Mitte und bewegt sich nie, sonst wiche der Knopf der Maus aus. Es ändert sich nur die Deckkraft, kein Platz, damit die Zahlen nicht springen. Unter einer ruhenden Maus, in Pausen und bei offenen Fenstern bleibt alles stehen.
-- **Schalten weckt die Leiste nicht.** Es geschieht dauernd und zeigt sich am Gang. Die großen Schalttasten bleiben immer sichtbar.
+- **Alle Knöpfe bleiben beim Fahren sichtbar** (Wunsch des Nutzers). Früher blieb nach 6 Sekunden nur „Pause“ stehen. „Pause“ steht weiter in der Mitte und bewegt sich nie.
 - **Freie Fahrt zeichnet ihre Leistung** wie den Plan eines Workouts. Das Bild fasst mindestens zehn Minuten und füllt sich von links. Die Farbe folgt einem kurzen Mittel, sonst entstünde an einer Zonengrenze ein Strichcode.
 
 ## Leistung anzeigen

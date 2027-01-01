@@ -257,20 +257,11 @@ try {
     if (unten > height || plan > oben) throw new Error(`Bedienung bei ${width} × ${height}: Leiste ab ${oben}, Pause bis ${unten}, Plan bis ${plan}`);
   }
   ok('Pause in jedem Fenster erreichbar');
-  // Ruhige Leiste: Nach 6 s bleibt nur Pause, eine Bewegung holt alles zurück, unter der Maus verschwindet nichts.
-  const maus = (x, y) => cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
-  const ruhig = () => js("!!document.querySelector('.ruhig')");
-  const deckt = () => js("[...document.querySelectorAll('.steuer .weicht')].map(e=>getComputedStyle(e).opacity).join()+' '+getComputedStyle(document.querySelector('.pause')).opacity");
-  await maus(700, 300); await schlafe(7600);
-  if (!await ruhig() || await deckt() !== '0,0 1') throw new Error(`Leiste wird nicht ruhig: ${await deckt()}`);
-  await bild('fahrt-ruhig');
-  await maus(720, 310); await schlafe(500);
-  if (await ruhig() || await deckt() !== '1,1 1') throw new Error(`Leiste kommt nicht zurück: ${await deckt()}`);
-  const [mx, my] = await js("(()=>{const r=document.querySelector('.rechts button').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
-  await maus(mx, my); await schlafe(6500);
-  if (await ruhig()) throw new Error('Knopf verschwindet unter der Maus');
-  await maus(700, 300);
-  ok('Ruhige Leiste: nur Pause bleibt, Bewegung holt alles zurück');
+  // Auch wenn lange nichts passiert, bleiben alle Knöpfe und der Mauszeiger sichtbar.
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 700, y: 300 }); await schlafe(7600);
+  const blass = await js("[...document.querySelectorAll('.steuer button, .mehrzeile button')].filter(e=>{for(let x=e;x;x=x.parentElement){const s=getComputedStyle(x);if(+s.opacity<1||s.visibility==='hidden'||s.cursor==='none')return true}}).map(e=>e.textContent.trim()).join()");
+  if (blass) throw new Error(`Knöpfe beim Fahren ausgeblendet: ${blass}`);
+  ok('Alle Knöpfe bleiben beim Fahren sichtbar');
   await taste(' ');
   await bis(/Pausiert/, 'Pause');
   const zeit = async () => (await text()).match(/([\d:]+) Fahrzeit/)[1];
