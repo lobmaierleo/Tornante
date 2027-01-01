@@ -72,7 +72,7 @@ try {
     console.log('BESTANDEN');
     process.exit(0);
   }
-  await bis(/Noch kein Workout|No workout yet/, 'Start');
+  await bis(/Willkommen bei Tornante|Welcome to Tornante/, 'Start');
   const profil = JSON.parse(await js(`__TAURI__.core.invoke('aufruf',{eingabe:'{"art":"takt"}'})`)).ansicht.profil;
   await ruf({ art: 'profil', profil: { ...profil, sprache: 'de' } });
   await bis(/Noch kein Workout/, 'Deutsch');

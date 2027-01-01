@@ -59,8 +59,9 @@ async function geheDurch(code, system) {
     for (const [b, h] of [[1440, 900], [720, 640], [360, 780]]) {
       await groesse(b, h);
       await schlafe(150);
-      befunde[`${name} ${b}`] = await js(SCHAU);
+      // Erst das Bild: Es erzwingt einen gezeichneten Stand, und erst dann hat die Fahrt ihre Schrift an die neue Größe angepasst.
       await bild(`${name}-${b}`);
+      befunde[`${name} ${b}`] = await js(SCHAU);
     }
     await groesse(1440, 900);
   };
