@@ -8,7 +8,7 @@ export const RECHTS: Knopf[] = ['plus', 'y', 'z', 'a', 'b'];
 export const ZEICHEN: Record<Knopf, string> = { plus: '+', minus: '−', a: 'A', b: 'B', y: 'Y', z: 'Z', links: '←', hoch: '↑', rechts: '→', runter: '↓' };
 export const TUT: Record<Funktion, Text> = {
   schwerer: 'Schwerer', leichter: 'Leichter', pause: 'Pause und Weiter', beenden: 'Fahrt beenden', ueberspringen: 'Abschnitt überspringen', zurueck: 'Überspringen zurücknehmen',
-  modus: 'Betriebsart', werte: 'Mehr Werte', musik: 'Musik an und aus', titel: 'Nächster Titel',
+  modus: 'Betriebsart', werte: 'Mehr Werte', musik: 'Musik an und aus', titel: 'Nächster Titel', lauter: 'Lauter', leiser: 'Leiser',
 };
 
 export const funktion = (c: Click | null | undefined, k: Knopf) => (Object.entries(c?.belegung ?? {}) as [Funktion, Knopf][]).find(([, x]) => x === k)?.[0];

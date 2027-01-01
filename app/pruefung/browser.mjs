@@ -392,6 +392,12 @@ try {
   for (let i = 0; i < 30 && !(await lage()).startsWith('true'); i++) await schlafe(100);
   if (!lageVorher.startsWith('false') || await lage() !== lageVorher.replace('false', 'true')) throw new Error(`Musiktasten: ${await lage()}, vorher ${lageVorher}`);
   await hellUndDunkel('musik-click');
+  const laut = () => js("document.querySelector('.musik .pegel i').style.height");
+  const lautVorher = parseInt(await laut());
+  await taste('g'); await klick('Click: ↑'); await klick('Schließen'); await schlafe(300);
+  if (parseInt(await laut()) !== lautVorher + 10) throw new Error(`↑ macht nicht lauter: ${await laut()} statt ${lautVorher + 10} %`);
+  await taste('g'); await klick('Click: ↓'); await klick('Schließen'); await schlafe(300);
+  if (parseInt(await laut()) !== lautVorher) throw new Error(`↓ macht nicht leiser: ${await laut()} statt ${lautVorher} %`);
   await taste('g'); await klick('Click: Z'); await klick('Click: Z'); await klick('Schließen');
   await bis(/Rückenwind/, 'Zweimal Z spielt den vorigen Titel');
   for (const [width, height] of [[1360, 612], [1024, 700], [720, 612], [375, 812], [1440, 900]]) {

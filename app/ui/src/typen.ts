@@ -29,7 +29,7 @@ export interface Geraet {
   trainer: boolean; click: boolean; dienste: number[]; puls: number | null; leistung: number | null;
 }
 export type Knopf = 'plus' | 'minus' | 'a' | 'b' | 'y' | 'z' | 'links' | 'hoch' | 'rechts' | 'runter';
-export type Funktion = 'schwerer' | 'leichter' | 'pause' | 'ueberspringen' | 'zurueck' | 'beenden' | 'modus' | 'werte' | 'musik' | 'titel';
+export type Funktion = 'schwerer' | 'leichter' | 'pause' | 'ueberspringen' | 'zurueck' | 'beenden' | 'modus' | 'werte' | 'musik' | 'titel' | 'lauter' | 'leiser';
 /** Verbundener Zwift Click; `neu`: Die Anleitung wurde noch nicht gezeigt. */
 export interface Click {
   /** Ein Menü oder eine Rückfrage ist offen: Die Tasten wählen dort, statt aufs Rad zu wirken. */

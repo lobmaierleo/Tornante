@@ -39,9 +39,9 @@
     {@render knopf('naechster', t('Nächster Titel'), 'weiter', 'titel', '', m.vor)}
     {#if m.lautstaerke != null}
       <span class="laut">
-        {@render knopf('leiser', t('Leiser'), 'minus')}
+        {@render knopf('leiser', t('Leiser'), 'leiser', 'leiser')}
         <span class="pegel" role="img" aria-label={t('Lautstärke {wert}', { wert: pz(m.lautstaerke) })}><i style:height="{m.lautstaerke}%"></i></span>
-        {@render knopf('lauter', t('Lauter'), 'plus')}
+        {@render knopf('lauter', t('Lauter'), 'lauter', 'lauter')}
       </span>
     {/if}
   </div>

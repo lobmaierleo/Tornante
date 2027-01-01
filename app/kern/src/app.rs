@@ -1309,7 +1309,7 @@ impl App {
             self.sofort = true;
             let Some(f) = self.fahrt.as_ref() else { continue };
             // Eine Taste von links beweist, dass links gerade nicht gesperrt ist.
-            let Some(funktion) = click::funktion(self.nur_rechts() && !k.ist_links(), k) else { continue };
+            let Some(funktion) = click::funktion(self.nur_rechts() && !k.ist_links(), self.lautstaerke_stellbar(), k) else { continue };
             let _ = match funktion {
                 Funktion::Schwerer => self.schalte(1),
                 Funktion::Leichter => self.schalte(-1),
@@ -1327,6 +1327,10 @@ impl App {
                 }
                 Funktion::Titel => {
                     self.wechsle_titel();
+                    Ok(())
+                }
+                Funktion::Lauter | Funktion::Leiser => {
+                    self.wuensche_musik(if funktion == Funktion::Lauter { musik::Wunsch::Lauter } else { musik::Wunsch::Leiser });
                     Ok(())
                 }
                 // Das sind Fenster und Menüs. Die Oberfläche öffnet sie, sobald der Zähler steigt.
@@ -1347,6 +1351,9 @@ impl App {
     }
     fn musik_verbunden(&self) -> bool {
         if self.demo.is_some() { self.musik_demo.is_some() } else { self.musik_moeglich && self.musik_an }
+    }
+    fn lautstaerke_stellbar(&self) -> bool {
+        self.musik_verbunden() && self.musik.lautstaerke_stellbar()
     }
     fn frage_musik(&mut self) {
         if self.musik_verbunden() {
@@ -1890,7 +1897,7 @@ impl App {
         let nur_rechts = self.nur_rechts();
         json!({
             "nur_rechts": nur_rechts,
-            "belegung": click::belegung(zweiteilig, nur_rechts).iter().map(|(k, f)| (json!(f).as_str().unwrap_or_default().to_string(), json!(k))).collect::<serde_json::Map<_, _>>(),
+            "belegung": click::belegung(zweiteilig, nur_rechts, self.lautstaerke_stellbar()).iter().map(|(k, f)| (json!(f).as_str().unwrap_or_default().to_string(), json!(k))).collect::<serde_json::Map<_, _>>(),
             "neu": self.fahrt.is_none() && !(if self.demo.is_some() { self.demo_erklaert } else { self.profil.click_erklaert }),
             "zweiteilig": zweiteilig,
             "teile": da.iter().map(|(g, c)| json!({ "id": g.b.id, "seite": g.b.seite, "bereit": c.bereit, "gesperrt": c.gesperrt, "batterie": c.batterie })).collect::<Vec<_>>(),

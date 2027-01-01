@@ -983,6 +983,17 @@ fn musik_mit_dem_click() {
     // Y schaltet nichts um: Danach tut jede Taste, was sie immer tut.
     let a = druecke(&mut s, "plus");
     assert_eq!((gang(&a), &a["musik"]["lautstaerke"]), (12, &json!(60)));
+    // Lauter und Leiser haben eigene Tasten, der Gang bleibt dabei stehen.
+    let b = &a["click"]["belegung"];
+    assert_eq!((&b["lauter"], &b["leiser"], &b["schwerer"], &b["leichter"], &b["modus"]), (&json!("hoch"), &json!("runter"), &json!("plus"), &json!("minus"), &Value::Null));
+    let a = druecke(&mut s, "hoch");
+    assert_eq!((gang(&a), &a["musik"]["lautstaerke"]), (12, &json!(70)));
+    druecke(&mut s, "runter");
+    let a = druecke(&mut s, "runter");
+    assert_eq!((gang(&a), &a["musik"]["lautstaerke"]), (12, &json!(50)));
+    let a = druecke(&mut s, "minus");
+    assert_eq!((gang(&a), &a["musik"]["lautstaerke"]), (11, &json!(50)));
+    druecke(&mut s, "plus");
     assert_eq!(druecke(&mut s, "a")["fahrt"]["pausiert"], "nutzer");
     assert_eq!(druecke(&mut s, "y")["musik"]["lage"], "laeuft", "auch in der Pause");
     let a = druecke(&mut s, "z");

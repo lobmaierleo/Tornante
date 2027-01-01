@@ -115,7 +115,8 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - **Jede Taste hat beim Fahren genau eine Funktion, jede Funktion genau eine Taste.** Kein Umschalten, und Mehrfachdruck nur bei Z. Links: − leichter, ↑ Betriebsart, ↓ mehr Werte, → überspringen (frei: neue Runde), ← Überspringen zurücknehmen. Rechts: + schwerer, A Pause und Weiter, B beenden mit Rückfrage, Y Musik an und aus, Z nächster Titel, zweimal schnell Z voriger Titel (Wunsch des Nutzers). Die vorige Belegung (Z mehrfach drücken, Y schaltet fünf Sekunden auf Musik, B wie −) war dem Nutzer zu kompliziert.
 - Die Liste steht nur in `click::BELEGUNG`. Tastenzeichen und Anleitung lesen sie aus der Ansicht und können nicht davon abweichen.
 - **Ersatz, solange der linke Teil gesperrt oder nicht verbunden ist:** + schwerer, B leichter, A Pause, Z überspringen, Y Musik. Ein Teil, der nur schläft, ändert die Belegung nicht.
-- Ohne Taste bleiben Lautstärke und in der Betriebsart Steigung oder Widerstand der Grundwert: Zehn Tasten reichen nicht für alles, und die Gänge verändern dort dasselbe.
+- **Lauter und Leiser haben eigene Tasten** (Wunsch des Nutzers): Ist ein Player verbunden, dessen Lautstärke sich stellen lässt, gehören ihnen ↑ und ↓. Betriebsart und mehr Werte ändert man beim Fahren selten; sie gehen dann auf dem Bildschirm und mit M und W. Ohne Player behalten ↑ und ↓ diese beiden Funktionen. Im Player stehen Lautsprecher statt + und −, sonst sieht es aus, als lägen Lautstärke und Gang auf derselben Taste.
+- Ohne Taste bleibt in der Betriebsart Steigung oder Widerstand der Grundwert: Zehn Tasten reichen nicht für alles, und die Gänge verändern dort dasselbe.
 - **Zweimal Z:** Ein einzelner Druck wartet 400 ms auf einen zweiten, bevor der nächste Titel kommt. Sofort zu springen und danach zurückzunehmen wäre hörbar und bei vielen Spielern unzuverlässig, weil „zurück“ dort oft erst an den Titelanfang springt. In der Ersatzbelegung überspringt Z weiter sofort den Abschnitt.
 - **Doppelte Meldung:** Der linke Teil reicht Tasten des rechten bis zu 200 ms später weiter. Derselbe Druck von einem anderen Teil zählt 500 ms lang nicht.
 - **Schlafen:** Während der Fahrt hält die App den Click wach und verbindet ihn nach dem Aufwachen sofort neu. Ohne Fahrt darf er nach 10 Minuten schlafen (Knopfzelle).
@@ -138,7 +139,7 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - **Windows** hat dafür die Mediensteuerung, samt Bild.
 - **Mac:** Apple bietet keine dokumentierte Schnittstelle. Die App fragt MediaRemote, das zu macOS gehört und seit macOS 15.4 nur noch Apples eigenen Programmen antwortet. Deshalb läuft `musik.js` in `osascript` neben der App. Ein Update von macOS kann das jederzeit beenden; dann meldet der Player „nicht verfügbar“, das Training läuft weiter.
 - Das Bild liefert dieser Weg nicht. Von Spotify holt die App es über ein Apple-Event (macOS fragt einmal), sonst zeigt sie das Symbol der App. Das Fenster lädt Bilder nur aus der App selbst (`huelle`) und von Spotifys Bildservern; andere Adressen verwirft der Kern.
-- **+ und − stellen die Lautstärke des Geräts.** Eine eigene je App gibt es auf dem Mac nicht für alle.
+- **Lauter und Leiser stellen die Lautstärke des Geräts.** Eine eigene je App gibt es auf dem Mac nicht für alle.
 - Die App sieht erst nach, wenn der Nutzer die Musik verbindet, speichert nichts davon und öffnet nie von selbst einen Spieler.
 - **Der Player ist nur zu sehen, wenn etwas läuft** (Wunsch des Nutzers). Nach dem Anhalten bleibt er 30 Sekunden stehen, damit man gleich fortsetzen kann. Danach holt ihn die Musiktaste am Click oder die Musik-App zurück.
 - Er steht nur auf dem Fahrbildschirm: groß in der Ecke, in kleinen Fenstern als Zeile unter der Überschrift.

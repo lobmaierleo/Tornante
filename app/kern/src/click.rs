@@ -74,6 +74,8 @@ pub enum Funktion {
     Musik,
     /// Einmal: nächster Titel, zweimal schnell: voriger.
     Titel,
+    Lauter,
+    Leiser,
 }
 /// Jede Taste hat genau eine Funktion und jede Funktion genau eine Taste, nur Z wechselt den Titel in beide
 /// Richtungen. Bildschirm und Anleitung lesen dieselbe
@@ -90,16 +92,32 @@ pub const BELEGUNG: [(Knopf, Funktion); 10] = [
     (Knopf::Y, Funktion::Musik),
     (Knopf::Z, Funktion::Titel),
 ];
+/// Mit verbundenem Player, dessen Lautstärke sich stellen lässt: Lauter und Leiser brauchen eigene Tasten. Betriebsart
+/// und weitere Werte ändert man beim Fahren selten, sie bleiben auf dem Bildschirm.
+pub const MIT_MUSIK: [(Knopf, Funktion); 10] = {
+    let mut b = BELEGUNG;
+    b[6].1 = Funktion::Lauter;
+    b[7].1 = Funktion::Leiser;
+    b
+};
 /// Ersatz, solange der linke Teil fehlt oder gesperrt ist: Der rechte muss zum Fahren reichen.
 pub const NUR_RECHTS: [(Knopf, Funktion); 5] =
     [(Knopf::Plus, Funktion::Schwerer), (Knopf::B, Funktion::Leichter), (Knopf::A, Funktion::Pause), (Knopf::Z, Funktion::Ueberspringen), (Knopf::Y, Funktion::Musik)];
 
 /// Der ältere Click hat nur + und −, die ersten zwei Einträge.
-pub fn belegung(zweiteilig: bool, nur_rechts: bool) -> &'static [(Knopf, Funktion)] {
-    if !zweiteilig { &BELEGUNG[..2] } else if nur_rechts { &NUR_RECHTS } else { &BELEGUNG }
+pub fn belegung(zweiteilig: bool, nur_rechts: bool, lautstaerke: bool) -> &'static [(Knopf, Funktion)] {
+    if !zweiteilig {
+        &BELEGUNG[..2]
+    } else if nur_rechts {
+        &NUR_RECHTS
+    } else if lautstaerke {
+        &MIT_MUSIK
+    } else {
+        &BELEGUNG
+    }
 }
-pub fn funktion(nur_rechts: bool, k: Knopf) -> Option<Funktion> {
-    belegung(true, nur_rechts).iter().find(|b| b.0 == k).map(|b| b.1)
+pub fn funktion(nur_rechts: bool, lautstaerke: bool, k: Knopf) -> Option<Funktion> {
+    belegung(true, nur_rechts, lautstaerke).iter().find(|b| b.0 == k).map(|b| b.1)
 }
 
 /// Bit in der Tastenmaske des neueren Click.
@@ -297,6 +315,16 @@ mod tests {
             assert_eq!(lies(kaputt), None, "{kaputt:?}");
         }
         assert_eq!((Seite::aus_seriennummer(b"0B-1234"), Seite::aus_seriennummer(b"09-1"), Seite::aus_seriennummer(b"x")), (Some(Seite::Links), None, None));
+    }
+    #[test]
+    fn jede_taste_hat_eine_funktion() {
+        for b in [&BELEGUNG[..], &MIT_MUSIK, &NUR_RECHTS] {
+            for (i, x) in b.iter().enumerate() {
+                assert!(b[i + 1..].iter().all(|y| x.0 != y.0 && x.1 != y.1), "{x:?} doppelt");
+            }
+        }
+        assert_eq!((funktion(false, true, Knopf::Hoch), funktion(false, true, Knopf::Runter)), (Some(Funktion::Lauter), Some(Funktion::Leiser)));
+        assert_eq!((funktion(false, true, Knopf::Plus), funktion(false, true, Knopf::Minus)), (Some(Funktion::Schwerer), Some(Funktion::Leichter)));
     }
     #[test]
     fn begruessung() {

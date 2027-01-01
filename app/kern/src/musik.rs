@@ -99,6 +99,9 @@ impl Musik {
     pub fn bedienbar(&self) -> bool {
         self.stand.as_ref().is_some_and(|s| s.lage != Lage::Fehlt)
     }
+    pub fn lautstaerke_stellbar(&self) -> bool {
+        self.stand.as_ref().is_some_and(|s| s.lage != Lage::Fehlt && s.lautstaerke.is_some())
+    }
     pub fn wuensche(&mut self, w: Wunsch, jetzt: f64) -> Option<Befehl> {
         let position = self.position(jetzt);
         let s = self.stand.as_mut()?;
