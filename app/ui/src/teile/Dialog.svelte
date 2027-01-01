@@ -15,4 +15,6 @@
 <style>
   .kopf { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
   .kopf button { margin: -8px -12px 0 0; }
+  h2 { min-width: 0; overflow-wrap: anywhere; }
+  .kopf .rund { min-width: 40px; }
 </style>

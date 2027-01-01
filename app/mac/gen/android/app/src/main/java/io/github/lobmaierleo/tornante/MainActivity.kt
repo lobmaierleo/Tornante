@@ -29,6 +29,9 @@ class MainActivity : TauriActivity() {
       webView.requestFocus()
     }
     webView.setBackgroundColor(Color.TRANSPARENT)
+    // Große Systemschrift gilt auch hier, aber nur so weit, wie die Fahrt noch auf kleine Handys passt. Hineinzoomen ist aus.
+    webView.settings.textZoom = webView.settings.textZoom.coerceAtMost(115)
+    webView.settings.setSupportZoom(false)
     // Kamera, Statusleiste und Gestenbalken verdecken nichts.
     ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { v, raender ->
       val r = raender.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())

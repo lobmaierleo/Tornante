@@ -55,7 +55,7 @@
     .reihe :global(:is(.profil, .umriss)) { display: none; }
   }
   @media (max-width: 560px) { .reihe { grid-template-columns: 1fr 44px 52px 60px; gap: 8px; font-size: 18px; } .z small { white-space: normal; } .name { font-size: 18px; } .woche { flex-wrap: wrap; gap: 2px 20px; } }
-  @media (max-height: 500px) and (min-width: 640px) {
+  @media (max-height: 500px) and (min-width: 540px) {
     .erste, .woche { margin-top: 10px; }
     .reihe { grid-template-columns: 104px 1fr 56px 56px 64px; min-height: 60px; padding-block: 6px; font-size: 18px; }
     .t { grid-column: auto; margin: 0; }

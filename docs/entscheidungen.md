@@ -156,5 +156,14 @@ Warum Tornante sich so verhält, wie es sich verhält.
 - Das geschätzte Trainingsziel (Erholung, Grundlage, Schwelle, VO₂max) ist entfallen. Zonenfarben bleiben.
 - Gruppen stehen als eine Liste mit Namen und Workout-Kennungen in den Einstellungen (`gruppen`). Workouts bleiben davon unberührt, eine gelöschte Gruppe löscht nie ein Workout.
 
+## Passt auf jeden Bildschirm
+- **Hineinzoomen ist aus** (Wunsch des Nutzers). Beim Fahren verrutscht sonst der Bildschirm. Eine größere Systemschrift gilt auf Android weiter, aber höchstens 15 % größer, mehr passt auf kleinen Handys nicht neben die Knöpfe.
+- **Beim Fahren bleiben die Knöpfe immer frei.** Wird es zu voll, werden zuerst die Zahlen schmaler. Dann weichen der Reihe nach Plan, „Mehr Werte“, weitere Hinweise, Überschrift und Player. Leistung, Zeit, Puls und Trittfrequenz bleiben stehen.
+- `pruefung/grenzen.mjs` sucht das mit erfundenen Extremwerten auf 21 Bildschirmgrößen in Deutsch und Französisch, der Sprache mit den längsten Wörtern.
+
+## Erster Start
+- Wer die App zum ersten Mal öffnet, sieht drei Schritte: Trainer verbinden, FTP eintragen, losfahren. Mit dem ersten Workout, der ersten Fahrt oder der eigenen FTP verschwinden sie.
+- „Testversion“ steht dort und im Profil, solange `.github/release.md` mit `**Test version` beginnt.
+
 ## Vorführung (`?demo`)
 - Der Zusatz `?demo` an der Adresse startet mit simulierten Geräten und Beispiel-Workouts in einem eigenen Speicher. Die normale App bleibt leer und unberührt. `&tempo=20` lässt die simulierte Zeit schneller laufen.

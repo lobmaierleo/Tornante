@@ -92,7 +92,7 @@ const ok = (t) => console.log(`✓ ${t}`);
 try {
   await oeffne();
   // Erster Start: keine Workouts, keine Gruppen
-  await bis(/Noch kein Workout.*Workout bauen.*Frei fahren/, 'Leerer Start');
+  await bis(/Willkommen.*Trainer verbinden.*Workout bauen.*Frei fahren/, 'Leerer Start');
   await hellUndDunkel('start-leer');
   await taste('Enter');
   await taste('2');

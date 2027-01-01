@@ -21,6 +21,7 @@ Alles in `app/` ausführen. Fehlt `cargo` im PATH: `. ~/.cargo/env`.
 | Demo in allen Sprachen in Chrome, vorher bauen | `node pruefung/sprachen.mjs <Ordner>` |
 | Ganze Fahrt in der App (Mac, Windows in Git-Bash) | `pruefung/mac.sh <absoluter Ordner>` |
 | Handy, Tablet, Fernseher und Fernbedienung in Chrome, vorher bauen | `node pruefung/formate.mjs <Ordner>` |
+| Schwierige Fälle (lange Namen, fehlende Werte, viele Hinweise) auf 21 Bildschirmgrößen, vorher bauen | `node pruefung/grenzen.mjs <Ordner> [Muster]` |
 | Apps für LG und Samsung bauen und am nachgebauten Fernseher prüfen | `node tv/baue.mjs && node pruefung/tv.mjs <Ordner>` |
 | Texte der Apple-TV-App prüfen | `node appletv/texte.mjs` |
 | App bauen, nach der Oberfläche | `cd mac && ../ui/node_modules/.bin/tauri build` |

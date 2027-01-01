@@ -7,7 +7,10 @@
 --schrift:'Archivo Variable',system-ui,sans-serif}
 :root[data-thema=dunkel]{color-scheme:dark;--himmel:#0F171B;--schleier:#0F171B;--tinte:#F2F2F0;--tinte2:#C6D0CD;--gegen:#18191B;--linie:#ffffff24;--platte:#33413F;--druck:#42524F;--karte:#182220e0;--voll:#1B2624;--blass:#182220;--rot:#FF9C9F}
 *{box-sizing:border-box;margin:0}
-html{background:var(--himmel)}
+/* Wie eine App, nicht wie eine Seite: kein Hineinzoomen, kein Nachfedern, kein Markieren beim langen Drücken. */
+html{background:var(--himmel);touch-action:pan-x pan-y;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+:is(input,textarea,select,.markierbar){-webkit-user-select:text;user-select:text}
 body{font-family:var(--schrift);font-weight:500;color:var(--tinte);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 #app{display:contents}
 .seite{position:relative;height:100dvh;min-height:680px;padding:calc(var(--rand-oben) + var(--r-oben)) calc(var(--rand) + var(--r-rechts)) calc(var(--rand-unten) + var(--r-unten)) calc(var(--rand) + var(--r-links));display:flex;flex-direction:column;justify-content:space-between}
@@ -55,7 +58,7 @@ button,.btn{padding:0 18px}
 .rund{padding:0}
 }
 /* Handy quer: wenig Höhe, darum alles flacher. Dieselbe Grenze steht in den Seiten. */
-@media(max-height:500px) and (min-width:640px){
+@media(max-height:500px) and (min-width:540px){
 :root{--rand:20px;--rand-oben:12px;--rand-unten:12px}
 .seite{height:auto;min-height:100dvh;gap:12px}
 h1{font-size:34px}

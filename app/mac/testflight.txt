@@ -1,1 +1,1 @@
-iPad: Der leere Streifen unten ist weg, die Seite füllt den ganzen Bildschirm. iPhone wie in der Fassung davor.
+Hineinzoomen geht nicht mehr. Beim Fahren bleiben alle Werte und Knöpfe frei, auch mit vielen Hinweisen oder langen Zeiten. Beim ersten Start zeigen drei Schritte den Weg zur ersten Fahrt.

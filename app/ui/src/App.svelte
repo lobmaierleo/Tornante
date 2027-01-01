@@ -109,7 +109,7 @@
 
 <style>
   .lang { height: auto; min-height: 100dvh; gap: 26px; }
-  @media (max-height: 500px) and (min-width: 640px) { .lang { gap: 12px; } }
+  @media (max-height: 500px) and (min-width: 540px) { .lang { gap: 12px; } }
   .fehler { margin: auto; text-align: center; }
   .fehler .unter { justify-content: center; margin-bottom: 28px; }
   .toast { position: fixed; top: calc(104px + var(--r-oben)); left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; z-index: 5; }

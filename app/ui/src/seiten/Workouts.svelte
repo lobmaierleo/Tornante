@@ -188,9 +188,11 @@
   /* Auf dem iPad wie auf dem Handy: „Losfahren“ gleich unter dem Namen, sonst läge es unter dem Rand der Karte. */
   @media (hover: none) and (min-width: 1000px) and (max-height: 1100px) { section > :is(h2, .unter) { order: -2; } section > .zeile:not(.klein) { order: -1; margin-top: 18px; } }
   /* Handy quer: Liste und Workout nebeneinander. Die Liste scrollt mit der Seite, das Workout bleibt stehen. */
-  @media (max-height: 500px) and (min-width: 640px) {
-    .suche { flex: 1; flex-basis: 0; }
+  @media (max-height: 500px) and (min-width: 540px) {
+    .suche { flex: 1 0 190px; }
     .filter { flex-wrap: nowrap; }
+    .zeit { flex: none; }
+    .gruppen span { max-width: 130px; }
     .filter .gruppen { flex-wrap: nowrap; overflow-x: auto; }
     .gruppen button, .gruppen span { flex: none; }
     input[type='search'], select { min-height: 48px; font-size: 17px; }
@@ -210,4 +212,5 @@
     .marken { margin: 8px 0 10px; }
     .leer { padding: 24px; }
   }
+  @media (max-height: 500px) and (min-width: 540px) and (max-width: 700px) { .filter { flex-wrap: wrap; } .filter .gruppen { max-width: 100%; } }
 </style>

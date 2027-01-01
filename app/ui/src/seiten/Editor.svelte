@@ -340,7 +340,7 @@
   /* Schmal bekommt der Name eine eigene Zeile, sonst schneiden ihn die Knöpfe ab. */
   @media (max-width: 999px) { header { flex-direction: column; align-items: stretch; gap: 12px; } header .zeile { flex-wrap: nowrap; } }
   @media (max-width: 620px) { header .haupt { min-height: 52px; padding: 0 24px; font-size: 18px; } header .zeile { gap: 4px; } .name { font-size: 34px; } .angaben { grid-template-columns: 1fr; } .knoepfe { margin-left: 0; } }
-  @media (max-height: 500px) and (min-width: 640px) {
+  @media (max-height: 500px) and (min-width: 540px) {
     header { flex-direction: row; align-items: center; }
     .name { font-size: 28px; padding-block: 4px; }
     .unter { min-height: 0; }

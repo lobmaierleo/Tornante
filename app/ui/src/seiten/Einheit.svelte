@@ -84,7 +84,7 @@
   .klein { font-size: 16px; padding-bottom: 14px; }
   @media (max-width: 999px) { .mehr { grid-template-columns: 1fr; } .wert b { font-size: 38px; } .bild, details { padding-inline: 16px; } }
   /* Handy quer: „Fertig“ bleibt erreichbar, ohne an der Kurve vorbeizuscrollen. */
-  @media (max-height: 500px) and (min-width: 640px) {
+  @media (max-height: 500px) and (min-width: 540px) {
     h1 { font-size: min(var(--gross), 38px); }
     .werte { gap: 10px 36px; }
     .wert b { font-size: 32px; margin-bottom: 2px; }

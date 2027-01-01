@@ -60,6 +60,7 @@ Run these in `app/`:
 | `node pruefung/browser.mjs /tmp/tornante` | A complete ride in Google Chrome on macOS, after `npm run build` |
 | `pruefung/mac.sh /tmp/tornante-mac` | The same in the Mac, Windows or Linux app, with a separate data folder |
 | `node pruefung/formate.mjs /tmp/formate` | Phone, tablet and TV layouts, and riding with a TV remote only |
+| `node pruefung/grenzen.mjs /tmp/grenzen` | Edge cases (long names, missing values, many hints) on 21 screen sizes |
 | `node tv/baue.mjs && node pruefung/tv.mjs /tmp/tv` | The LG and Samsung apps, with imitations of their Bluetooth interfaces |
 | `node pruefung/android.mjs`, `pruefung/ios.sh`, `pruefung/appletv.sh` | A ride in emulators and simulators, see `.github/workflows/ci.yml` |
 | `python3 pruefung/lizenzen.py` | Licenses of all dependencies |
