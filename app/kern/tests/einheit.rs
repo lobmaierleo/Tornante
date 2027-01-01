@@ -706,6 +706,8 @@ struct Rad {
     kurbel: f64,
     ziel: Option<i16>,
     antworten: bool,
+    /// Tempo der Rolle je Kurbelumdrehung pro Minute, wie in einem festen Gang.
+    rolle: f64,
 }
 impl Rad {
     fn neu(bloecke: Value) -> Self {
@@ -717,7 +719,7 @@ impl Rad {
         s.ok(json!({ "art": "daten", "id": "T", "merkmal": 0x2ACC, "daten": [2, 0x40, 0, 0, 0x0C, 0x20, 0, 0] }));
         s.ok(json!({ "art": "daten", "id": "T", "merkmal": 0x2AD8, "daten": [50, 0, 0xE8, 3, 1, 0] }));
         s.ok(json!({ "art": "verbunden", "id": "P", "name": "P", "dienste": [0x1818] }));
-        let mut r = Rad { s, rpm: 0.0, pedal: 1.0, kurbel: 0.0, ziel: None, antworten: true };
+        let mut r = Rad { s, rpm: 0.0, pedal: 1.0, kurbel: 0.0, ziel: None, antworten: true, rolle: 0.0 };
         r.fahre(5.0, 0.0);
         r
     }
@@ -743,7 +745,7 @@ impl Rad {
             if i % 4 == 0 {
                 let watt = if self.rpm > 0.0 { self.ziel.unwrap_or(90) } else { 0 };
                 let mut b = vec![0x40, 0];
-                b.extend(0u16.to_le_bytes());
+                b.extend(((self.rpm * self.rolle * 100.0) as u16).to_le_bytes());
                 b.extend(watt.to_le_bytes());
                 self.s.ok(json!({ "art": "daten", "id": "T", "merkmal": 0x2AD2, "daten": b }));
                 self.kurbel += self.rpm / 60.0;
@@ -1167,4 +1169,19 @@ fn trittfrequenz_ziel_und_tempo_aus_der_leistung() {
     r.s.tu("ueberspringen");
     let a = r.fahre(5.0, 90.0);
     assert_eq!((&a["fahrt"]["ziel_tf"], &a["fahrt"]["abweichung_tf"]), (&Value::Null, &Value::Null));
+}
+
+#[test]
+fn trittfrequenz_aendert_das_tempo_nicht() {
+    // Im festen Gang dreht die Rolle bei 125 rpm mit 62 km/h, bei 80 rpm mit 40. Die Leistung bleibt gleich.
+    let mut r = Rad::neu(json!([block(1800, 0.8, None)]));
+    r.rolle = 0.5;
+    los(&mut r.s, "w");
+    r.fahre(240.0, 80.0);
+    for rpm in [80.0, 100.0, 125.0] {
+        let a = r.fahre(60.0, rpm);
+        let v = a["werte"]["tempo"].as_f64().unwrap();
+        assert_eq!(a["werte"]["leistung"], 200.0, "{rpm} rpm");
+        assert!((34.0..35.0).contains(&v), "{v} km/h bei {rpm} rpm");
+    }
 }
